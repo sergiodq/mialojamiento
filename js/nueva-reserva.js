@@ -29,6 +29,10 @@ import { db, doc, updateDoc } from './firebase-config.js';
 let currentProfile = null;
 let properties = [];
 let units = [];
+let unitRequest = 0;
+let unitsUnavailable = false;
+let savingReservation = false;
+let manualUnitPreferred = false;
 let editingReservation = null;
 
 function updateReservationPageChrome() {
@@ -75,13 +79,14 @@ function fillStatuses() {
 }
 
 function updateManualMode() {
+  if (unitsUnavailable) return;
   const manualCheckbox = qs('[name="usar_unidad_manual"]');
   const manualWrap = qs('#unidadManualWrap');
   const unitSelect = qs('[name="unidad_id"]');
   const hint = qs('#unitHint');
 
   const noUnits = units.length === 0;
-  const manual = manualCheckbox?.checked || noUnits;
+  const manual = manualUnitPreferred || noUnits;
 
   manualCheckbox.checked = manual;
   if (noUnits) {
@@ -100,6 +105,10 @@ function updateManualMode() {
     unitSelect?.removeAttribute('disabled');
   }
 
+  if (isSoporte(currentProfile)) {
+    manualCheckbox.disabled = true;
+    unitSelect.disabled = true;
+  }
   updateCapacityHint();
 }
 
@@ -133,8 +142,45 @@ async function loadProperties() {
 }
 
 async function loadUnits(propertyId, preserveSelection = '') {
-  units = propertyId ? await listUnitsByProperty(propertyId, { includeInactive: Boolean(editingReservation) }) : [];
+  const request = ++unitRequest;
   const select = qs('[name="unidad_id"]');
+  const hint = qs('#unitHint');
+  const retry = qs('#retryUnits');
+  const manualCheckbox = qs('[name="usar_unidad_manual"]');
+  const actions = [
+    qs('#reservationWizardNext'),
+    qs('#reservaForm button[type="submit"]')
+  ];
+
+  retry.hidden = true;
+  units = [];
+  unitsUnavailable = Boolean(propertyId);
+  if (propertyId) {
+    select.disabled = true;
+    select.replaceChildren();
+    manualCheckbox.disabled = true;
+    qs('#unidadManualWrap').hidden = true;
+    hint.textContent = 'Cargando habitaciones…';
+    qs('#capacityHint').textContent = '';
+    if (!isSoporte(currentProfile)) actions.forEach(button => { button.disabled = true; });
+  }
+
+  try {
+    const loadedUnits = propertyId
+      ? await listUnitsByProperty(propertyId, { includeInactive: Boolean(editingReservation) })
+      : [];
+    if (request !== unitRequest) return;
+    units = loadedUnits;
+  } catch {
+    if (request !== unitRequest) return;
+    hint.textContent = 'No se pudieron cargar las habitaciones.';
+    retry.onclick = () => loadUnits(propertyId, preserveSelection);
+    retry.hidden = false;
+    return;
+  }
+
+  unitsUnavailable = false;
+  actions.forEach(button => { button.disabled = savingReservation; });
 
   select.innerHTML = units.length
     ? `<option value="">Seleccionar unidad...</option>${units
@@ -168,7 +214,7 @@ async function fillEditData() {
   await loadUnits(editingReservation.propiedad_id, editingReservation.unidad_id || '');
 
   const isManual = !editingReservation.unidad_id;
-  qs('[name="usar_unidad_manual"]').checked = isManual;
+  manualUnitPreferred = isManual;
   qs('[name="unidad_manual"]').value = isManual ? (editingReservation.unidad || editingReservation.unidad_nombre || '') : '';
   qs('[name="capacidad_manual"]').value = isManual ? (editingReservation.capacidad_unidad || '') : '';
   updateManualMode();
@@ -204,13 +250,17 @@ function bindFormInteractions() {
     await loadUnits(event.target.value);
   });
 
-  qs('[name="usar_unidad_manual"]')?.addEventListener('change', updateManualMode);
+  qs('[name="usar_unidad_manual"]')?.addEventListener('change', (event) => {
+    manualUnitPreferred = event.target.checked;
+    updateManualMode();
+  });
   qs('[name="unidad_id"]')?.addEventListener('change', updateCapacityHint);
   qs('[name="capacidad_manual"]')?.addEventListener('input', updateCapacityHint);
 }
 
 async function saveReservation(event) {
   event.preventDefault();
+  if (savingReservation || (unitsUnavailable && !isSoporte(currentProfile))) return;
   const form = event.currentTarget;
   const feedback = qs('#formFeedback');
   const submit = qs('button[type="submit"]', form);
@@ -226,6 +276,7 @@ async function saveReservation(event) {
       showToast('Observaciones actualizadas.', 'success', 'Hecho');
       return;
     }
+    savingReservation = true;
     setButtonLoading(submit, true, editingReservation ? 'Guardando...' : 'Creando...');
 
     const propertyId = qs('[name="propiedad_id"]', form)?.value || '';
@@ -269,7 +320,9 @@ async function saveReservation(event) {
   } catch (error) {
     setFeedback(feedback, error.message || 'No se pudo guardar la reserva.', 'error');
   } finally {
+    savingReservation = false;
     setButtonLoading(submit, false);
+    if (unitsUnavailable && !isSoporte(currentProfile)) submit.disabled = true;
   }
 }
 

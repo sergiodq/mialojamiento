@@ -34,7 +34,7 @@ async function openPage(htmlName, scriptName, search='', actor=support, {inactiv
     export const auth={currentUser:{uid:globalThis.__rolePage.actor.uid,email:globalThis.__rolePage.actor.email}},authReady=Promise.resolve(),db={};
     export const collection=(_, ...parts)=>parts.join('/'),doc=collection,query=(p)=>p,where=()=>{},orderBy=()=>{},limit=()=>{};
     export const getDoc=async p=>({id:p.split('/').at(-1),exists:()=>!!globalThis.__rolePage.get(p),data:()=>globalThis.__rolePage.get(p)});
-    export const getDocs=async p=>({docs:globalThis.__rolePage.list(p).map(d=>({id:d.id,data:()=>d}))});
+    export const getDocs=async p=>({docs:(await globalThis.__rolePage.list(p)).map(d=>({id:d.id,data:()=>d}))});
     export const updateDoc=async (p,data)=>globalThis.__rolePage.writes.push({path:p,data});
     export const setDoc=()=>{},addDoc=()=>{},deleteDoc=()=>{},serverTimestamp=()=>null,writeBatch=()=>({set(){},delete(){},commit:async()=>{}}),runTransaction=()=>{},onAuthStateChanged=()=>{},signOut=async()=>{};
   `);
@@ -246,4 +246,50 @@ test('mobile support keeps reservation consultation without cancellation',async(
     assert.equal(doc.querySelector('#plannerReservationDetail [data-cancel-detail-reservation]'),null);
     assert.equal(doc.querySelector('#plannerReservationDetail a[href="nueva_reserva.html?id=ra"]').textContent,'Ver / notas');
   }finally{dom.window.close()}
+});
+
+test('reservation units follow the most recently selected accommodation', async () => {
+  const dom = await openPage('nueva_reserva.html', 'nueva-reserva.js', '', {...support, rol:'superadmin'});
+  try {
+    const form = document.querySelector('#reservaForm');
+    const accommodation = form.elements.propiedad_id;
+    const room = form.elements.unidad_id;
+    accommodation.add(new dom.window.Option('Otro hotel', 'pb'));
+    const requests = new Map();
+    globalThis.__rolePage.list = path => new Promise((resolve, reject) => {
+      requests.set(path, {resolve, reject});
+    });
+    const selectAccommodation = id => {
+      accommodation.value = id;
+      accommodation.dispatchEvent(new dom.window.Event('change', {bubbles:true}));
+    };
+    const settle = () => new Promise(resolve => setImmediate(resolve));
+
+    selectAccommodation('pa');
+    selectAccommodation('pb');
+    const blockedWhileLoading = room.disabled && form.querySelector('[type=submit]').disabled;
+    requests.get('propiedades/pb/unidades').resolve([{...unit, id:'pb-201', nombre:'201'}]);
+    await settle();
+    room.value = 'pb-201';
+    requests.get('propiedades/pa/unidades').resolve([{...unit, id:'pa-101'}]);
+    await settle();
+
+    assert.equal(room.value, 'pb-201');
+    assert.equal(blockedWhileLoading, true);
+    assert.equal(room.disabled, false);
+    assert.equal(form.querySelector('[type=submit]').disabled, false);
+
+    selectAccommodation('pa');
+    requests.get('propiedades/pa/unidades').reject(new Error('offline'));
+    await settle();
+    assert.match(document.querySelector('#unitHint').textContent, /No se pudieron cargar/);
+    assert.equal(form.querySelector('[type=submit]').disabled, true);
+    document.querySelector('#retryUnits').click();
+    requests.get('propiedades/pa/unidades').resolve([{...unit, id:'pa-101'}]);
+    await settle();
+    assert.equal(room.options[1].value, 'pa-101');
+    assert.equal(form.querySelector('[type=submit]').disabled, false);
+  } finally {
+    dom.window.close();
+  }
 });
