@@ -51,54 +51,40 @@ function userFacingAuthError(error, fallback = 'No pudimos completar la operaci�
   }
 }
 
-async function settleSessionAfterLogin(user) {
-  if (!user) return;
-
-  try {
-    await user.getIdToken(true);
-  } catch {
-    // no-op
-  }
-
-  await new Promise((resolve) => setTimeout(resolve, 280));
-}
-
 export async function loginUser(email, password) {
   const normalizedEmail = normalizeEmail(email);
   const credential = await signInWithEmailAndPassword(auth, normalizedEmail, password);
   try {
-    await settleSessionAfterLogin(credential.user);
     let profile = await getCurrentProfileWithRetry({ attempts: 4, delayMs: 260 });
 
-  if (!profile) {
-    const legacyUser = await findUserCandidateByEmail(normalizedEmail);
+    if (!profile) {
+      const legacyUser = await findUserCandidateByEmail(normalizedEmail);
 
-    // Legacy REQUIERE_RESET profiles cannot prove a password-reset event from
-    // the browser. A successful Firebase sign-in is authoritative; activate
-    // only the previously linked identity, never an unlinked or different UID.
-    if (legacyUser?.activo && !legacyUser.eliminado &&
-        legacyUser.estado_registro === REGISTRATION_STATES.REQUIERE_RESET &&
-        legacyUser.uid === credential.user.uid &&
-        normalizeEmail(legacyUser.email) === normalizedEmail) {
-      await updateDoc(doc(db, 'usuarios', legacyUser.id), {
-        estado_registro: REGISTRATION_STATES.ACTIVO,
-        updated_at: serverTimestamp(),
-        actualizado_por: credential.user.uid
-      });
+      // Legacy REQUIERE_RESET profiles cannot prove a password-reset event from
+      // the browser. A successful Firebase sign-in is authoritative; activate
+      // only the previously linked identity, never an unlinked or different UID.
+      if (legacyUser?.activo && !legacyUser.eliminado &&
+          legacyUser.estado_registro === REGISTRATION_STATES.REQUIERE_RESET &&
+          legacyUser.uid === credential.user.uid &&
+          normalizeEmail(legacyUser.email) === normalizedEmail) {
+        await updateDoc(doc(db, 'usuarios', legacyUser.id), {
+          estado_registro: REGISTRATION_STATES.ACTIVO,
+          updated_at: serverTimestamp(),
+          actualizado_por: credential.user.uid
+        });
 
-      await upsertUserSupportDocs(legacyUser.id, {
-        ...legacyUser,
-        estado_registro: REGISTRATION_STATES.ACTIVO
-      }, { previousEmail: legacyUser.email });
+        await upsertUserSupportDocs(legacyUser.id, {
+          ...legacyUser,
+          estado_registro: REGISTRATION_STATES.ACTIVO
+        }, { previousEmail: legacyUser.email });
 
-      profile = await getCurrentProfileWithRetry({ attempts: 4, delayMs: 260 });
+        profile = await getCurrentProfileWithRetry({ attempts: 4, delayMs: 260 });
+      }
     }
-  }
 
-  if (!profile) {
-    await signOut(auth);
-    throw new Error('No pudimos acceder a tu cuenta. Contactá al administrador.');
-  }
+    if (!profile) {
+      throw new Error('No pudimos acceder a tu cuenta. Contactá al administrador.');
+    }
 
     return { credential, profile };
   } catch (error) {

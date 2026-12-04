@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const sdk = [
   'export const auth = {}, db = {};',
-  "export const signInWithEmailAndPassword = async (_, email) => ({ user: { uid: globalThis.__authMock.uid, getIdToken: async () => '' } });",
+  "export const signInWithEmailAndPassword = async (_, email) => ({ user: { uid: globalThis.__authMock.uid, getIdToken: async () => globalThis.__authMock.refreshToken?.() } });",
   'export const sendPasswordResetEmail = async (_, email) => { globalThis.__authMock.sent.push(email); };',
   "export const createUserWithEmailAndPassword = async () => { throw new Error('not used'); };",
   'export const signOut = async () => { globalThis.__authMock.signedOut++; };',
@@ -71,4 +71,14 @@ test('unknown or differently linked profile signs out instead of granting access
   await assert.rejects(loginUser('user@example.com', 'test-password'), /administrador/);
   assert.equal(globalThis.__authMock.updates.length, 0);
   assert.ok(globalThis.__authMock.signedOut >= 1);
+});
+
+test('valid login can resolve a profile while an extra token refresh would stall', {timeout: 700}, async () => {
+  resetMock({
+    profiles: [{id:'p1', rol:'admin', activo:true}],
+    refreshToken: () => new Promise(() => {})
+  });
+  const result = await loginUser('user@example.com', 'test-password');
+  assert.equal(result.profile.id, 'p1');
+  assert.equal(globalThis.__authMock.signedOut, 0);
 });
