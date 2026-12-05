@@ -1,6 +1,5 @@
 import {
   requireAuth,
-  canManageUsers,
   canManageProperties,
   canCreateReservations,
   canReadGlobally,
@@ -26,6 +25,8 @@ import {
 import { logoutUser } from './auth.js';
 
 let currentProfile = null;
+let dashboardDataReady = false;
+let dashboardView = 'inicio';
 let properties = [];
 let reservations = [];
 let filteredReservations = [];
@@ -153,28 +154,52 @@ function bindCommonActions() {
 }
 
 function configureDashboardMode() {
-  const superadminMode = isSuperadmin(currentProfile);
-  qs('#regularDashboardSection')?.removeAttribute('hidden');
-  qs('#superadminSummarySection')?.toggleAttribute('hidden', !superadminMode);
+  const hash = window.location.hash;
+  const canSeeActivity = isSuperadmin(currentProfile);
+  const calendar = hash === '#planningBoard' || hash === '#calendario';
+  dashboardView = calendar ? 'calendario' : hash === '#actividad' && canSeeActivity ? 'actividad' : 'inicio';
+  const views = qs('#dashboardViews');
+  views.hidden = false;
+  for (const link of views.querySelectorAll('[data-dashboard-view]')) {
+    link.hidden = link.dataset.dashboardView === 'actividad' && !canSeeActivity;
+    if (link.dataset.dashboardView === dashboardView) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  qs('#dashboardOverview').hidden = dashboardView !== 'inicio';
+  qs('#regularDashboardSection').hidden = dashboardView !== 'calendario';
+  qs('#superadminSummarySection').hidden = dashboardView !== 'actividad' || !dashboardDataReady;
+  updateDashboardContent();
+}
+
+function updateDashboardContent() {
+  const hasActiveUnits = properties.some(property => property.activo &&
+    unitsCache.get(property.id)?.some(unit => unit.activa));
+  const hasCalendarData = reservations.length > 0 || [...unitsCache.values()].some(units => units.length > 0);
+  const showEmpty = dashboardDataReady && (dashboardView === 'inicio' && !hasActiveUnits ||
+    dashboardView === 'calendario' && !hasCalendarData);
+  qs('#dashboardOverviewContent').hidden = !dashboardDataReady || !hasActiveUnits;
+  qs('#dashboardCalendarContent').hidden = !dashboardDataReady || !hasCalendarData;
+  qs('#dashboardEmpty').hidden = !showEmpty;
+  if (showEmpty) {
+    const hasProperty = properties.some(property => property.activo);
+    qs('#dashboardEmptyTitle').textContent = hasProperty ? 'Todavía no hay habitaciones activas' : 'Todavía no hay alojamientos activos';
+    qs('#dashboardEmptyText').textContent = canManageProperties(currentProfile)
+      ? (hasProperty ? 'Agregá una habitación al alojamiento para empezar a tomar reservas.' :
+          'Creá un alojamiento y agregale sus habitaciones para empezar a tomar reservas.')
+      : 'Cuando haya alojamientos y habitaciones disponibles para tu cuenta, aparecerán acá.';
+    qs('#dashboardEmptyAction').hidden = !canManageProperties(currentProfile);
+  }
+  renderQuickActions();
 }
 
 function renderQuickActions() {
   const btnReservation = qs('#quickNuevaReserva');
   const btnReservationFab = qs('#quickNuevaReservaFab');
-  const btnReservationPlanning = qs('#quickNuevaReservaPlanning');
-
-  if (!canCreateReservations(currentProfile)) {
-    btnReservation?.setAttribute('hidden', 'hidden');
-    btnReservationFab?.setAttribute('hidden', 'hidden');
-    btnReservationPlanning?.setAttribute('hidden', 'hidden');
-    return;
-  }
-
-  if (canCreateReservations(currentProfile)) {
-    btnReservation?.removeAttribute('hidden');
-    btnReservationFab?.removeAttribute('hidden');
-    btnReservationPlanning?.removeAttribute('hidden');
-  }
+  const canBook = dashboardDataReady && canCreateReservations(currentProfile) &&
+    properties.some(property => property.activo);
+  btnReservation?.toggleAttribute('hidden', !canBook);
+  btnReservationFab?.toggleAttribute('hidden', !canBook);
+  qs('#quickNuevaReservaPlanning')?.toggleAttribute('hidden', !canBook);
 }
 
 function getSelectedPropertyId() {
@@ -297,27 +322,19 @@ function updatePropertyFilterOptions() {
 }
 
 function calculateKPIs() {
-  const today = new Date().toISOString().slice(0, 10);
-  const range = getVisibleRange();
-  const rows = plannerGroups.flatMap((group) => group.rows);
-  const visibleReservations = filteredReservations.filter((item) => reservationTouchesRange(item, range));
-  const occupiedToday = rows.filter((row) => row.reservations.some((item) => isActiveReservation(item) && reservationTouchesDay(item, today))).length;
-  const totalUnits = rows.length;
-  const totalPax = rows.reduce((sum, row) => sum + (row.capacity || 0), 0);
-  const availableToday = Math.max(totalUnits - occupiedToday, 0);
-  const confirmedVisible = visibleReservations.filter((item) => item.estado === 'confirmada').length;
-
-  qs('#kpiUnidades').textContent = String(totalUnits);
-  qs('#kpiPaxMax').textContent = String(totalPax);
-  qs('#kpiOcupadasHoy').textContent = String(occupiedToday);
-  qs('#kpiDisponiblesHoy').textContent = String(availableToday);
-  qs('#kpiReservasVisibles').textContent = String(visibleReservations.length);
-  qs('#kpiConfirmadasVisibles').textContent = String(confirmedVisible);
-
-  const periodLabel = qs('#kpiVisiblePeriodLabel');
-  if (periodLabel) {
-    periodLabel.textContent = calendarView === 'week' ? 'Reservas de la semana' : 'Reservas del mes';
+  const today = dateToISO(new Date());
+  const activeReservations = reservations.filter(item => isActiveReservation(item) && reservationTouchesDay(item, today));
+  let total = 0;
+  let occupied = 0;
+  for (const property of properties.filter(item => item.activo)) {
+    const units = (unitsCache.get(property.id) || []).filter(unit => unit.activa);
+    const stays = activeReservations.filter(item => item.propiedad_id === property.id);
+    total += units.length;
+    occupied += units.filter(unit => buildRoomRow({ property, unit }, stays).reservations.length).length;
   }
+  qs('#kpiUnidades').textContent = String(total);
+  qs('#kpiOcupadasHoy').textContent = String(occupied);
+  qs('#kpiDisponiblesHoy').textContent = String(total - occupied);
 }
 
 function renderPlannerResume() {
@@ -510,7 +527,7 @@ function renderMobilePlanningBoard() {
   renderPlannerPropertyNavigation();
 
   if (!plannerGroups.length) {
-    renderEmptyState(container, 'Sin unidades visibles', 'No hay coincidencias para los filtros actuales o todavía no cargaste unidades.');
+    renderEmptyState(container, 'No hay coincidencias', 'Probá con otra búsqueda o limpiá los filtros.');
     return;
   }
 
@@ -626,7 +643,7 @@ function renderPlanningBoard() {
   const visibleDates = range.visibleDates;
 
   if (!plannerGroups.length) {
-    renderEmptyState(container, 'Sin unidades visibles', 'No hay coincidencias para los filtros actuales o todavía no cargaste unidades.');
+    renderEmptyState(container, 'No hay coincidencias', 'Probá con otra búsqueda o limpiá los filtros.');
     return;
   }
 
@@ -744,6 +761,12 @@ function renderSuperadminSummary() {
   const recentBox = qs('#superadminRecentReservations');
   if (!stateBox || !recentBox) return;
 
+  if (!reservations.length) {
+    stateBox.textContent = 'Todavía no hay reservas.';
+    recentBox.textContent = 'Las reservas que cargues aparecerán acá.';
+    return;
+  }
+
   const orderedStates = [
     'confirmada',
     'pendiente',
@@ -758,7 +781,7 @@ function renderSuperadminSummary() {
     total: reservations.filter((item) => item.estado === status).length
   }));
 
-  stateBox.innerHTML = counts
+  stateBox.innerHTML = counts.filter(item => item.total > 0)
     .map((item) => `
       <div class="stat-item">
         <span>${escapeHtml(item.status)}</span>
@@ -810,7 +833,6 @@ function applyFilters() {
   });
 
   buildPlannerGroups();
-  calculateKPIs();
 
   if (isSuperadmin(currentProfile)) {
     renderSuperadminSummary();
@@ -841,8 +863,11 @@ async function loadData(version) {
 
   reservations = globalConsultation ? allReservations : allReservations.filter(reservationBelongsToActiveInventory);
 
+  dashboardDataReady = true;
   updatePropertyFilterOptions();
+  calculateKPIs();
   applyFilters();
+  configureDashboardMode();
 }
 
 async function refreshPlanner(errorMessage = 'No pudimos cargar el planning.') {
@@ -1088,15 +1113,15 @@ async function init() {
 
   renderTopbar({
     title: 'Panel de reservas',
-    subtitle: 'Disponibilidad, ocupación y próximas reservas en un solo lugar.',
+    subtitle: '',
     actionsHtml: `
       <a id="quickNuevaReserva" hidden class="btn btn-compact topbar-dashboard-cta" href="nueva_reserva.html">Nueva reserva</a>
     `
   });
 
   configureDashboardMode();
+  window.addEventListener('hashchange', configureDashboardMode);
   bindCommonActions();
-  renderQuickActions();
   bindFilters();
   bindPlannerReservationDetails();
   bindPlannerPropertyNavigation();

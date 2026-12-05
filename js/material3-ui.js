@@ -29,8 +29,8 @@ export function isMobileNavItemActive(item, currentHref = '', currentHash = '') 
   const target = normalizeHref(item?.href || '');
   const current = normalizeHref(currentHref || '');
   if (target !== current) return false;
-  if (item?.label === 'Reservas') return currentHash === '#planningBoard';
-  if (item?.label === 'Inicio' && current === 'dashboard.html') return currentHash !== '#planningBoard';
+  if (item?.label === 'Reservas') return ['#planningBoard', '#calendario'].includes(currentHash);
+  if (item?.label === 'Inicio' && current === 'dashboard.html') return !['#planningBoard', '#calendario'].includes(currentHash);
   return true;
 }
 

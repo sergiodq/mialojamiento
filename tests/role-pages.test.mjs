@@ -14,7 +14,7 @@ const nextDay = new Date(today.getFullYear(), today.getMonth(), today.getDate()+
 const reservation = {id:'ra',cliente:'Cliente',propiedad_id:'pa',empresa_id:'a',fecha_inicio:isoLocal(today),fecha_fin:isoLocal(nextDay),unidad_id:'u1',estado:'confirmada',huespedes:1,total:100,observaciones:'Nota'};
 
 let pageCounter = 0;
-async function openPage(htmlName, scriptName, search='', actor=support, {inactive=false,mobile=false}={}) {
+async function openPage(htmlName, scriptName, search='', actor=support, {inactive=false,mobile=false,emptyInventory=false}={}) {
   const dom = new JSDOM(await readFile(new URL(`../${htmlName}`,import.meta.url),'utf8'),{url:`https://example.test/${htmlName}${search}`});
   Object.assign(globalThis,{window:dom.window,document:dom.window.document,sessionStorage:dom.window.sessionStorage});
   dom.window.scrollTo=()=>{};
@@ -27,6 +27,7 @@ async function openPage(htmlName, scriptName, search='', actor=support, {inactiv
     if(path===`usuarios/${actor.id}`) return actor;
     return {'propiedades/pa':pageProperty,'propiedades/pa/unidades/u1':pageUnit,'reservas/ra':reservation}[path];
   },list(path){
+    if (emptyInventory && path !== 'usuarios') return [];
     return {'usuarios':[support],propiedades:[pageProperty],reservas:[reservation],'propiedades/pa/unidades':[pageUnit]}[path] || [];
   }};
   const sdk=uri(`
@@ -95,7 +96,7 @@ test('support edits reservation notes without submitting operational fields or t
   } finally {dom.window.close();}
 });
 test('support dashboard offers consultation without creation or cancellation actions',async()=>{
-  const dom=await openPage('dashboard.html','dashboard.js');
+  const dom=await openPage('dashboard.html','dashboard.js','#planningBoard');
   try {
     assert.equal(document.querySelector('#regularDashboardSection').hidden,false);
     assert.equal(document.querySelector('#quickNuevaReserva').hidden,true);
@@ -106,6 +107,13 @@ test('support dashboard offers consultation without creation or cancellation act
 test('superadmin dashboard includes the planner and reservation creation',async()=>{
   const dom=await openPage('dashboard.html','dashboard.js','',{...support,rol:'superadmin'});
   try {
+    const {document, HashChangeEvent} = dom.window;
+    assert.equal(document.querySelector('#dashboardOverview').hidden,false);
+    assert.equal(document.querySelector('#regularDashboardSection').hidden,true);
+    assert.equal(document.querySelector('#superadminSummarySection').hidden,true);
+    dom.window.location.hash = '#planningBoard';
+    dom.window.dispatchEvent(new HashChangeEvent('hashchange'));
+    assert.equal(document.querySelector('#dashboardOverview').hidden,true);
     assert.equal(document.querySelector('#regularDashboardSection').hidden,false);
     assert.equal(document.querySelector('#quickNuevaReserva').hidden,false);
     assert.match(document.querySelector('#planningBoard').textContent,/Cliente/);
@@ -331,5 +339,25 @@ test('property editor keeps reception hours when toggling round-the-clock servic
     assert.equal(saved.data.horario_recepcion_hasta, '21:45');
   } finally {
     dom.window.close();
+  }
+});
+
+test('an empty dashboard offers inventory setup only to users who can manage it', async () => {
+  for (const role of ['soporte', 'superadmin']) {
+    const dom = await openPage('dashboard.html', 'dashboard.js', '', {...support, rol:role}, {emptyInventory:true});
+    try {
+      const {document, HashChangeEvent} = dom.window;
+      assert.equal(document.querySelector('#dashboardOverviewContent').hidden, true);
+      assert.equal(document.querySelector('#dashboardEmpty').hidden, false);
+      assert.equal(document.querySelector('#dashboardEmptyAction').hidden, role === 'soporte');
+      assert.equal(document.querySelector('#quickNuevaReserva').hidden, true);
+      dom.window.location.hash = '#calendario';
+      dom.window.dispatchEvent(new HashChangeEvent('hashchange'));
+      assert.equal(document.querySelector('#dashboardCalendarContent').hidden, true);
+      assert.equal(document.querySelector('#dashboardEmpty').hidden, false);
+      dom.window.location.hash = '#actividad';
+      dom.window.dispatchEvent(new HashChangeEvent('hashchange'));
+      assert.equal(document.querySelector('#superadminSummarySection').hidden, role === 'soporte');
+    } finally {dom.window.close();}
   }
 });

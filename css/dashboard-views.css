@@ -1,0 +1,39 @@
+.dashboard-page :is(#dashboardViews, #dashboardEmpty, #dashboardOverview, #dashboardOverviewContent, #regularDashboardSection, #dashboardCalendarContent, #superadminSummarySection)[hidden] {
+  display: none !important;
+}
+.dashboard-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 0 20px;
+}
+.dashboard-views a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 1px solid #dce2ee;
+  border-radius: 12px;
+  background: #fff;
+  color: #33405e;
+  font-weight: 700;
+  text-decoration: none;
+}
+.dashboard-views a[aria-current="page"] {
+  background: #ffe5eb;
+  border-color: #ffc7d5;
+  color: #a9163d;
+}
+.dashboard-views a[hidden], .dashboard-load-feedback:empty { display: none; }
+.dashboard-load-feedback, #plannerRetry { margin-block-end: 12px; }
+.dashboard-empty h2, #dashboardOverviewTitle { margin: 0 0 12px; }
+.dashboard-empty p { max-width: 52ch; margin: 0 0 18px; }
+.dashboard-page #dashboardOverview .dashboard-today-metrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+.dashboard-overview-action { margin-block: 16px 0; }
+@media (max-width: 599px) {
+  .dashboard-views { gap: 6px; margin-block-end: 12px; }
+  .dashboard-views a { flex: 1 1 0; padding-inline: 8px; }
+}

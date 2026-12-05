@@ -11,9 +11,9 @@ test('dashboard uses compact operational layout while retaining existing IDs and
   try{
     const doc=dom.window.document;
     const cards=[...doc.querySelectorAll('.dashboard-kpi-grid .dashboard-kpi-card')];
-    assert.equal(cards.length,6);
-    assert.deepEqual(cards.slice(0,4).map(c=>c.querySelector('.kpi-label')?.textContent.trim()),[
-      'Unidades activas','Ocupadas hoy','Disponibles hoy','Reservas visibles'
+    assert.equal(cards.length,3);
+    assert.deepEqual(cards.map(c=>c.querySelector('.kpi-label')?.textContent.trim()),[
+      'Unidades activas','Ocupadas hoy','Disponibles hoy'
     ]);
     assert.ok(doc.querySelector('.dashboard-workspace-card'));
     assert.ok(doc.querySelector('#quickNuevaReservaPlanning[hidden]'));

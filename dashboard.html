@@ -21,6 +21,7 @@
   <link rel="stylesheet" href="css/planning-property-cards.css">
   <link rel="stylesheet" href="css/planning-single-screen.css">
   <link rel="stylesheet" href="css/planning-bookings-compact.css">
+  <link rel="stylesheet" href="css/dashboard-views.css">
   <link rel="stylesheet" href="css/mobile-audit.css">
 </head>
 <body class="dashboard-page">
@@ -31,7 +32,22 @@
       <div class="page-frame dashboard-page-frame">
         <header id="topbar" class="topbar dashboard-topbar"></header>
 
-        <section class="grid six dashboard-kpi-grid dashboard-kpi-grid-planner">
+        <nav id="dashboardViews" class="dashboard-views" aria-label="Vistas del panel" hidden>
+          <a href="#inicio" data-dashboard-view="inicio">Resumen</a>
+          <a href="#calendario" data-dashboard-view="calendario">Calendario</a>
+          <a href="#actividad" data-dashboard-view="actividad" hidden>Actividad</a>
+        </nav>
+        <div id="plannerLoadFeedback" class="dashboard-load-feedback" role="status" aria-live="polite"></div>
+        <button id="plannerRetry" type="button" class="btn-ghost" hidden>Reintentar carga</button>
+        <section id="dashboardEmpty" class="card pad dashboard-empty" hidden aria-labelledby="dashboardEmptyTitle">
+          <h2 id="dashboardEmptyTitle"></h2>
+          <p id="dashboardEmptyText"></p>
+          <a id="dashboardEmptyAction" class="btn" hidden href="propiedades.html">Ir a Alojamientos</a>
+        </section>
+        <section id="dashboardOverview" aria-labelledby="dashboardOverviewTitle" hidden>
+          <div id="dashboardOverviewContent" hidden>
+            <h2 id="dashboardOverviewTitle">Ocupación de hoy</h2>
+            <div class="grid dashboard-kpi-grid dashboard-kpi-grid-planner dashboard-today-metrics">
           <article class="card kpi-card dashboard-kpi-card compact planner-kpi-card">
             <span class="kpi-label">Unidades activas</span>
             <div id="kpiUnidades" class="kpi-value">0</div>
@@ -50,43 +66,28 @@
             <div class="kpi-foot">Unidades libres para operar durante el día de hoy.</div>
           </article>
 
-          <article class="card kpi-card dashboard-kpi-card compact planner-kpi-card accent-primary">
-            <span id="kpiVisiblePeriodLabel" class="kpi-label">Reservas visibles</span>
-            <div id="kpiReservasVisibles" class="kpi-value">0</div>
-            <div class="kpi-foot">Reservas que tocan el rango actualmente mostrado.</div>
-          </article>
-
-          <article class="card kpi-card dashboard-kpi-card compact planner-kpi-card">
-            <span class="kpi-label">Capacidad máx.</span>
-            <div id="kpiPaxMax" class="kpi-value">0</div>
-            <div class="kpi-foot">Suma de pax máxima según la configuración de unidades.</div>
-          </article>
-
-          <article class="card kpi-card dashboard-kpi-card compact planner-kpi-card accent-soft">
-            <span class="kpi-label">Confirmadas visibles</span>
-            <div id="kpiConfirmadasVisibles" class="kpi-value">0</div>
-            <div class="kpi-foot">Confirmadas dentro del período mostrado.</div>
-          </article>
+            </div>
+            <p class="dashboard-overview-action"><a href="#calendario" class="btn-secondary">Ver calendario de reservas</a></p>
+          </div>
         </section>
 
-        <section id="regularDashboardSection" class="section dashboard-focus dashboard-fit-layout dashboard-workspace">
-          <div class="card pad dashboard-calendar-card dashboard-calendar-card-fit planner-card-fit dashboard-workspace-card">
+        <section id="regularDashboardSection" hidden class="section dashboard-focus dashboard-fit-layout dashboard-workspace">
+          <div id="dashboardCalendarContent" hidden class="card pad dashboard-calendar-card dashboard-calendar-card-fit planner-card-fit dashboard-workspace-card">
             <div class="dashboard-calendar-header compact planner-header">
               <div class="dashboard-calendar-titleblock planner-titleblock">
                 <h3>Disponibilidad y reservas</h3>
-                <div class="muted">Consultá ocupación y disponibilidad, habitación por habitación.</div>
-                <a href="nueva_reserva.html" id="quickNuevaReservaPlanning" class="btn planner-mobile-new-reservation" hidden>+ Nueva reserva</a>
+                  <a href="nueva_reserva.html" id="quickNuevaReservaPlanning" class="btn planner-mobile-new-reservation" hidden>+ Nueva reserva</a>
               </div>
 
               <div class="toolbar dashboard-month-toolbar planner-toolbar">
-                <div class="dashboard-view-switch" role="tablist" aria-label="Vista del planning">
+                <div class="dashboard-view-switch" role="group" aria-label="Período del calendario">
                   <button id="viewMonthBtn" type="button" class="btn-ghost btn-compact dashboard-view-btn">Mes</button>
                   <button id="viewWeekBtn" type="button" class="btn-ghost btn-compact dashboard-view-btn is-active">Semana</button>
                   <button id="viewDayBtn" type="button" class="btn-ghost btn-compact dashboard-view-btn">Día</button>
                 </div>
                 <div class="planner-period-controls">
                   <button id="calendarPrev" type="button" class="btn-ghost btn-compact" aria-label="Período anterior" title="Período anterior">‹</button>
-                  <strong id="calendarMonthLabel" class="codeish dashboard-month-label" aria-live="polite">Mes</strong>
+                  <strong id="calendarMonthLabel" class="codeish dashboard-month-label" aria-live="polite"></strong>
                   <button id="calendarNext" type="button" class="btn-ghost btn-compact" aria-label="Período siguiente" title="Período siguiente">›</button>
                   <button id="calendarToday" type="button" class="btn-ghost btn-compact">Hoy</button>
                 </div>
@@ -135,8 +136,6 @@
 
             <nav id="plannerPropertyNavigation" class="planner-screen-navigation" aria-label="Alojamientos" hidden></nav>
             <p id="plannerCalendarHint" class="planner-calendar-hint" role="status" hidden></p>
-            <div id="plannerLoadFeedback" role="status" aria-live="polite"></div>
-            <button id="plannerRetry" type="button" class="btn-ghost" hidden>Reintentar carga</button>
             <div class="planning-board-shell">
               <div class="planning-board-scroll">
                 <div id="planningBoard" class="planning-board-wrap"></div>
@@ -149,13 +148,11 @@
           <div class="grid two">
             <article class="card pad">
               <h3 style="margin-top:0;">Resumen de reservas por estado</h3>
-              <div class="muted" style="margin-bottom:14px;">Toda la actividad, en una vista.</div>
               <div id="superadminStateSummary" class="stat-list"></div>
             </article>
 
             <article class="card pad">
-              <h3 style="margin-top:0;">Últimas reservas visibles</h3>
-              <div class="muted" style="margin-bottom:14px;">Actividad reciente de todas las propiedades.</div>
+              <h3 style="margin-top:0;">Reservas por fecha de llegada</h3>
               <div id="superadminRecentReservations" class="stat-list"></div>
             </article>
           </div>
