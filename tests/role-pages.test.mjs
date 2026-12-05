@@ -117,6 +117,15 @@ test('superadmin dashboard includes the planner and reservation creation',async(
     assert.equal(document.querySelector('#regularDashboardSection').hidden,false);
     assert.equal(document.querySelector('#quickNuevaReserva').hidden,false);
     assert.match(document.querySelector('#planningBoard').textContent,/Cliente/);
+    const filters = document.querySelector('#plannerFilters');
+    const toggle = document.querySelector('#plannerFiltersToggle');
+    assert.equal(filters.hidden, true);
+    toggle.click();
+    assert.equal(filters.hidden, false);
+    assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+    toggle.click();
+    assert.equal(filters.hidden, true);
+    assert.equal(document.querySelector('.calendar-reference').open, false);
     assert.ok(document.querySelector('.btnDeleteReservation'));
   } finally {dom.window.close();}
 });

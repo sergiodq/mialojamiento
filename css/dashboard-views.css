@@ -37,3 +37,22 @@
   .dashboard-views { gap: 6px; margin-block-end: 12px; }
   .dashboard-views a { flex: 1 1 0; padding-inline: 8px; }
 }
+
+#dashboardCalendarContent .planner-filter-heading {
+  display: flex !important;
+  justify-content: flex-start;
+  gap: 8px;
+  margin: 4px 0 10px;
+}
+#dashboardCalendarContent #plannerFiltersToggle { display: inline-flex !important; }
+#dashboardCalendarContent #plannerFilters[hidden] { display: none !important; }
+#dashboardCalendarContent .calendar-reference { margin-block-start: 14px; }
+#dashboardCalendarContent .calendar-reference summary {
+  width: fit-content;
+  min-height: 44px;
+  padding-block: 10px;
+  color: #35405f;
+  font-weight: 650;
+  cursor: pointer;
+}
+#dashboardCalendarContent .calendar-reference:not([open]) > :not(summary) { display: none !important; }

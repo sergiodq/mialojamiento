@@ -918,26 +918,12 @@ function syncFilterControls() {
 function setupPlannerFilterControls() {
   const toggle = qs('#plannerFiltersToggle');
   const filters = qs('#plannerFilters');
-  const compact = window.matchMedia('(max-width: 839px)');
   if (!toggle || !filters) return;
-  const sync = () => {
-    if (!compact.matches) {
-      filters.classList.remove('is-collapsed');
-      toggle.setAttribute('aria-expanded', 'true');
-      return;
-    }
-    if (!toggle.dataset.mobileInitialized) {
-      toggle.dataset.mobileInitialized = 'true';
-      filters.classList.add('is-collapsed');
-    }
-    toggle.setAttribute('aria-expanded', String(!filters.classList.contains('is-collapsed')));
-  };
   toggle.addEventListener('click', () => {
-    filters.classList.toggle('is-collapsed');
-    toggle.setAttribute('aria-expanded', String(!filters.classList.contains('is-collapsed')));
+    filters.hidden = !filters.hidden;
+    filters.classList.toggle('is-collapsed', filters.hidden);
+    toggle.setAttribute('aria-expanded', String(!filters.hidden));
   });
-  window.addEventListener('resize', sync);
-  sync();
   qs('#plannerFiltersReset')?.addEventListener('click', () => {
     if (qs('#filtroTexto')) qs('#filtroTexto').value = '';
     if (qs('#filtroEstado')) qs('#filtroEstado').value = '';

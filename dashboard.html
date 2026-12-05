@@ -75,7 +75,7 @@
           <div id="dashboardCalendarContent" hidden class="card pad dashboard-calendar-card dashboard-calendar-card-fit planner-card-fit dashboard-workspace-card">
             <div class="dashboard-calendar-header compact planner-header">
               <div class="dashboard-calendar-titleblock planner-titleblock">
-                <h3>Disponibilidad y reservas</h3>
+                <h3>Calendario de reservas</h3>
                   <a href="nueva_reserva.html" id="quickNuevaReservaPlanning" class="btn planner-mobile-new-reservation" hidden>+ Nueva reserva</a>
               </div>
 
@@ -95,10 +95,10 @@
             </div>
 
             <div class="planner-filter-heading">
-              <button id="plannerFiltersToggle" class="btn-ghost btn-compact" type="button" aria-expanded="true" aria-controls="plannerFilters"><span aria-hidden="true">☷</span> Filtros <span id="plannerFiltersBadge" class="planner-filters-badge" hidden>Activos</span></button>
+              <button id="plannerFiltersToggle" class="btn-ghost btn-compact" type="button" aria-expanded="false" aria-controls="plannerFilters"><span aria-hidden="true">☷</span> Filtros <span id="plannerFiltersBadge" class="planner-filters-badge" hidden>Activos</span></button>
               <button id="plannerFiltersReset" type="button" class="btn-ghost btn-compact" hidden>Limpiar filtros</button>
             </div>
-            <div id="plannerFilters" class="dashboard-inline-tools planner-inline-tools">
+            <div id="plannerFilters" hidden class="is-collapsed dashboard-inline-tools planner-inline-tools">
               <div class="field dashboard-inline-field planner-inline-field">
                 <label for="filtroPropiedad">Propiedad</label>
                 <select id="filtroPropiedad">
@@ -125,15 +125,6 @@
               </div>
             </div>
 
-            <div id="plannerResume" class="dashboard-inline-resume planner-resume"></div>
-
-            <div class="planner-legend" aria-label="Referencia visual de estados">
-              <span class="planner-legend-item confirmada">Confirmada</span>
-              <span class="planner-legend-item pendiente">Pendiente</span>
-              <span class="planner-legend-item bloqueada">Bloqueo / mantenimiento</span>
-              <span class="planner-legend-item cancelada">Cancelada</span>
-            </div>
-
             <nav id="plannerPropertyNavigation" class="planner-screen-navigation" aria-label="Alojamientos" hidden></nav>
             <p id="plannerCalendarHint" class="planner-calendar-hint" role="status" hidden></p>
             <div class="planning-board-shell">
@@ -141,6 +132,17 @@
                 <div id="planningBoard" class="planning-board-wrap"></div>
               </div>
             </div>
+            <details class="calendar-reference">
+              <summary>Colores y datos del período</summary>
+              <div id="plannerResume" class="dashboard-inline-resume planner-resume"></div>
+
+              <div class="planner-legend" aria-label="Referencia visual de estados">
+                <span class="planner-legend-item confirmada">Confirmada</span>
+                <span class="planner-legend-item pendiente">Pendiente</span>
+                <span class="planner-legend-item bloqueada">Bloqueo / mantenimiento</span>
+                <span class="planner-legend-item cancelada">Cancelada</span>
+              </div>
+            </details>
           </div>
         </section>
 
