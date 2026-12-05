@@ -33,7 +33,7 @@ test('dashboard starts in daily view on compact devices and leaves role checks i
  assert.match(source,/qs\('#quickNuevaReservaPlanning'\)/);
  assert.match(source,/canCreateReservations\(currentProfile\)/);
  assert.match(source,/aria-pressed/);
- assert.match(source,/Disponible en este período/);
+ assert.match(source,/aria-label="Disponible"/);
 });
 test('iPhone CSS has matched braces',async()=>{
  const css=await read('css/iphone-dashboard.css');

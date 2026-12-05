@@ -84,8 +84,16 @@
           <div id="dashboardCalendarContent" hidden class="card pad dashboard-calendar-card dashboard-calendar-card-fit planner-card-fit dashboard-workspace-card">
             <div class="dashboard-calendar-header compact planner-header">
               <div class="dashboard-calendar-titleblock planner-titleblock">
-                <h3>Calendario de reservas</h3>
+                <h3 id="plannerPropertyTitle">Calendario de reservas</h3>
+                <nav id="plannerPropertyNavigation" class="calendar-property-pager" aria-label="Cambiar de alojamiento" hidden>
+                  <button type="button" class="btn-ghost btn-compact" data-planner-step="-1" aria-label="Alojamiento anterior">‹</button>
+                  <button type="button" class="btn-ghost btn-compact" data-planner-step="1" aria-label="Siguiente alojamiento">›</button>
+                </nav>
                   <a href="nueva_reserva.html" id="quickNuevaReservaPlanning" class="btn planner-mobile-new-reservation" hidden>+ Nueva reserva</a>
+                <div class="planner-filter-heading">
+                  <button id="plannerFiltersToggle" class="btn-ghost btn-compact" type="button" aria-expanded="false" aria-controls="plannerFilters"><span aria-hidden="true">☷</span> Filtros <span id="plannerFiltersBadge" class="planner-filters-badge" hidden>Activos</span></button>
+                  <button id="plannerFiltersReset" type="button" class="btn-ghost btn-compact" hidden>Limpiar filtros</button>
+                </div>
               </div>
 
               <div class="toolbar dashboard-month-toolbar planner-toolbar">
@@ -103,10 +111,6 @@
               </div>
             </div>
 
-            <div class="planner-filter-heading">
-              <button id="plannerFiltersToggle" class="btn-ghost btn-compact" type="button" aria-expanded="false" aria-controls="plannerFilters"><span aria-hidden="true">☷</span> Filtros <span id="plannerFiltersBadge" class="planner-filters-badge" hidden>Activos</span></button>
-              <button id="plannerFiltersReset" type="button" class="btn-ghost btn-compact" hidden>Limpiar filtros</button>
-            </div>
             <div id="plannerFilters" hidden class="is-collapsed dashboard-inline-tools planner-inline-tools">
               <div class="field dashboard-inline-field planner-inline-field">
                 <label for="filtroPropiedad">Propiedad</label>
@@ -134,8 +138,6 @@
               </div>
             </div>
 
-            <nav id="plannerPropertyNavigation" class="planner-screen-navigation" aria-label="Alojamientos" hidden></nav>
-            <p id="plannerCalendarHint" class="planner-calendar-hint" role="status" hidden></p>
             <div class="planning-board-shell">
               <div class="planning-board-scroll">
                 <div id="planningBoard" class="planning-board-wrap"></div>

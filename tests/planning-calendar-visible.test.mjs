@@ -4,13 +4,13 @@ import {readFile} from 'node:fs/promises';
 import {JSDOM} from 'jsdom';
 const read=p=>readFile(new URL('../'+p,import.meta.url),'utf8');
 
-test('calendar stylesheet loads last on dashboard and the empty-period notice is available',async()=>{
+test('calendar stylesheet loads last and the grid has a compact accommodation heading',async()=>{
   const html=await read('dashboard.html');
   const dom=new JSDOM(html);
   try{
     const styles=[...dom.window.document.querySelectorAll('link[rel="stylesheet"]')].map(x=>x.getAttribute('href'));
     assert.equal(styles.at(-1),'css/mobile-audit.css');
-    assert.ok(dom.window.document.querySelector('#plannerCalendarHint[hidden]'));
+    assert.ok(dom.window.document.querySelector('#plannerPropertyTitle'));
     assert.ok(dom.window.document.querySelector('.planning-board-scroll'));
   }finally{dom.window.close()}
 });
@@ -23,7 +23,7 @@ test('desktop calendar builds a colgroup and 7 separate days in weekly view',asy
   assert.match(code,/planning-day-header/);
   assert.match(code,/planning-cell-free/);
   assert.match(code,/data-date/);
-  assert.match(code,/Sin reservas registradas en estas fechas/);
+  assert.match(code,/aria-label="Disponible"/);
 });
 test('CSS restores table-cell semantics for property summary and date cells',async()=>{
   const css=await read('css/planning-calendar-visible.css');
@@ -38,9 +38,8 @@ test('CSS restores table-cell semantics for property summary and date cells',asy
 
 test('property calendar cards group rooms without repeating property rows',async()=>{
   const source=await read('js/dashboard.js');
-  assert.match(source,/class="planning-property-collection"/);
   assert.match(source,/class="planning-property-section"/);
-  assert.match(source,/class="planning-property-card-heading"/);
+  assert.doesNotMatch(source,/class="planning-property-card-heading"/);
   assert.match(source,/group\.rows\.map\(\(row\) => renderUnitScheduleRow\(row, visibleDates, range\)\)/);
   assert.doesNotMatch(source,/class="planning-property-row"/);
   assert.match(source,/visibleDates\.map\(\(\) => '<col class="planning-date-column">'\)/);
@@ -76,15 +75,15 @@ test('desktop property calendars allow page scroll for all accommodations',async
   assert.match(final,/\.planning-property-grid-scroll\s*\{[^}]*overflow-x:auto!important;overflow-y:hidden!important/s);
 });
 
-test('planning shows only the selected accommodation, with tabs and arrows',async()=>{
+test('planning shows only the selected accommodation, with arrows only for multiple options',async()=>{
   const source=await read('js/dashboard.js');
   assert.match(source,/let activePlannerPropertyId = null/);
   assert.match(source,/function selectedPlannerGroup\(\)/);
-  assert.match(source,/function renderPlannerPropertyNavigation\(\)/);
-  assert.match(source,/data-planner-property/);
+  assert.match(source,/function renderPlannerPropertyNavigation\(group\)/);
+  assert.match(source,/host.hidden = plannerGroups.length < 2/);
   assert.match(source,/data-planner-step/);
   assert.match(source,/bindPlannerPropertyNavigation\(\)/);
-  assert.match(source,/\[selectedPlannerGroup\(\)\]\.filter\(Boolean\)\.map\(\(group\) =>/);
+  assert.match(source,/const group = selectedPlannerGroup\(\)/);
   const html=await read('dashboard.html');
   assert.match(html,/id="plannerPropertyNavigation"/);
   assert.ok(html.indexOf('id="plannerPropertyNavigation"') < html.indexOf('id="planningBoard"'));

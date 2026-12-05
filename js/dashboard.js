@@ -429,9 +429,9 @@ function buildEmptyCells(dates = []) {
       const classes = [
         'planning-day-cell',
         day === 0 || day === 6 ? 'is-weekend' : '',
-        dayISO === new Date().toISOString().slice(0, 10) ? 'is-today' : ''
+        dayISO === dateToISO(new Date()) ? 'is-today' : ''
       ].filter(Boolean);
-      return `<td class="${classes.join(' ')}" data-date="${dayISO}" title="${escapeHtml(new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }).format(date))} · Sin reserva"><span class="planning-cell-free" aria-label="Sin reserva">Libre</span></td>`;
+      return `<td class="${classes.join(' ')}" data-date="${dayISO}" title="${escapeHtml(new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }).format(date))} · Disponible"><span class="planning-cell-free" aria-label="Disponible">Libre</span></td>`;
     })
     .join('');
 }
@@ -439,7 +439,6 @@ function buildEmptyCells(dates = []) {
 function renderReservationCell(item, span) {
   const statusClass = reservationStatusClass(item.estado);
   const tooltip = escapeHtml(buildReservationTooltip(item));
-  const editLabel = isSoporte(currentProfile) ? 'Ver / notas' : 'Editar';
   const client = escapeHtml(item.cliente || 'Reserva');
   // El ancho de una celda de un solo día nunca alcanza para una ficha completa.
   // La barra solo indica ocupación; el detalle completo se abre al seleccionarla.
@@ -514,163 +513,25 @@ function selectedPlannerGroup() {
   return plannerGroups.find(group => group.property.id === activePlannerPropertyId) || plannerGroups[0];
 }
 
-function renderPlannerPropertyNavigation() {
+function renderPlannerPropertyNavigation(group) {
   const host = qs('#plannerPropertyNavigation');
+  const title = qs('#plannerPropertyTitle');
+  if (title) title.textContent = group?.property.nombre || 'Calendario de reservas';
   if (!host) return;
-  const group = selectedPlannerGroup();
-  if (!group) { host.hidden = true; host.innerHTML = ''; return; }
-  host.hidden = false;
-  const currentIndex = plannerGroups.findIndex(item => item.property.id === group.property.id);
-  host.innerHTML = `
-    <div class="planner-screen-top">
-      <div class="planner-screen-heading">
-        <span class="planner-screen-overline">Alojamiento ${currentIndex + 1} de ${plannerGroups.length}</span>
-        <strong>${escapeHtml(group.property.nombre || 'Alojamiento')}</strong>
-        <span>${group.rows.length} ${group.rows.length === 1 ? 'habitación' : 'habitaciones'} · ${group.visibleReservations} reservas visibles</span>
-      </div>
-      <div class="planner-screen-pager" aria-label="Cambiar de alojamiento">
-        <button type="button" class="planner-screen-arrow" data-planner-step="-1" aria-label="Alojamiento anterior" ${currentIndex === 0 ? 'disabled' : ''}>‹</button>
-        <span class="planner-screen-counter" aria-live="polite">${currentIndex + 1} / ${plannerGroups.length}</span>
-        <button type="button" class="planner-screen-arrow" data-planner-step="1" aria-label="Siguiente alojamiento" ${currentIndex === plannerGroups.length - 1 ? 'disabled' : ''}>›</button>
-      </div>
-    </div>
-    <div class="planner-screen-tabs" role="group" aria-label="Elegir alojamiento">
-      ${plannerGroups.map(item => `
-        <button type="button" class="planner-screen-tab ${item.property.id === group.property.id ? 'is-active' : ''}"
-          data-planner-property="${escapeHtml(item.property.id)}"
-          aria-pressed="${item.property.id === group.property.id}">${escapeHtml(item.property.nombre || 'Alojamiento')}</button>
-      `).join('')}
-    </div>
-  `;
-}
-
-function renderMobilePlanningBoard() {
-  const container = qs('#planningBoard');
-  if (!container) return;
-
-  const range = getVisibleRange();
-  renderPlannerPropertyNavigation();
-
-  if (!plannerGroups.length) {
-    renderEmptyState(container, 'No hay coincidencias', 'Probá con otra búsqueda o limpiá los filtros.');
-    return;
-  }
-
-  const monthLabel = qs('#calendarMonthLabel');
-  const prevButton = qs('#calendarPrev');
-  const nextButton = qs('#calendarNext');
-  const visibleDates = range.visibleDates;
-
-  if (calendarView === 'day') {
-    const label = new Intl.DateTimeFormat('es-AR', { weekday: 'short', day: 'numeric', month: 'short' }).format(visibleDates[0]);
-    if (monthLabel) monthLabel.textContent = label;
-    if (prevButton) { prevButton.textContent = '‹'; prevButton.setAttribute('aria-label','Día anterior'); }
-    if (nextButton) { nextButton.textContent = '›'; nextButton.setAttribute('aria-label','Día siguiente'); }
-  } else if (calendarView === 'week') {
-    const firstDay = visibleDates[0];
-    const lastDay = visibleDates[visibleDates.length - 1];
-    const firstLabel = new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short' }).format(firstDay);
-    const lastLabel = new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short' }).format(lastDay);
-    if (monthLabel) monthLabel.textContent = `${firstLabel} → ${lastLabel}`;
-    if (prevButton) { prevButton.textContent = '‹'; prevButton.setAttribute('aria-label','Semana anterior'); }
-    if (nextButton) { nextButton.textContent = '›'; nextButton.setAttribute('aria-label','Semana siguiente'); }
-  } else {
-    if (monthLabel) {
-      monthLabel.textContent = new Intl.DateTimeFormat('es-AR', { month: 'long', year: 'numeric' }).format(currentMonth);
-    }
-    if (prevButton) { prevButton.textContent = '‹'; prevButton.setAttribute('aria-label','Mes anterior'); }
-    if (nextButton) { nextButton.textContent = '›'; nextButton.setAttribute('aria-label','Mes siguiente'); }
-  }
-
-  updateViewButtons();
-
-  container.innerHTML = `
-    <div class="mobile-planner-stack">
-      ${[selectedPlannerGroup()].filter(Boolean).map((group) => {
-        const rowsToRender = group.rows;
-        return `
-          <article class="mobile-property-card">
-            <div class="mobile-property-head">
-              <div>
-                <h4>${escapeHtml(group.property.nombre)}</h4>
-                <div class="mobile-property-type">${escapeHtml(group.property.tipo || 'alojamiento')}</div>
-              </div>
-              <div class="mobile-property-badges">
-                <span>${group.rows.length} unidades</span>
-                <span>${group.visibleReservations} reservas</span>
-              </div>
-            </div>
-
-            <div class="mobile-units-list">
-              ${rowsToRender.map((row) => {
-                const visibleReservations = row.reservations
-                  .filter((item) => reservationTouchesRange(item, range))
-                  .sort((a, b) => `${a.fecha_inicio || ''}`.localeCompare(`${b.fecha_inicio || ''}`));
-
-                return `
-                  <section class="mobile-unit-card ${row.isManual ? 'is-manual' : ''}">
-                    <div class="mobile-unit-head">
-                      <div class="mobile-unit-title">${escapeHtml(row.label)}</div>
-                      <div class="mobile-unit-subtitle">${escapeHtml(row.subtitle)}</div>
-                    </div>
-
-                    ${visibleReservations.length ? `
-                      <div class="mobile-reservations-list">
-                        ${visibleReservations.map((item) => {
-                          const statusClass = reservationStatusClass(item.estado);
-                          return `
-                            <article class="mobile-reservation-card status-${statusClass}">
-                              <button type="button" class="mobile-reservation-top mobile-reservation-open" data-reservation-detail="${escapeHtml(item.id)}"
-                                aria-label="Ver detalle de la reserva de ${escapeHtml(item.cliente || 'Reserva')}">
-                                <strong>${escapeHtml(item.cliente || 'Reserva')}</strong>
-                                <span class="mobile-reservation-status">${escapeHtml(item.estado || 'pendiente')}</span>
-                                <span class="mobile-reservation-detail-icon" aria-hidden="true">›</span>
-                              </button>
-                              <div class="mobile-reservation-meta">
-                                <span><strong>Unidad:</strong> ${escapeHtml(item.unidad || item.unidad_nombre || 'Unidad')}</span>
-                                <span><strong>Huésp.:</strong> ${item.huespedes || 0}</span>
-                                <span><strong>Ingreso:</strong> ${formatDate(item.fecha_inicio)}</span>
-                                <span><strong>Salida:</strong> ${formatDate(item.fecha_fin)}</span>
-                              </div>
-                              <div class="mobile-reservation-actions">
-                                <a class="planning-action-btn" href="nueva_reserva.html?id=${encodeURIComponent(item.id)}">${isSoporte(currentProfile) ? 'Ver / notas' : 'Editar'}</a>
-                                ${canCreateReservations(currentProfile) && item.estado !== 'cancelada' ? `<button type="button" class="planning-action-btn danger btnDeleteReservation" data-id="${escapeHtml(item.id)}" data-cliente="${escapeHtml(item.cliente || '')}" aria-label="Cancelar reserva">Cancelar</button>` : ''}
-                              </div>
-                            </article>
-                          `;
-                        }).join('')}
-                      </div>
-                    ` : `
-                      <div class="mobile-unit-empty"><span class="mobile-available-dot" aria-hidden="true"></span> Disponible en este período</div>
-                    `}
-                  </section>
-                `;
-              }).join('')}
-            </div>
-          </article>
-        `;
-      }).join('')}
-    </div>
-  `;
+  host.hidden = plannerGroups.length < 2;
+  const index = plannerGroups.indexOf(group);
+  qs('[data-planner-step="-1"]', host).disabled = index <= 0;
+  qs('[data-planner-step="1"]', host).disabled = index >= plannerGroups.length - 1;
 }
 
 function renderPlanningBoard() {
   const container = qs('#planningBoard');
   if (!container) return;
-  renderPlannerPropertyNavigation();
-
-  if (isSmallMobile()) {
-    renderMobilePlanningBoard();
-    return;
-  }
+  const group = selectedPlannerGroup();
+  renderPlannerPropertyNavigation(group);
 
   const range = getVisibleRange();
   const visibleDates = range.visibleDates;
-
-  if (!plannerGroups.length) {
-    renderEmptyState(container, 'No hay coincidencias', 'Probá con otra búsqueda o limpiá los filtros.');
-    return;
-  }
 
   const monthLabel = qs('#calendarMonthLabel');
   const prevButton = qs('#calendarPrev');
@@ -698,12 +559,9 @@ function renderPlanningBoard() {
   }
 
   updateViewButtons();
-  const calendarHint = qs('#plannerCalendarHint');
-  if (calendarHint) {
-    const selectedGroup = selectedPlannerGroup();
-    const count = selectedGroup?.rows.reduce((total, row) => total + row.reservations.filter(item => reservationTouchesRange(item, range)).length, 0) || 0;
-    calendarHint.hidden = count !== 0;
-    if (!count) calendarHint.textContent = 'Sin reservas registradas en estas fechas. Los casilleros vacíos indican disponibilidad; podés cambiar de semana o mes.';
+  if (!group) {
+    renderEmptyState(container, 'No hay coincidencias', 'Probá con otro filtro.');
+    return;
   }
 
   const monthSegments = buildMonthSegments(visibleDates);
@@ -718,7 +576,7 @@ function renderPlanningBoard() {
     .map((date) => {
       const dayISO = dateToISO(date);
       const isWeekend = [0, 6].includes(date.getDay());
-      const isToday = dayISO === new Date().toISOString().slice(0, 10);
+      const isToday = dayISO === dateToISO(new Date());
       return `
         <th class="planning-day-header ${isWeekend ? 'is-weekend' : ''} ${isToday ? 'is-today' : ''}">
           <span class="planning-day-number">${date.getDate()}</span>
@@ -736,48 +594,22 @@ function renderPlanningBoard() {
     ? `<tr><th rowspan="2" class="planning-sticky planning-corner-header">Habitaciones / unidades</th>${monthHeaders}</tr><tr>${dayHeaders}</tr>`
     : `<tr><th class="planning-sticky planning-corner-header">Habitaciones / unidades</th>${dayHeaders}</tr>`;
 
-  // Cada propiedad conserva su propio calendario: no intercalar filas de
-  // alojamientos distintos dentro de una sola tabla gigante.
+  const propertyLabel = escapeHtml(group.property.nombre || 'Alojamiento');
   container.innerHTML = `
-    <div class="planning-property-collection">
-      ${[selectedPlannerGroup()].filter(Boolean).map((group) => {
-        const visibleCount = group.rows.reduce(
-          (sum, row) => sum + row.reservations.filter((item) => reservationTouchesRange(item, range)).length, 0
-        );
-        const totalUnits = group.rows.length;
-        const disabled = group.property.activo === false;
-        const propertyLabel = escapeHtml(group.property.nombre || 'Alojamiento');
-        return `
-          <section class="planning-property-section" aria-label="Disponibilidad de ${propertyLabel}">
-            <div class="planning-property-card-heading">
-              <div class="planning-property-card-title">
-                <span class="planning-property-card-mark" aria-hidden="true">⌂</span>
-                <div class="planning-property-card-names">
-                  <h4>${propertyLabel}</h4>
-                  <p>${escapeHtml(group.property.tipo || 'Alojamiento')} · ${totalUnits} ${totalUnits === 1 ? 'unidad' : 'unidades'}</p>
-                </div>
-              </div>
-              <div class="planning-property-card-meta">
-                <span class="planning-property-count">${visibleCount} ${visibleCount === 1 ? 'reserva' : 'reservas'} en el período</span>
-                <span class="planning-property-state ${disabled ? 'is-inactive' : 'is-active'}">${disabled ? 'Inactiva' : 'Activa'}</span>
-              </div>
-            </div>
-            ${group.rows.length ? `
-              <div class="planning-property-grid-scroll" tabindex="0" aria-label="Desplazar calendario de ${propertyLabel}">
-                <table class="planning-board-table is-${calendarView}-view" aria-label="Calendario de ${propertyLabel}">
-                  <colgroup>
-                    <col class="planning-room-column">
-                    ${visibleDates.map(() => '<col class="planning-date-column">').join('')}
-                  </colgroup>
-                  <thead>${tableHeader}</thead>
-                  <tbody>${group.rows.map((row) => renderUnitScheduleRow(row, visibleDates, range)).join('')}</tbody>
-                </table>
-              </div>
-            ` : '<p class="planning-property-no-units">Este alojamiento no tiene habitaciones cargadas.</p>'}
-          </section>
-        `;
-      }).join('')}
-    </div>
+    <section class="planning-property-section" aria-label="Disponibilidad de ${propertyLabel}">
+      ${group.rows.length ? `
+        <div class="planning-property-grid-scroll" tabindex="0" aria-label="Desplazar calendario de ${propertyLabel}">
+          <table class="planning-board-table is-${calendarView}-view" aria-label="Calendario de ${propertyLabel}">
+            <colgroup>
+              <col class="planning-room-column">
+              ${visibleDates.map(() => '<col class="planning-date-column">').join('')}
+            </colgroup>
+            <thead>${tableHeader}</thead>
+            <tbody>${group.rows.map((row) => renderUnitScheduleRow(row, visibleDates, range)).join('')}</tbody>
+          </table>
+        </div>
+      ` : '<p class="planning-property-no-units">Este alojamiento no tiene habitaciones cargadas.</p>'}
+    </section>
   `;
 }
 
@@ -834,15 +666,11 @@ function bindPlannerPropertyNavigation() {
   if (!nav) return;
   nav.addEventListener('click', event => {
     const stepButton = event.target.closest('[data-planner-step]');
-    const propertyButton = event.target.closest('[data-planner-property]');
-    if (!stepButton && !propertyButton) return;
-    if (stepButton) {
-      const currentIndex = plannerGroups.findIndex(group => group.property.id === activePlannerPropertyId);
-      const nextIndex = Math.max(0, Math.min(plannerGroups.length - 1, currentIndex + Number(stepButton.dataset.plannerStep)));
-      activePlannerPropertyId = plannerGroups[nextIndex]?.property.id || activePlannerPropertyId;
-    } else {
-      activePlannerPropertyId = propertyButton.dataset.plannerProperty;
-    }
+    if (!stepButton || stepButton.disabled) return;
+    const currentIndex = plannerGroups.findIndex(group => group.property.id === activePlannerPropertyId);
+    const next = plannerGroups[currentIndex + Number(stepButton.dataset.plannerStep)];
+    if (!next) return;
+    activePlannerPropertyId = next.property.id;
     renderPlanningBoard();
   });
 }

@@ -239,10 +239,10 @@ test('iPhone-sized dashboard shows one property and tappable reservation details
   const dom=await openPage('dashboard.html','dashboard.js','',{...support,rol:'superadmin'},{mobile:true});
   try{
     const doc=dom.window.document;
-    assert.ok(doc.querySelector('.mobile-planner-stack'));
-    assert.equal(doc.querySelectorAll('.mobile-property-card').length,1);
-    assert.equal(doc.querySelector('.planning-board-table'),null);
-    const action=doc.querySelector('.mobile-reservation-open[data-reservation-detail="ra"]');
+    assert.equal(doc.querySelectorAll('.planning-board-table.is-day-view').length,1);
+    assert.equal(doc.querySelector('#plannerPropertyNavigation').hidden,true);
+    assert.equal(doc.querySelectorAll('.planning-unit-row').length,1);
+    const action=doc.querySelector('.planning-booking-open[data-reservation-detail="ra"]');
     assert.ok(action,'reservation should be a tappable detail button on phones');
     assert.equal(action.getAttribute('aria-label').includes('Cliente'),true);
     action.click();
@@ -256,7 +256,7 @@ test('mobile support keeps reservation consultation without cancellation',async(
   const dom=await openPage('dashboard.html','dashboard.js','',support,{mobile:true});
   try{
     const doc=dom.window.document;
-    const action=doc.querySelector('.mobile-reservation-open');
+    const action=doc.querySelector('.planning-booking-open');
     assert.ok(action);
     action.click();
     assert.equal(doc.querySelector('#plannerReservationDetail').hidden,false);
