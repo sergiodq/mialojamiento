@@ -51,10 +51,10 @@ test('wide desktop table rules override fixed layout and vertically stacked acti
  assert.equal((css.match(/\{/g)||[]).length,(css.match(/\}/g)||[]).length);
 });
 
-test('weekly and daily planner have one date-header row without removing the monthly grouping',async()=>{
+test('all calendar views use a single date-header row',async()=>{
  const source=await read('js/dashboard.js');
- assert.match(source,/const tableHeader = calendarView === 'month'/);
- assert.match(source,/rowspan="2"/);
+ assert.match(source,/const tableHeader = .<tr>/);
+ assert.doesNotMatch(source,/rowspan="2"/);
  assert.ok(source.includes('${dayHeaders}'));
  assert.match(source,/planning-board-table is-/);
  const css=await read('css/planning-wide.css');

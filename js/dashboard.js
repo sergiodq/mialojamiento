@@ -402,25 +402,6 @@ function renderPlannerResume() {
   `;
 }
 
-function buildMonthSegments(visibleDates = []) {
-  const segments = [];
-  visibleDates.forEach((date) => {
-    const key = `${date.getFullYear()}-${date.getMonth()}`;
-    const current = segments[segments.length - 1];
-    if (!current || current.key !== key) {
-      segments.push({
-        key,
-        month: date.getMonth(),
-        year: date.getFullYear(),
-        days: [date]
-      });
-      return;
-    }
-    current.days.push(date);
-  });
-  return segments;
-}
-
 function buildEmptyCells(dates = []) {
   return dates
     .map((date) => {
@@ -538,7 +519,7 @@ function renderPlanningBoard() {
   const nextButton = qs('#calendarNext');
 
   if (calendarView === 'day') {
-    const label = new Intl.DateTimeFormat('es-AR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(visibleDates[0]);
+    const label = new Intl.DateTimeFormat('es-AR', { weekday:'short', day:'numeric', month:'short' }).format(visibleDates[0]);
     if (monthLabel) monthLabel.textContent = label;
     if (prevButton) { prevButton.textContent = '‹'; prevButton.setAttribute('aria-label','Día anterior'); }
     if (nextButton) { nextButton.textContent = '›'; nextButton.setAttribute('aria-label','Día siguiente'); }
@@ -564,21 +545,13 @@ function renderPlanningBoard() {
     return;
   }
 
-  const monthSegments = buildMonthSegments(visibleDates);
-  const monthHeaders = monthSegments
-    .map((segment) => {
-      const label = new Intl.DateTimeFormat('es-AR', { month: 'long', year: 'numeric' }).format(new Date(segment.year, segment.month, 1));
-      return `<th colspan="${segment.days.length}" class="planning-month-header">${escapeHtml(label)}</th>`;
-    })
-    .join('');
-
   const dayHeaders = visibleDates
     .map((date) => {
       const dayISO = dateToISO(date);
       const isWeekend = [0, 6].includes(date.getDay());
       const isToday = dayISO === dateToISO(new Date());
       return `
-        <th class="planning-day-header ${isWeekend ? 'is-weekend' : ''} ${isToday ? 'is-today' : ''}">
+        <th scope="col" aria-label="${escapeHtml(formatDate(dayISO))}" class="planning-day-header ${isWeekend ? 'is-weekend' : ''} ${isToday ? 'is-today' : ''}">
           <span class="planning-day-number">${date.getDate()}</span>
           <small>${new Intl.DateTimeFormat('es-AR', { weekday: 'short' }).format(date).replace('.', '').toUpperCase()}</small>
         </th>
@@ -588,11 +561,7 @@ function renderPlanningBoard() {
 
 
 
-  // La vista Mes muestra el nombre del mes; Semana y Día utilizan una única
-  // fila de fechas para ganar espacio vertical y evitar encabezados vacíos.
-  const tableHeader = calendarView === 'month'
-    ? `<tr><th rowspan="2" class="planning-sticky planning-corner-header">Habitaciones / unidades</th>${monthHeaders}</tr><tr>${dayHeaders}</tr>`
-    : `<tr><th class="planning-sticky planning-corner-header">Habitaciones / unidades</th>${dayHeaders}</tr>`;
+  const tableHeader = `<tr><th scope="col" class="planning-sticky planning-corner-header">Habitación</th>${dayHeaders}</tr>`;
 
   const propertyLabel = escapeHtml(group.property.nombre || 'Alojamiento');
   container.innerHTML = `
@@ -922,7 +891,6 @@ function bindFilters() {
   qs('#viewMonthBtn')?.addEventListener('click', () => {
     plannerViewTouchedByUser = true;
     calendarView = 'month';
-    currentMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1);
     applyFilters();
   });
 

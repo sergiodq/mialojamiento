@@ -95,3 +95,26 @@
 #dashboardCalendarContent .planner-titleblock { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 #dashboardCalendarContent .planner-titleblock .planner-filter-heading { margin: 0 !important; }
 #dashboardCalendarContent .planning-booking-quick-cancel { display: none; }
+
+#dashboardCalendarContent #calendarMonthLabel {
+  display: grid !important;
+  place-items: center;
+  block-size: 2.75em;
+  line-height: 1.25;
+  white-space: normal !important;
+  text-align: center;
+}
+#dashboardCalendarContent .planning-property-grid-scroll {
+  block-size: clamp(230px, 44vh, 460px);
+  max-height: none !important;
+  overflow-y: auto !important;
+  scrollbar-gutter: stable;
+}
+#dashboardCalendarContent .planning-board-table thead th {
+  box-sizing: border-box;
+  height: 56px !important;
+  padding-block: 4px !important;
+  position: sticky;
+  top: 0;
+  z-index: 8;
+}
