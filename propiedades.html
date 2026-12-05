@@ -126,45 +126,49 @@
 
               <div class="full form-block-title">Operación hotelera</div>
 
-              <div class="field compact-span-1 property-col op-checkin">
-                <label for="check_in">Check-in</label>
-                <input id="check_in" name="check_in" type="time" value="14:00">
+              <div class="full property-operation-options" role="group" aria-label="Opciones de operación">
+                <div class="field compact-span-1 property-col op-24h">
+                  <label class="checkbox-chip property-toggle-chip">
+                    <input id="recepcion24h" name="recepcion_24h" aria-controls="horarioRecepcionDesdeField horarioRecepcionHastaField" type="checkbox">
+                    <span>Recepción 24 horas</span>
+                  </label>
+                </div>
+
+                <div class="field compact-span-1 property-col op-breakfast">
+                  <label class="checkbox-chip property-toggle-chip">
+                    <input id="incluyeDesayuno" name="incluye_desayuno" type="checkbox">
+                    <span>Incluye desayuno</span>
+                  </label>
+                </div>
+
+                <div class="field compact-span-1 property-col op-pets">
+                  <label class="checkbox-chip property-toggle-chip">
+                    <input id="admiteMascotas" name="admite_mascotas" type="checkbox">
+                    <span>Admite mascotas</span>
+                  </label>
+                </div>
               </div>
 
-              <div class="field compact-span-1 property-col op-checkout">
-                <label for="check_out">Check-out</label>
-                <input id="check_out" name="check_out" type="time" value="10:00">
-              </div>
+              <div class="full property-operation-hours" role="group" aria-label="Horarios del alojamiento">
+                <div class="field compact-span-1 property-col op-checkin">
+                  <label for="check_in">Check-in</label>
+                  <input id="check_in" name="check_in" type="time" value="14:00">
+                </div>
 
-              <div id="horarioRecepcionDesdeField" class="field compact-span-1 property-col op-from">
-                <label for="horario_recepcion_desde">Recepción desde</label>
-                <input id="horario_recepcion_desde" name="horario_recepcion_desde" type="time" value="08:00">
-              </div>
+                <div class="field compact-span-1 property-col op-checkout">
+                  <label for="check_out">Check-out</label>
+                  <input id="check_out" name="check_out" type="time" value="10:00">
+                </div>
 
-              <div id="horarioRecepcionHastaField" class="field compact-span-1 property-col op-to">
-                <label for="horario_recepcion_hasta">Recepción hasta</label>
-                <input id="horario_recepcion_hasta" name="horario_recepcion_hasta" type="time" value="22:00">
-              </div>
+                <div id="horarioRecepcionDesdeField" class="field compact-span-1 property-col op-from">
+                  <label for="horario_recepcion_desde">Recepción desde</label>
+                  <input id="horario_recepcion_desde" name="horario_recepcion_desde" type="time" value="08:00">
+                </div>
 
-              <div class="field compact-span-1 property-col op-24h">
-                <label class="checkbox-chip property-toggle-chip">
-                  <input id="recepcion24h" name="recepcion_24h" type="checkbox">
-                  <span>Recepción 24 horas</span>
-                </label>
-              </div>
-
-              <div class="field compact-span-1 property-col op-breakfast">
-                <label class="checkbox-chip property-toggle-chip">
-                  <input id="incluyeDesayuno" name="incluye_desayuno" type="checkbox">
-                  <span>Incluye desayuno</span>
-                </label>
-              </div>
-
-              <div class="field compact-span-1 property-col op-pets">
-                <label class="checkbox-chip property-toggle-chip">
-                  <input id="admiteMascotas" name="admite_mascotas" type="checkbox">
-                  <span>Admite mascotas</span>
-                </label>
+                <div id="horarioRecepcionHastaField" class="field compact-span-1 property-col op-to">
+                  <label for="horario_recepcion_hasta">Recepción hasta</label>
+                  <input id="horario_recepcion_hasta" name="horario_recepcion_hasta" type="time" value="22:00">
+                </div>
               </div>
 
               <div class="field compact-span-2 property-col op-policy">

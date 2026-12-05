@@ -203,23 +203,45 @@
   width: 100%;
   max-width: none;
 }
-#propiedadForm.property-form-grid > :is(.full, .loc-description, .op-policy, .contact-notes, .amenities-grid) {
+#propiedadForm.property-form-grid > :is(.full, .loc-address, .loc-description, .op-policy, .contact-notes, .amenities-grid) {
   grid-column: 1 / -1 !important;
 }
 #propiedadForm .property-toggle-chip {
   display: flex;
+  justify-content: flex-start;
+  align-items: center;
   width: 100%;
   max-width: none;
   min-height: 48px;
   white-space: normal;
 }
+#propiedadForm #empresa_prop { width: 100%; max-width: none; }
 #propiedadForm .property-toggle-chip span { white-space: normal; }
 #propiedadForm .property-toggle-chip input { flex: 0 0 auto; }
 #propiedadForm .m3-datetime-value { white-space: nowrap; }
+#propiedadForm :is(.property-operation-hours, .property-operation-options) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: inherit;
+}
+#propiedadForm :is(.property-operation-hours, .property-operation-options) > .field {
+  grid-column: auto !important;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+}
+#propiedadForm .property-operation-options .property-toggle-chip { height: 100%; }
+@media (min-width: 768px) {
+  #propiedadForm .property-operation-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 @media (min-width: 600px) {
   #propiedadForm.property-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-  #propiedadForm.property-form-grid > .loc-address { grid-column: span 2 !important; }
+  #propiedadForm .property-operation-hours { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (min-width: 1280px) {
   #propiedadForm.property-form-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+  #propiedadForm .property-operation-hours:has(.op-from:not([hidden])) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }

@@ -623,7 +623,7 @@ export function renderSidebar(profile, currentPage = 'dashboard') {
     <div class="sidebar-footer">
       <div class="sidebar-user">
         <strong>${escapeHtml(profile.nombre || 'Usuario')}</strong>
-        <small>${escapeHtml(profile.email || '')}</small><br>
+        <small>${escapeHtml(profile.email || '').replace('@', '<wbr>@')}</small><br>
         <small>Rol: ${escapeHtml(profile.rol || '—')}</small>
         ${profile.empresa_id ? `<br><small>Ámbito: ${escapeHtml(profile.empresa_id)}</small>` : ''}
       </div>

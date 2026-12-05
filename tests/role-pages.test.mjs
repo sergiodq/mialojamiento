@@ -293,3 +293,43 @@ test('reservation units follow the most recently selected accommodation', async 
     dom.window.close();
   }
 });
+
+test('property editor keeps reception hours when toggling round-the-clock service and saving', async () => {
+  const dom = await openPage('propiedades.html', 'propiedades.js', '', {...support, rol:'superadmin'});
+  try {
+    const {document, Event} = dom.window;
+    document.querySelector('.btnEditProperty').click();
+    await new Promise(resolve => setImmediate(resolve));
+    const form = document.querySelector('#propiedadForm');
+    const {recepcion_24h, horario_recepcion_desde, horario_recepcion_hasta} = form.elements;
+    const schedule = document.querySelector('#horarioRecepcionDesdeField');
+    const amenities = document.querySelector('.property-operation-options');
+    assert.ok(amenities.contains(recepcion_24h));
+    assert.ok(amenities.contains(form.elements.incluye_desayuno));
+    assert.ok(amenities.contains(form.elements.admite_mascotas));
+    assert.equal(schedule.hidden, false);
+
+    horario_recepcion_desde.value = '09:30';
+    horario_recepcion_hasta.value = '21:45';
+    recepcion_24h.click();
+    assert.equal(schedule.hidden, true);
+    recepcion_24h.click();
+    assert.equal(schedule.hidden, false);
+    assert.equal(horario_recepcion_desde.value, '09:30');
+    recepcion_24h.click();
+
+    Object.assign(form.elements.tipo, {value:'hotel'});
+    form.elements.provincia.value = 'Buenos Aires';
+    form.elements.telefono.value = '123456';
+    form.elements.email_contacto.value = 'hotel@example.test';
+    form.dispatchEvent(new Event('submit', {bubbles:true, cancelable:true}));
+    await new Promise(resolve => setImmediate(resolve));
+    const [saved] = globalThis.__rolePage.writes;
+    assert.equal(saved.path, 'propiedades/pa');
+    assert.equal(saved.data.recepcion_24h, true);
+    assert.equal(saved.data.horario_recepcion_desde, '09:30');
+    assert.equal(saved.data.horario_recepcion_hasta, '21:45');
+  } finally {
+    dom.window.close();
+  }
+});
