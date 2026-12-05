@@ -477,7 +477,7 @@ function renderUnitScheduleRow(row, visibleDates, range) {
   return `
     <tr class="planning-unit-row ${row.isManual ? 'is-manual-row' : ''}">
       <th scope="row" class="planning-sticky planning-room-cell">
-        <div class="planning-room-main">${escapeHtml(row.label)}</div>
+        <div class="planning-room-main" title="${escapeHtml(row.label)}">${escapeHtml(row.label)}</div>
         <div class="planning-room-sub">${escapeHtml(row.subtitle)}</div>
       </th>
       ${cells}
@@ -505,7 +505,7 @@ function renderPlannerPropertyNavigation(group) {
   qs('[data-planner-step="1"]', host).disabled = index >= plannerGroups.length - 1;
 }
 
-function renderPlanningBoard() {
+function renderPlanningBoard({ revealToday = false } = {}) {
   const container = qs('#planningBoard');
   if (!container) return;
   const group = selectedPlannerGroup();
@@ -580,6 +580,15 @@ function renderPlanningBoard() {
       ` : '<p class="planning-property-no-units">Este alojamiento no tiene habitaciones cargadas.</p>'}
     </section>
   `;
+  if (revealToday && calendarView === 'week' && isSmallMobile()) {
+    const grid = qs('.planning-property-grid-scroll', container);
+    const today = grid && qs('.planning-day-header.is-today', grid);
+    const rooms = grid && qs('.planning-corner-header', grid);
+    if (today && rooms) {
+      const left = today.getBoundingClientRect().left - grid.getBoundingClientRect().left;
+      grid.scrollLeft += Math.max(0, left - rooms.getBoundingClientRect().width);
+    }
+  }
 }
 
 function renderSuperadminSummary() {
@@ -644,7 +653,7 @@ function bindPlannerPropertyNavigation() {
   });
 }
 
-function applyFilters() {
+function applyFilters(options) {
   const text = qs('#filtroTexto')?.value || '';
   const status = qs('#filtroEstado')?.value || '';
   const propertyId = getSelectedPropertyId();
@@ -661,7 +670,7 @@ function applyFilters() {
   }
 
   renderPlannerResume();
-  renderPlanningBoard();
+  renderPlanningBoard(options);
 }
 
 let plannerLoadVersion = 0;
@@ -867,7 +876,7 @@ function bindFilters() {
   qs('#filtroPropiedad')?.addEventListener('change', () => { applyFilters(); syncFilterControls(); });
   qs('#calendarToday')?.addEventListener('click', () => {
     currentMonth = new Date();
-    applyFilters();
+    applyFilters({ revealToday: true });
   });
 
   qs('#calendarPrev')?.addEventListener('click', () => {
@@ -897,7 +906,7 @@ function bindFilters() {
   qs('#viewWeekBtn')?.addEventListener('click', () => {
     plannerViewTouchedByUser = true;
     calendarView = 'week';
-    applyFilters();
+    applyFilters({ revealToday: true });
   });
   qs('#viewDayBtn')?.addEventListener('click', () => {
     plannerViewTouchedByUser = true;

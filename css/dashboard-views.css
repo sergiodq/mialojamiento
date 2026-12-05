@@ -87,7 +87,6 @@
   #dashboardCalendarContent .planning-board-table.is-week-view { min-width: 600px; }
   #dashboardCalendarContent .planning-board-table.is-month-view { min-width: 1800px; }
   #dashboardCalendarContent .planning-board-table.is-day-view { min-width: 0; }
-  #dashboardCalendarContent .planning-room-column { width: 108px; }
   #dashboardCalendarContent .planning-room-sub { display: none; }
   #dashboardCalendarContent .planning-booking-open { min-height: 44px; }
 }
@@ -117,4 +116,36 @@
   position: sticky;
   top: 0;
   z-index: 8;
+}
+
+#dashboardCalendarContent {
+  --calendar-room-width: clamp(140px, 12vw, 164px);
+}
+#dashboardCalendarContent .planning-board-table { table-layout: fixed !important; }
+#dashboardCalendarContent .planning-board-table :is(.planning-room-column, .planning-corner-header, .planning-room-cell) {
+  width: var(--calendar-room-width) !important;
+  min-width: var(--calendar-room-width) !important;
+  max-width: var(--calendar-room-width) !important;
+}
+#dashboardCalendarContent .planning-board-table :is(.planning-corner-header, .planning-room-cell) {
+  box-sizing: border-box;
+  padding-inline: 8px !important;
+}
+#dashboardCalendarContent .planning-room-main {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 839px) {
+  #dashboardCalendarContent { --calendar-room-width: 94px; }
+}
+
+#dashboardCalendarContent .planning-board-table.is-day-view :is(.planning-date-column, .planning-day-header) {
+  width: auto !important;
+}
+#dashboardCalendarContent .planning-board-table.is-day-view {
+  width: 100% !important;
+  min-width: 100% !important;
 }
