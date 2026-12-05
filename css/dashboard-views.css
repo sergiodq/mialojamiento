@@ -32,7 +32,22 @@
 .dashboard-page #dashboardOverview .dashboard-today-metrics {
   grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
 }
-.dashboard-overview-action { margin-block: 16px 0; }
+.dashboard-overview-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-block: 18px 0;
+}
+.dashboard-overview-details[hidden] { display: none; }
+.dashboard-overview-details h2 { margin: 0 0 12px; font-size: 1.14rem; }
+.dashboard-overview-details p { margin-block: 0; }
+.dashboard-summary-list { list-style: none; margin: 0; padding: 0; }
+.dashboard-summary-list li { display: grid; gap: 3px; padding-block: 9px; overflow-wrap: anywhere; }
+.dashboard-summary-list li + li { border-top: 1px solid #e8edf5; }
+.dashboard-summary-list li span { color: #535c76; font-size: .875rem; }
+@media (max-width: 767px) {
+  .dashboard-overview-details { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+}
 @media (max-width: 599px) {
   .dashboard-views { gap: 6px; margin-block-end: 12px; }
   .dashboard-views a { flex: 1 1 0; padding-inline: 8px; }

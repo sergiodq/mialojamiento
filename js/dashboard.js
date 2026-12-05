@@ -178,6 +178,7 @@ function updateDashboardContent() {
   const showEmpty = dashboardDataReady && (dashboardView === 'inicio' && !hasActiveUnits ||
     dashboardView === 'calendario' && !hasCalendarData);
   qs('#dashboardOverviewContent').hidden = !dashboardDataReady || !hasActiveUnits;
+  qs('#dashboardOverviewDetails').hidden = !dashboardDataReady || (!properties.some(property => property.activo) && !reservations.length);
   qs('#dashboardCalendarContent').hidden = !dashboardDataReady || !hasCalendarData;
   qs('#dashboardEmpty').hidden = !showEmpty;
   if (showEmpty) {
@@ -335,6 +336,30 @@ function calculateKPIs() {
   qs('#kpiUnidades').textContent = String(total);
   qs('#kpiOcupadasHoy').textContent = String(occupied);
   qs('#kpiDisponiblesHoy').textContent = String(total - occupied);
+}
+
+function renderOverviewDetails() {
+  const propertyList = qs('#dashboardProperties');
+  const activity = qs('#dashboardRecentActivity');
+  const activeProperties = properties.filter(property => property.activo);
+  propertyList.innerHTML = activeProperties.length ? activeProperties.map(property => {
+    const total = (unitsCache.get(property.id) || []).filter(unit => unit.activa).length;
+    const unitLabel = total === 1 ? '1 unidad activa' : total + ' unidades activas';
+    return '<li><strong>' + escapeHtml(property.nombre) + '</strong><span>' + escapeHtml(unitLabel) + '</span></li>';
+  }).join('') : '<li>No hay alojamientos activos.</li>';
+
+  const changedAt = item => item.updated_at?.toMillis?.() || item.created_at?.toMillis?.() || 0;
+  const recent = [...reservations].sort((a, b) => changedAt(b) - changedAt(a) ||
+    (b.fecha_inicio || '').localeCompare(a.fecha_inicio || '')).slice(0, 3);
+  if (!recent.length) {
+    activity.innerHTML = '<p class="muted">Todavía no hay reservas.</p>';
+    return;
+  }
+  activity.innerHTML = '<ul class="dashboard-summary-list">' + recent.map(item => {
+    const status = item.estado.charAt(0).toUpperCase() + item.estado.slice(1);
+    const details = [status, item.propiedad_nombre, item.fecha_inicio ? 'Llegada ' + formatDate(item.fecha_inicio) : ''].filter(Boolean);
+    return '<li><strong>' + escapeHtml(item.cliente || 'Reserva') + '</strong><span>' + escapeHtml(details.join(' · ')) + '</span></li>';
+  }).join('') + '</ul>';
 }
 
 function renderPlannerResume() {
@@ -866,6 +891,7 @@ async function loadData(version) {
   dashboardDataReady = true;
   updatePropertyFilterOptions();
   calculateKPIs();
+  renderOverviewDetails();
   applyFilters();
   configureDashboardMode();
 }

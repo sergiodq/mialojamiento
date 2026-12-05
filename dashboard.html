@@ -44,7 +44,7 @@
           <p id="dashboardEmptyText"></p>
           <a id="dashboardEmptyAction" class="btn" hidden href="propiedades.html">Ir a Alojamientos</a>
         </section>
-        <section id="dashboardOverview" aria-labelledby="dashboardOverviewTitle" hidden>
+        <section id="dashboardOverview" aria-label="Resumen del panel" hidden>
           <div id="dashboardOverviewContent" hidden>
             <h2 id="dashboardOverviewTitle">Ocupación de hoy</h2>
             <div class="grid dashboard-kpi-grid dashboard-kpi-grid-planner dashboard-today-metrics">
@@ -67,7 +67,16 @@
           </article>
 
             </div>
-            <p class="dashboard-overview-action"><a href="#calendario" class="btn-secondary">Ver calendario de reservas</a></p>
+          </div>
+          <div id="dashboardOverviewDetails" class="dashboard-overview-details" hidden>
+            <section class="card pad" aria-labelledby="dashboardPropertiesTitle">
+              <h2 id="dashboardPropertiesTitle">Alojamientos</h2>
+              <ul id="dashboardProperties" class="dashboard-summary-list"></ul>
+            </section>
+            <section class="card pad" aria-labelledby="dashboardActivityTitle">
+              <h2 id="dashboardActivityTitle">Actividad reciente</h2>
+              <div id="dashboardRecentActivity"></div>
+            </section>
           </div>
         </section>
 
