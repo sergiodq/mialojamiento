@@ -46,7 +46,8 @@
 
             <div class="field">
               <label for="rol">Rol</label>
-              <select id="rol" name="rol"></select>
+              <select id="rol" name="rol" aria-describedby="roleScopeHint roleLockHint"></select>
+              <small id="roleScopeHint" role="status"></small>
               <small id="roleLockHint" hidden>Este rol está protegido para mantener el acceso general.</small>
             </div>
 
@@ -62,7 +63,7 @@
               <small id="propiedadesSelectedHint">Elegí los alojamientos a los que podrá acceder este usuario.</small>
             </div>
 
-            <div id="formFeedback" class="full"></div>
+            <div id="formFeedback" role="status" aria-live="polite" class="full"></div>
 
             <div class="form-actions full">
               <a class="btn-ghost" href="usuarios.html">Cancelar</a>

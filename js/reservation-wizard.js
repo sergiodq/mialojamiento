@@ -113,7 +113,9 @@ function moveTo(index) {
   if (index > activeStep && !validateCurrentStep()) return;
   activeStep = Math.max(0, Math.min(index, steps.length - 1));
   showStep();
-  document.querySelector('#reservationPageTitle')?.scrollIntoView?.({behavior:'smooth',block:'start'});
+  const heading = steps[activeStep]?.querySelector('[data-step-heading]');
+  heading?.focus({ preventScroll: true });
+  heading?.scrollIntoView?.({ block: 'start' });
 }
 nextButton?.addEventListener('click', () => moveTo(activeStep + 1));
 backButton?.addEventListener('click', () => moveTo(activeStep - 1));

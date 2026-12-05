@@ -60,7 +60,7 @@
           <p id="authPaneDescription">Ingresá con tu correo y contraseña.</p>
         </div>
 
-        <div id="authMessage"></div>
+        <div id="authMessage" role="status" aria-live="polite"></div>
 
         <div class="auth-pane" data-mode="login">
           <form id="loginForm" class="grid">
@@ -75,7 +75,7 @@
               <button type="button" class="auth-text-link auth-forgot" data-auth-mode="reset">¿Olvidaste tu contraseña?</button>
             </div>
 
-            <div id="loginFeedback"></div>
+            <div id="loginFeedback" role="status" aria-live="polite"></div>
 
             <button type="submit" class="btn btn-login-main">Continuar</button>
           </form>
@@ -105,7 +105,7 @@
               </div>
             </div>
 
-            <div id="registerFeedback"></div>
+            <div id="registerFeedback" role="status" aria-live="polite"></div>
 
             <button type="submit" class="btn btn-login-main">Activar mi acceso</button>
             <button type="button" class="auth-text-link" data-auth-mode="login">Ya tengo una cuenta</button>
@@ -119,7 +119,7 @@
               <input id="reset_email" name="reset_email" type="email" autocomplete="username" inputmode="email" placeholder="usuario@empresa.com" required>
             </div>
 
-            <div id="resetFeedback"></div>
+            <div id="resetFeedback" role="status" aria-live="polite"></div>
 
             <button type="submit" class="btn btn-login-main">Enviar enlace de recuperación</button>
             <button type="button" class="auth-text-link" data-auth-mode="login">Volver a ingresar</button>

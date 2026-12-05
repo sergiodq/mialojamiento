@@ -39,12 +39,16 @@ function accessLabel(state = '') {
   }[state] || 'Pendiente';
 }
 
-function renderTable(filtered = users) {
+function renderTable(filtered = users, searching = false) {
   const tbody = qs('#usuariosBody');
   if (!tbody) return;
 
+  const status = qs('#userListStatus');
+  if (status) status.textContent = filtered.length === 1 ? '1 usuario' : filtered.length + ' usuarios';
+
   if (!filtered.length) {
-    tbody.innerHTML = `<tr><td colspan="8" class="table-empty">No hay usuarios para mostrar.</td></tr>`;
+    const emptyText = searching ? 'No hay usuarios que coincidan con tu búsqueda.' : 'No hay usuarios para mostrar.';
+    tbody.innerHTML = `<tr><td colspan="8" class="table-empty">${emptyText}</td></tr>`;
     return;
   }
 
@@ -77,7 +81,7 @@ function applyFilters() {
   const text = qs('#filtroUsuario')?.value || '';
   const includeDeleted = qs('#verBajas')?.checked || false;
   const filtered = users.filter((item) => userMatchesFilter(item, text) && (includeDeleted ? true : !item.eliminado));
-  renderTable(filtered);
+  renderTable(filtered, Boolean(text.trim()));
 }
 
 async function handleDelete(userId) {

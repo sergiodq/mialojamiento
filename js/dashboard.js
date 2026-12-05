@@ -235,9 +235,15 @@ function buildPlannerGroups() {
   const filtersActive = activeFiltersExist();
   const groups = [];
 
+  const reservationsByProperty = new Map();
+  for (const reservation of filteredReservations) {
+    const group = reservationsByProperty.get(reservation.propiedad_id) || [];
+    group.push(reservation);
+    reservationsByProperty.set(reservation.propiedad_id, group);
+  }
   properties.forEach((property) => {
     const propertyUnits = [...(unitsCache.get(property.id) || [])].sort(sortUnits);
-    const propertyReservations = filteredReservations.filter((item) => item.propiedad_id === property.id);
+    const propertyReservations = reservationsByProperty.get(property.id) || [];
     const rows = [];
     const rowKeys = new Set();
 
@@ -814,29 +820,50 @@ function applyFilters() {
   renderPlanningBoard();
 }
 
-async function loadData() {
-  const globalConsultation = canReadGlobally(currentProfile);
-  properties = await listScopedProperties(currentProfile, { includeInactive: globalConsultation });
-  const allReservations = await listScopedReservations(currentProfile);
+let plannerLoadVersion = 0;
 
+async function loadData(version) {
+  const globalConsultation = canReadGlobally(currentProfile);
+  const inventory = async () => {
+    const items = await listScopedProperties(currentProfile, { includeInactive: globalConsultation });
+    const entries = await Promise.all(items.map(async property => [
+      property.id, await listUnitsByProperty(property.id, { includeInactive: globalConsultation })
+    ]));
+    return { items, entries };
+  };
+  const [allReservations, { items, entries: unitsEntries }] = await Promise.all([
+    listScopedReservations(currentProfile), inventory()
+  ]);
+  if (version !== plannerLoadVersion) return;
+  properties = items;
   unitsCache.clear();
-  const unitsEntries = await Promise.all(
-    properties.map(async (property) => [property.id, await listUnitsByProperty(property.id, { includeInactive: globalConsultation })])
-  );
   unitsEntries.forEach(([propertyId, units]) => unitsCache.set(propertyId, units));
 
   reservations = globalConsultation ? allReservations : allReservations.filter(reservationBelongsToActiveInventory);
 
   updatePropertyFilterOptions();
-  filteredReservations = [...reservations];
-  buildPlannerGroups();
-  calculateKPIs();
+  applyFilters();
+}
 
-  if (isSuperadmin(currentProfile)) {
-    renderSuperadminSummary();
+async function refreshPlanner(errorMessage = 'No pudimos cargar el planning.') {
+  const version = ++plannerLoadVersion;
+  const feedback = qs('#plannerLoadFeedback');
+  const retry = qs('#plannerRetry');
+  if (retry) retry.hidden = true;
+  if (feedback) feedback.textContent = 'Cargando planning…';
+  try {
+    await loadData(version);
+    if (version !== plannerLoadVersion) return;
+    if (feedback) feedback.textContent = '';
+  } catch (error) {
+    if (version !== plannerLoadVersion) return;
+    console.error('[MiAlojamiento] Error al cargar el planning:', error);
+    if (feedback) feedback.textContent = errorMessage;
+    if (retry) {
+      retry.onclick = () => refreshPlanner(errorMessage);
+      retry.hidden = false;
+    }
   }
-  renderPlannerResume();
-  renderPlanningBoard();
 }
 
 async function handleDeleteReservation(reservationId, clientName = '') {
@@ -848,12 +875,12 @@ async function handleDeleteReservation(reservationId, clientName = '') {
 
   try {
     await deleteReservationWithLocks(reservationId);
-    showToast('La reserva fue cancelada. Se conserva su historial.', 'success', 'Reserva cancelada');
-    await loadData();
-    applyFilters();
   } catch (error) {
-    showToast(error.message || 'No se pudo eliminar la reserva.', 'error', 'Error');
+    showToast(error.message || 'No se pudo cancelar la reserva.', 'error', 'Error');
+    return;
   }
+  showToast('La reserva fue cancelada. Se conserva su historial.', 'success', 'Reserva cancelada');
+  await refreshPlanner('La reserva se canceló, pero el planning no se pudo actualizar.');
 }
 
 function syncFilterControls() {
@@ -997,7 +1024,11 @@ function bindPlannerReservationDetails() {
 
 function bindFilters() {
   setupPlannerFilterControls();
-  qs('#filtroTexto')?.addEventListener('input', () => { applyFilters(); syncFilterControls(); });
+  let searchTimer;
+  qs('#filtroTexto')?.addEventListener('input', () => {
+    window.clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(() => { applyFilters(); syncFilterControls(); }, 150);
+  });
   qs('#filtroEstado')?.addEventListener('change', () => { applyFilters(); syncFilterControls(); });
   qs('#filtroPropiedad')?.addEventListener('change', () => { applyFilters(); syncFilterControls(); });
   qs('#calendarToday')?.addEventListener('click', () => {
@@ -1089,18 +1120,7 @@ async function init() {
     }, 120);
   });
 
-  try {
-    await loadData();
-  } catch (error) {
-    showToast(error.message || 'No se pudo cargar el dashboard.', 'error', 'Error');
-
-    if (isSuperadmin(currentProfile)) {
-      renderEmptyState(qs('#superadminStateSummary'), 'Sin datos', 'No se pudo obtener el resumen de reservas.');
-      renderEmptyState(qs('#superadminRecentReservations'), 'Sin datos', 'No se pudo obtener el resumen reciente.');
-    } else {
-      renderEmptyState(qs('#planningBoard'), 'Sin datos', 'No se pudieron obtener las reservas ni las unidades para el planning.');
-    }
-  }
+  await refreshPlanner();
 }
 
 init();

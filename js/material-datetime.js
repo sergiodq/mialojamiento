@@ -36,12 +36,14 @@ function enhance(input) {
   holder.append(trigger);
   input.after(holder);
   input.classList.add('m3-native-datetime');
+  input.tabIndex = -1;
   const state={input,type,doc,win,holder,trigger,value,labelText,open:false,month:new Date().getMonth(),year:new Date().getFullYear(),view:'days'};
   instances.set(input,state);
   const sync=()=>{
     const text=type==='date'?dateText(input.value):timeText(input.value);
     if(value.textContent!==text)value.textContent=text;
     trigger.disabled=input.disabled || input.readOnly;
+    trigger.setAttribute('aria-label', input.value ? labelText + ': ' + text : labelText);
     trigger.classList.toggle('is-empty',!input.value);
     if(input.checkValidity()) {
       trigger.classList.remove('is-invalid');
@@ -209,7 +211,7 @@ function enhance(input) {
     const top=node(doc,'div','m3-picker-top');
     const title=node(doc,'strong','',labelText);
     const exit=node(doc,'button','m3-picker-close','×');
-    exit.type='button';exit.setAttribute('aria-label','Cerrar calendario');
+    exit.type='button';exit.setAttribute('aria-label',type==='date'?'Cerrar calendario':'Cerrar selector de horario');
     exit.addEventListener('click',()=>close());
     top.append(title,exit);
     sheet.append(top,node(doc,'div','m3-picker-content'));
@@ -217,13 +219,27 @@ function enhance(input) {
     state.backdrop=backdrop;state.sheet=sheet;
     state.open=true;holder.classList.add('is-open');doc.body.classList.add('m3-datetime-open');
     trigger.setAttribute('aria-expanded','true');
-    backdrop.addEventListener('click',()=>close(false));
+    backdrop.addEventListener('click',()=>close());
+    sheet.addEventListener('keydown', event => {
+      if (event.key !== 'Tab') return;
+      const controls = [...sheet.querySelectorAll('button:not(:disabled), input:not(:disabled)')];
+      const current = doc.activeElement;
+      const first = controls[0];
+      const last = controls.at(-1);
+      if (!sheet.contains(current) || (event.shiftKey ? current === first : current === last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+      }
+    });
     if(type==='date')renderDate();else renderTime();
     sheet.querySelector('.m3-picker-close')?.focus();
   };
   trigger.addEventListener('click',()=>state.open?close():open());
   input.addEventListener('input',sync);input.addEventListener('change',sync);
   input.addEventListener('invalid',()=>{trigger.classList.add('is-invalid');trigger.setAttribute('aria-invalid','true');trigger.focus()});
+  const attributes = new win.MutationObserver(sync);
+  attributes.observe(input, { attributes: true, attributeFilter: ['disabled', 'readonly', 'required'] });
+  win.addEventListener('pagehide', () => attributes.disconnect(), { once: true });
   input.form?.addEventListener('reset',()=>win.setTimeout(sync,0));
   state.close=close;state.sync=sync;
   sync();

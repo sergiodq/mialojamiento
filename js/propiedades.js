@@ -123,7 +123,9 @@ function fillForm() {
 
   qs('[name="nombre"]', form).value = editingProperty?.nombre || '';
   qs('[name="codigo"]', form).value = editingProperty?.codigo || generateInternalCode('PRO');
-  qs('[name="tipo"]', form).value = editingProperty?.tipo || '';
+  const typeSelect = qs('[name="tipo"]', form);
+  typeSelect.value = editingProperty?.tipo || '';
+  typeSelect.dispatchEvent(new window.Event('input', { bubbles: true }));
   qs('[name="pais"]', form).value = editingProperty?.pais || 'Argentina';
   qs('[name="provincia"]', form).value = editingProperty?.provincia || '';
   qs('[name="ciudad"]', form).value = editingProperty?.ciudad || '';
@@ -173,12 +175,25 @@ function fillForm() {
   }
 }
 
+let editorOpener = null;
+
 function setEditorVisible(visible) {
   const editor = qs('#propertyEditor');
   const list = qs('#propertyList');
+  const wasVisible = editor && !editor.hidden;
+  if (visible && !wasVisible) editorOpener = document.activeElement;
   if (editor) editor.hidden = !visible;
   if (list) list.hidden = visible;
-  if (visible) editor?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  if (visible) {
+    qs('#propertyFormTitle')?.focus({ preventScroll: true });
+    editor?.scrollIntoView?.({ block: 'start' });
+  } else if (wasVisible) {
+    const fallback = qs('#btnNuevaPropiedad');
+    if (editorOpener?.isConnected && list?.contains(editorOpener)) editorOpener.focus();
+    else if (fallback && !fallback.hidden) fallback.focus();
+    else list?.focus();
+    editorOpener = null;
+  }
 }
 
 function resetForm() {

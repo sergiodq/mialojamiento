@@ -35,6 +35,9 @@ function build(select) {
   button.setAttribute('aria-haspopup','listbox');
   button.setAttribute('aria-expanded','false');
   button.setAttribute('aria-controls', idFor(select));
+  select.tabIndex = -1;
+  const description = select.getAttribute('aria-describedby');
+  if (description) button.setAttribute('aria-describedby', description);
   const label = doc.querySelector('label[for="'+select.id+'"]');
   button.setAttribute('aria-label', label?.textContent.trim() || select.getAttribute('aria-label') || select.name || 'Seleccionar opción');
   const valueSpan = doc.createElement('span');

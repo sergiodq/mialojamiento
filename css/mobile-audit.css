@@ -191,3 +191,35 @@
 @media (prefers-reduced-motion:reduce) {
   .m3-select-panel,.m3-datetime-sheet,.planner-reservation-detail-card {scroll-behavior:auto!important}
 }
+
+/* El editor usa columnas completas para que los controles mantengan su ancho útil. */
+#propiedadForm.property-form-grid {
+  grid-template-columns: minmax(0, 1fr) !important;
+  align-items: start;
+}
+#propiedadForm.property-form-grid > * {
+  grid-column: auto !important;
+  min-width: 0;
+  width: 100%;
+  max-width: none;
+}
+#propiedadForm.property-form-grid > :is(.full, .loc-description, .op-policy, .contact-notes, .amenities-grid) {
+  grid-column: 1 / -1 !important;
+}
+#propiedadForm .property-toggle-chip {
+  display: flex;
+  width: 100%;
+  max-width: none;
+  min-height: 48px;
+  white-space: normal;
+}
+#propiedadForm .property-toggle-chip span { white-space: normal; }
+#propiedadForm .property-toggle-chip input { flex: 0 0 auto; }
+#propiedadForm .m3-datetime-value { white-space: nowrap; }
+@media (min-width: 600px) {
+  #propiedadForm.property-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  #propiedadForm.property-form-grid > .loc-address { grid-column: span 2 !important; }
+}
+@media (min-width: 1280px) {
+  #propiedadForm.property-form-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+}

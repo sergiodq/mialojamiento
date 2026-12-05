@@ -101,6 +101,14 @@ function updateRoleUI() {
   const role = qs('[name="rol"]')?.value || ROLES.RECEPCION;
   const propsWrap = qs('#propiedadesAsignadasWrap');
   const empresaField = qs('#empresaField');
+  const scope = qs('#roleScopeHint');
+  const roleDescriptions = {
+    [ROLES.SUPERADMIN]: 'Administra todas las empresas y sus accesos.',
+    [ROLES.SOPORTE]: 'Consulta todas las empresas y edita datos de contacto y notas permitidas.',
+    [ROLES.ADMIN]: 'Administra los alojamientos, reservas y usuarios de su empresa.',
+    [ROLES.RECEPCION]: 'Gestiona las reservas de los alojamientos que le asignés.'
+  };
+  if (scope) scope.textContent = roleDescriptions[role] || '';
 
   if (role === ROLES.RECEPCION) {
     propsWrap?.removeAttribute('hidden');
@@ -145,7 +153,9 @@ function fillForm() {
 
   qs('[name="nombre"]').value = existingUser.nombre || '';
   qs('[name="email"]').value = existingUser.email || '';
-  qs('[name="rol"]').value = existingUser.rol || ROLES.RECEPCION;
+  const roleSelect = qs('[name="rol"]');
+  roleSelect.value = existingUser.rol || ROLES.RECEPCION;
+  roleSelect.dispatchEvent(new window.Event('input', { bubbles: true }));
   const ownSuperadmin = existingUser.rol === ROLES.SUPERADMIN;
   qs('[name="rol"]').disabled = Boolean(ownSuperadmin);
   qs('#roleLockHint').hidden = !ownSuperadmin;

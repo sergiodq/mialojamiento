@@ -25,7 +25,7 @@
         <header id="topbar" class="topbar"></header>
 
         <section class="management-layout units-management-layout">
-          <div class="card pad management-list" id="unitList">
+          <div class="card pad management-list" id="unitList" tabindex="-1">
             <div class="management-list-heading"><div><h3 style="margin:0;">Habitaciones y unidades</h3><p>Consultá y administrá las unidades del alojamiento.</p></div><button type="button" id="btnNuevaUnidad" class="btn">+ Nueva habitación</button></div>
             <div id="unitPropertyContext" class="management-property-context"></div>
             <p id="unitListCount" class="management-list-count" role="status"></p>
@@ -56,7 +56,7 @@
             <div class="divider"></div>
             <p id="unitEditorContext" class="management-editor-context">Completá los datos para dar de alta una habitación.</p>
 
-            <h3 id="unitFormTitle" style="margin:0 0 12px;">Nueva unidad</h3>
+            <h3 id="unitFormTitle" tabindex="-1" style="margin:0 0 12px;">Nueva unidad</h3>
             <form id="unidadForm" class="form-grid">
               <div class="field">
                 <label for="unit_codigo">Código interno</label>
@@ -106,7 +106,7 @@
                 <div id="comodidadesUnidad" class="checkbox-list"></div>
               </div>
 
-              <div id="formFeedback" class="full"></div>
+              <div id="formFeedback" role="status" aria-live="polite" class="full"></div>
 
               <div class="form-actions full">
                 <button id="btnCancelarEdicionUnidad" type="button" class="btn-ghost">Volver al listado</button>

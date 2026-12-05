@@ -73,7 +73,9 @@ function fillForm() {
 
   qs('[name="codigo"]', form).value = editingUnit?.codigo || generateInternalCode('UNI');
   qs('[name="nombre"]', form).value = editingUnit?.nombre || '';
-  qs('[name="tipo_unidad"]', form).value = editingUnit?.tipo_unidad || '';
+  const typeSelect = qs('[name="tipo_unidad"]', form);
+  typeSelect.value = editingUnit?.tipo_unidad || '';
+  typeSelect.dispatchEvent(new window.Event('input', { bubbles: true }));
   qs('[name="capacidad_max"]', form).value = editingUnit?.capacidad_max || '';
   qs('[name="capacidad_adultos"]', form).value = editingUnit?.capacidad_adultos || '';
   qs('[name="capacidad_ninos"]', form).value = editingUnit?.capacidad_ninos || '';
@@ -90,12 +92,25 @@ function fillForm() {
   if (submit) submit.textContent = editingUnit ? 'Guardar cambios' : 'Crear habitación';
 }
 
+let editorOpener = null;
+
 function setEditorVisible(visible) {
   const editor = qs('#unitEditor');
   const list = qs('#unitList');
+  const wasVisible = editor && !editor.hidden;
+  if (visible && !wasVisible) editorOpener = document.activeElement;
   if (editor) editor.hidden = !visible;
   if (list) list.hidden = visible;
-  if (visible) editor?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  if (visible) {
+    qs('#unitFormTitle')?.focus({ preventScroll: true });
+    editor?.scrollIntoView?.({ block: 'start' });
+  } else if (wasVisible) {
+    const fallback = qs('#btnNuevaUnidad');
+    if (editorOpener?.isConnected && list?.contains(editorOpener)) editorOpener.focus();
+    else if (fallback && !fallback.hidden) fallback.focus();
+    else list?.focus();
+    editorOpener = null;
+  }
 }
 
 function resetForm() {

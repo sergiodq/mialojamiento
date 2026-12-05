@@ -42,6 +42,8 @@ function userFacingAuthError(error, fallback = 'No pudimos completar la operaci�
       return 'Elegí una contraseña más segura, de al menos 6 caracteres.';
     case 'auth/too-many-requests':
       return 'Hiciste varios intentos seguidos. Esperá un momento y probá nuevamente.';
+    case 'unavailable':
+    case 'deadline-exceeded':
     case 'auth/network-request-failed':
       return 'No pudimos conectarnos. Revisá tu conexión e intentá nuevamente.';
     case 'auth/operation-not-allowed':
@@ -270,6 +272,9 @@ export function initLoginPage() {
     const password = qs('[name="login_password"]', loginForm)?.value || '';
     const submit = qs('button[type="submit"]', loginForm);
 
+    const slowLogin = window.setTimeout(() => {
+      setFeedback(feedback, 'El ingreso está tardando más de lo habitual. Seguimos comprobando tu acceso.');
+    }, 8000);
     try {
       setButtonLoading(submit, true, 'Ingresando...');
       await loginUser(email, password);
@@ -277,6 +282,7 @@ export function initLoginPage() {
     } catch (error) {
       setFeedback(feedback, userFacingAuthError(error, 'No pudimos iniciar sesión. Intentá nuevamente.'), 'error');
     } finally {
+      window.clearTimeout(slowLogin);
       setButtonLoading(submit, false);
     }
   });

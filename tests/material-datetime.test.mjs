@@ -87,3 +87,22 @@ test('global Material app styling covers cards, form controls, buttons, tables a
   assert.match(calendarCss,/z-index:12001/);
   assert.match(calendarCss,/@media \(max-width:839px\)/);
 });
+
+test('tab stays in the date dialog and Escape returns focus to the field', () => {
+  const dom = setup('<input id="date" type="date" value="2026-11-21"><button>Outside</button>');
+  try {
+    const {document, KeyboardEvent} = dom.window;
+    const trigger = document.querySelector('.m3-datetime-trigger');
+    trigger.click();
+    const dialog = document.querySelector('.m3-datetime-sheet');
+    const close = dialog.querySelector('.m3-picker-close');
+    close.focus();
+    close.dispatchEvent(new KeyboardEvent('keydown', {key:'Tab', shiftKey:true, bubbles:true, cancelable:true}));
+    assert.notEqual(document.activeElement, close);
+    assert.ok(dialog.contains(document.activeElement));
+    document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key:'Tab', bubbles:true, cancelable:true}));
+    assert.equal(document.activeElement, close);
+    close.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true, cancelable:true}));
+    assert.equal(document.activeElement, trigger);
+  } finally { dom.window.close(); }
+});
