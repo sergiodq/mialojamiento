@@ -62,14 +62,14 @@ body.login-page .login-wordmark {
 }
 
 body.login-page .login-premium-shell {
-  grid-template-columns: minmax(0, 3fr) minmax(400px, 2fr) !important;
+  grid-template-columns: minmax(0, 1.15fr) minmax(400px, 1fr) !important;
   gap: clamp(12px, 2vw, 32px) !important;
 }
 
 body.login-page .login-premium-hero {
   isolation: isolate;
   padding: 0 !important;
-  background: #d5e7e2 !important;
+  background: transparent !important;
 }
 
 body.login-page .login-premium-hero::before,
@@ -84,7 +84,9 @@ body.login-page .login-premium-hero::after {
   height: 100%;
   object-fit: cover;
   object-position: center 56%;
-  filter: brightness(1.09) saturate(1.23);
+  opacity: .79;
+  filter: saturate(.92) blur(.65px);
+  mask-image: linear-gradient(to right, #000 42%, #000b 72%, transparent);
 }
 
 @media (max-width: 839px) {
@@ -92,6 +94,10 @@ body.login-page .login-premium-hero::after {
     grid-template-columns: minmax(0, 1fr) !important;
     grid-template-rows: auto 1fr;
     gap: 0 !important;
+  }
+
+  .login-cover-photo {
+    mask-image: linear-gradient(to bottom, #000 46%, #000b 76%, transparent);
   }
 
   body.login-page .login-premium-hero {
