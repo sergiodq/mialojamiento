@@ -14,16 +14,16 @@ const nextDay = new Date(today.getFullYear(), today.getMonth(), today.getDate()+
 const reservation = {id:'ra',cliente:'Cliente',propiedad_id:'pa',empresa_id:'a',fecha_inicio:isoLocal(today),fecha_fin:isoLocal(nextDay),unidad_id:'u1',estado:'confirmada',huespedes:1,total:100,observaciones:'Nota'};
 
 let pageCounter = 0;
-async function openPage(htmlName, scriptName, search='', actor=support, {inactive=false,mobile=false,emptyInventory=false,emptyReservations=false}={}) {
+async function openPage(htmlName, scriptName, search='', actor=support, {inactive=false,mobile=false,emptyInventory=false,emptyReservations=false,missingEmailIndex=false}={}) {
   const dom = new JSDOM(await readFile(new URL(`../${htmlName}`,import.meta.url),'utf8'),{url:`https://example.test/${htmlName}${search}`});
   Object.assign(globalThis,{window:dom.window,document:dom.window.document,sessionStorage:dom.window.sessionStorage});
   dom.window.scrollTo=()=>{};
   dom.window.matchMedia=()=>({matches:mobile,addEventListener(){}});
   const pageProperty = {...property,activo:!inactive};
   const pageUnit = {...unit,activa:!inactive};
-  globalThis.__rolePage={actor,writes:[],get(path){
+  globalThis.__rolePage={actor,writes:[],batchCommits:0,get(path){
     if(path===`usuarios_auth/${actor.uid}`) return {...actor,usuario_id:actor.id};
-    if(path===`email_index/${actor.email}`) return {...actor,usuario_id:actor.id};
+    if(!missingEmailIndex && path===`email_index/${actor.email}`) return {...actor,usuario_id:actor.id};
     if(path===`usuarios/${actor.id}`) return actor;
     return {'propiedades/pa':pageProperty,'propiedades/pa/unidades/u1':pageUnit,'reservas/ra':reservation}[path];
   },list(path){
@@ -37,7 +37,7 @@ async function openPage(htmlName, scriptName, search='', actor=support, {inactiv
     export const getDoc=async p=>({id:p.split('/').at(-1),exists:()=>!!globalThis.__rolePage.get(p),data:()=>globalThis.__rolePage.get(p)});
     export const getDocs=async p=>({docs:(await globalThis.__rolePage.list(p)).map(d=>({id:d.id,data:()=>d}))});
     export const updateDoc=async (p,data)=>globalThis.__rolePage.writes.push({path:p,data});
-    export const setDoc=()=>{},addDoc=()=>{},deleteDoc=()=>{},serverTimestamp=()=>null,writeBatch=()=>({set(){},delete(){},commit:async()=>{}}),runTransaction=()=>{},onAuthStateChanged=()=>{},signOut=async()=>{};
+    export const setDoc=()=>{},addDoc=()=>{},deleteDoc=()=>{},serverTimestamp=()=>null,writeBatch=()=>({set(){},delete(){},commit:async()=>{globalThis.__rolePage.batchCommits++;}}),runTransaction=()=>{},onAuthStateChanged=()=>{},signOut=async()=>{};
   `);
   const helpers=uri((await readFile(new URL('../js/app-helpers.js',import.meta.url),'utf8')).replace("'./firebase-config.js'",JSON.stringify(sdk)));
   const source=(await readFile(new URL(`../js/${scriptName}`,import.meta.url),'utf8'))
@@ -380,6 +380,16 @@ test('overview shows inventory and recent reservations without duplicating the c
       assert.match(document.querySelector('#dashboardProperties').textContent, /Hotel.*1 unidad activa/);
       assert.match(document.querySelector('#dashboardRecentActivity').textContent, emptyReservations ? /Todavía no hay reservas/ : /Cliente.*Confirmada/);
       assert.equal(document.querySelector('#dashboardOverview a[href="#calendario"]'), null);
+    } finally { dom.window.close(); }
+  }
+});
+
+test('dashboard verifies an active linked profile without rewriting healthy identity records', async () => {
+  for (const missingEmailIndex of [false, true]) {
+    const dom = await openPage('dashboard.html', 'dashboard.js', '', {...support, rol:'superadmin'}, {missingEmailIndex});
+    try {
+      assert.equal(dom.window.document.querySelector('#dashboardOverviewContent').hidden, false);
+      assert.equal(globalThis.__rolePage.batchCommits, missingEmailIndex ? 1 : 0);
     } finally { dom.window.close(); }
   }
 });

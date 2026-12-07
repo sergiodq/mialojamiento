@@ -928,28 +928,17 @@ export async function resolveProfileFromAuthenticatedUser(currentUser) {
   if (!currentUser) return null;
 
   const normalizedEmail = normalizeEmail(currentUser.email || '');
-  let profile = null;
-  let mirrorExists = false;
-  let emailIndexExists = false;
-
-  const authMirrorSnap = await safeGetDoc(doc(db, 'usuarios_auth', currentUser.uid));
-  if (authMirrorSnap?.exists?.()) {
-    mirrorExists = true;
-    const usuarioId = authMirrorSnap.data().usuario_id || '';
-    if (usuarioId) {
-      profile = await getUserById(usuarioId);
-    }
-  }
-
-  if (!profile && normalizedEmail) {
-    const indexSnap = await safeGetDoc(doc(db, 'email_index', normalizedEmail));
-    if (indexSnap?.exists?.()) {
-      emailIndexExists = true;
-      const usuarioId = indexSnap.data().usuario_id || '';
-      if (usuarioId) {
-        profile = await getUserById(usuarioId);
-      }
-    }
+  const [authMirror, emailIndex] = await Promise.all([
+    safeGetDoc(doc(db, 'usuarios_auth', currentUser.uid)),
+    normalizedEmail ? safeGetDoc(doc(db, 'email_index', normalizedEmail)) : null
+  ]);
+  const mirrorData = authMirror?.exists?.() ? authMirror.data() : null;
+  const indexData = emailIndex?.exists?.() ? emailIndex.data() : null;
+  const mirrorProfileId = mirrorData?.usuario_id;
+  const indexProfileId = indexData?.usuario_id;
+  let profile = mirrorProfileId ? await getUserById(mirrorProfileId) : null;
+  if (!profile && indexProfileId && indexProfileId !== mirrorProfileId) {
+    profile = await getUserById(indexProfileId);
   }
 
   if (!profile) {
@@ -984,8 +973,10 @@ export async function resolveProfileFromAuthenticatedUser(currentUser) {
 
   const needsRepair =
     shouldActivate ||
-    !mirrorExists ||
-    !emailIndexExists ||
+    mirrorProfileId !== profile.id ||
+    indexProfileId !== profile.id ||
+    mirrorData?.uid !== currentUser.uid ||
+    indexData?.uid !== currentUser.uid ||
     !profile.uid ||
     profile.email_normalizado !== normalizedEmail ||
     !Array.isArray(profile.propiedad_ids);
