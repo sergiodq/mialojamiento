@@ -287,8 +287,6 @@
     z-index: 3;
     background: var(--m3-surface, #fff);
   }
-  body.login-page .login-premium-hero { display: none; }
-  body.login-page .login-premium-shell { min-height: 100dvh; }
 }
 
 .reservation-wizard-status.sr-only {
