@@ -158,8 +158,9 @@ function fillForm() {
     title.textContent = editingProperty ? 'Editar alojamiento' : 'Nuevo alojamiento';
   }
   const context = qs('#propertyEditorContext');
+  form.querySelectorAll('.property-section').forEach(section => { section.open = isSoporte(currentProfile); });
   if (context) context.textContent = editingProperty
-    ? `Modificando: ${editingProperty.nombre}. Los cambios se guardarán en este alojamiento.`
+    ? `${editingProperty.nombre}`
     : 'Completá los datos para crear un alojamiento.';
   const submit = qs('#propiedadForm button[type="submit"]');
   if (submit) submit.textContent = editingProperty ? 'Guardar cambios' : 'Crear alojamiento';
@@ -344,6 +345,11 @@ async function init() {
   primeSidebarFromCache('propiedades');
   currentProfile = await requireAuth({ roles: ['superadmin', 'admin', 'soporte'], pageKey: 'propiedades' });
   if (!currentProfile || !canReadProperties(currentProfile)) return;
+
+  qs('#propiedadForm').addEventListener('invalid', event => {
+    const section = event.target.closest('.property-section');
+    if (section) section.open = true;
+  }, true);
 
   renderTopbar({
     title: 'Alojamientos',

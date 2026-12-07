@@ -33,7 +33,7 @@ function roleLabel(role = '') {
 
 function accessLabel(state = '') {
   return {
-    activo: 'Activo',
+    activo: 'Cuenta activada',
     pendiente_auth: 'Pendiente',
     requiere_reset: 'Debe cambiar la contraseña'
   }[state] || 'Pendiente';
@@ -60,7 +60,7 @@ function renderTable(filtered = users, searching = false) {
         <td data-label="Rol">${escapeHtml(roleLabel(user.rol))}</td>
         <td data-label="Ámbito">${escapeHtml(user.empresa_id || '—')}</td>
         <td data-label="Propiedades">${user.propiedad_ids?.length ? `${user.propiedad_ids.length} asignada${user.propiedad_ids.length === 1 ? '' : 's'}` : '—'}</td>
-        <td data-label="Acceso">${accessLabel(user.estado_registro)}</td>
+        <td data-label="Activación">${accessLabel(user.estado_registro)}</td>
         <td data-label="Estado">${user.eliminado ? '<span class="badge red">Desactivado</span>' : (user.activo ? '<span class="badge green">Activo</span>' : '<span class="badge orange">Inactivo</span>')}</td>
         <td data-label="Acciones">
           <div class="table-actions">

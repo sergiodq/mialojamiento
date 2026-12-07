@@ -21,7 +21,7 @@ import {
   signOut
 } from './firebase-config.js';
 
-export const APP_NAME = 'MiAlojamiento';
+export const APP_NAME = 'DondeParar';
 
 export const ROLES = Object.freeze({
   SUPERADMIN: 'superadmin',
@@ -585,9 +585,9 @@ export function canAccessReservation(profile, reserva) {
 
 export function getNavItems(profile) {
   return [
-    { key: 'dashboard', label: 'Dashboard', href: 'dashboard.html', show: true, icon: '⌂' },
+    { key: 'dashboard', label: 'Inicio', href: 'dashboard.html', show: true, icon: '⌂' },
     { key: 'usuarios', label: 'Usuarios', href: 'usuarios.html', show: canReadUsers(profile), icon: 'U' },
-    { key: 'propiedades', label: 'Propiedades', href: 'propiedades.html', show: canReadProperties(profile), icon: 'P' },
+    { key: 'propiedades', label: 'Alojamientos', href: 'propiedades.html', show: canReadProperties(profile), icon: 'P' },
     { key: 'nueva-reserva', label: 'Nueva reserva', href: 'nueva_reserva.html', show: canCreateReservations(profile), icon: 'R' }
   ].filter(item => item.show);
 }
@@ -609,10 +609,9 @@ export function renderSidebar(profile, currentPage = 'dashboard') {
     <button type="button" class="sidebar-close-btn" data-sidebar-close aria-label="Cerrar menú">×</button>
 
     <div class="brand">
-      <div class="brand-badge">M</div>
+      <div class="brand-badge">D</div>
       <div>
         <h1>${APP_NAME}</h1>
-        <span>Gestión hotelera simple, prolija y escalable</span>
       </div>
     </div>
 

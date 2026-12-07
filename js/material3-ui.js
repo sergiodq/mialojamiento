@@ -29,7 +29,7 @@ export function isMobileNavItemActive(item, currentHref = '', currentHash = '') 
   const target = normalizeHref(item?.href || '');
   const current = normalizeHref(currentHref || '');
   if (target !== current) return false;
-  if (item?.label === 'Reservas') return ['#planningBoard', '#calendario'].includes(currentHash);
+  if (item?.label === 'Calendario') return ['#planningBoard', '#calendario'].includes(currentHash);
   if (item?.label === 'Inicio' && current === 'dashboard.html') return !['#planningBoard', '#calendario'].includes(currentHash);
   return true;
 }
@@ -40,8 +40,8 @@ export function buildMobileNavModel(links = [], currentHref = '') {
     href: String(item.href || '').trim()
   }));
   const byLabel = (name) => normalized.find(item => normalizeLabel(item.label) === name);
-  const dashboard = byLabel('dashboard');
-  const properties = byLabel('propiedades');
+  const dashboard = byLabel('inicio') || byLabel('dashboard');
+  const properties = byLabel('alojamientos') || byLabel('propiedades');
   const users = byLabel('usuarios');
   const newReservation = byLabel('nueva reserva');
   const primary = [];
@@ -49,12 +49,12 @@ export function buildMobileNavModel(links = [], currentHref = '') {
   // En celulares y tablets, Usuarios queda en el extremo izquierdo.
   if (users) primary.push({ label: 'Usuarios', href: users.href, icon: 'group' });
   if (dashboard) primary.push({ label: 'Inicio', href: dashboard.href, icon: 'home' });
-  if (dashboard) primary.push({ label: 'Reservas', href: `${normalizeHref(dashboard.href)}#planningBoard`, icon: 'calendar_month' });
-  if (properties) primary.push({ label: 'Propiedades', href: properties.href, icon: 'apartment' });
+  if (dashboard) primary.push({ label: 'Calendario', href: `${normalizeHref(dashboard.href)}#planningBoard`, icon: 'calendar_month' });
+  if (properties) primary.push({ label: 'Alojamientos', href: properties.href, icon: 'apartment' });
   return {
     primary,
     secondary: [],
-    fab: newReservation ? { label: 'Nueva reserva', href: newReservation.href, icon: 'add' } : null,
+    fab: newReservation && normalizeHref(currentHref) === 'dashboard.html' ? { label: 'Nueva reserva', href: newReservation.href, icon: 'add' } : null,
     currentHref: normalizeHref(currentHref)
   };
 }
@@ -203,7 +203,7 @@ function renderAdaptiveChrome(session) {
   drawer.setAttribute('aria-modal','true');
   drawer.setAttribute('aria-label','Más opciones');
   drawer.setAttribute('aria-hidden','true');
-  drawer.innerHTML = '<div class="m3-drawer-header"><div><strong>MiAlojamiento</strong><span>Tu espacio de gestión</span></div><button type="button" class="m3-icon-button" data-m3-close aria-label="Cerrar menú"></button></div><div class="m3-drawer-links"></div><div class="m3-drawer-profile"></div>';
+  drawer.innerHTML = '<div class="m3-drawer-header"><div><strong>DondeParar</strong></div><button type="button" class="m3-icon-button" data-m3-close aria-label="Cerrar menú"></button></div><div class="m3-drawer-links"></div><div class="m3-drawer-profile"></div>';
   const closeButton = drawer.querySelector('[data-m3-close]');
   closeButton.appendChild(createIcon('close'));
   for (const item of model.secondary) {

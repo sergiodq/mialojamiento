@@ -22,7 +22,7 @@ test('buildMobileNavModel only exposes actions already allowed by desktop naviga
     { label: 'Nueva reserva', href: 'nueva_reserva.html' }
   ];
   const model = buildMobileNavModel(adminLinks, 'dashboard.html');
-  assert.deepEqual(model.primary.map(item => item.label), ['Usuarios', 'Inicio', 'Reservas', 'Propiedades']);
+  assert.deepEqual(model.primary.map(item => item.label), ['Usuarios', 'Inicio', 'Calendario', 'Alojamientos']);
   assert.equal(model.fab?.href, 'nueva_reserva.html');
   assert.deepEqual(model.secondary, []);
 });
@@ -33,7 +33,7 @@ test('buildMobileNavModel does not invent admin links for reception', () => {
     { label: 'Nueva reserva', href: 'nueva_reserva.html' }
   ];
   const model = buildMobileNavModel(receptionLinks, 'dashboard.html');
-  assert.deepEqual(model.primary.map(item => item.label), ['Inicio', 'Reservas']);
+  assert.deepEqual(model.primary.map(item => item.label), ['Inicio', 'Calendario']);
   assert.equal(model.fab?.href, 'nueva_reserva.html');
   assert.deepEqual(model.secondary, []);
 });
@@ -44,12 +44,12 @@ test('dashboard reservation target keeps its planning hash distinct from Inicio'
     { label: 'Nueva reserva', href: 'nueva_reserva.html' }
   ], 'dashboard.html');
   assert.equal(model.primary.find(item => item.label === 'Inicio').href, 'dashboard.html');
-  assert.equal(model.primary.find(item => item.label === 'Reservas').href, 'dashboard.html#planningBoard');
+  assert.equal(model.primary.find(item => item.label === 'Calendario').href, 'dashboard.html#planningBoard');
 });
 
 test('only one dashboard destination is active at a time', () => {
   const inicio = { label: 'Inicio', href: 'dashboard.html' };
-  const reservas = { label: 'Reservas', href: 'dashboard.html#planningBoard' };
+  const reservas = { label: 'Calendario', href: 'dashboard.html#planningBoard' };
   assert.equal(isMobileNavItemActive(inicio, 'dashboard.html', ''), true);
   assert.equal(isMobileNavItemActive(reservas, 'dashboard.html', ''), false);
   assert.equal(isMobileNavItemActive(inicio, 'dashboard.html', '#planningBoard'), false);
@@ -64,4 +64,11 @@ test('support can navigate to reservations without gaining a creation action', (
   ], 'dashboard.html');
   assert.ok(model.primary.some(item=>item.href==='dashboard.html#planningBoard'));
   assert.equal(model.fab,null);
+});
+
+test('reservation action stays off administration screens', () => {
+  const links = [{label:'Inicio',href:'dashboard.html'}, {label:'Nueva reserva',href:'nueva_reserva.html'}];
+  for (const route of ['propiedades.html', 'unidades.html', 'usuarios.html', 'nuevo_usuario.html']) {
+    assert.equal(buildMobileNavModel(links, route).fab, null);
+  }
 });

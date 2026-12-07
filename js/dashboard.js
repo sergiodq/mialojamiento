@@ -250,6 +250,7 @@ function buildRoomRow({ property, unit = null, legacyLabel = '' }, scopedReserva
     unitId: unit?.id || '',
     unitKey: unit?.id || legacyKey,
     label: prettyName || legacyLabel || 'Unidad',
+    code: unit?.codigo || '',
     subtitle: subtitleBits.join(' · ') || 'Sin detalle cargado',
     capacity: Number(unit?.capacidad_max || 0),
     isManual: !unit,
@@ -477,6 +478,7 @@ function renderUnitScheduleRow(row, visibleDates, range) {
   return `
     <tr class="planning-unit-row ${row.isManual ? 'is-manual-row' : ''}">
       <th scope="row" class="planning-sticky planning-room-cell">
+        ${row.code ? `<span class="planning-room-code" aria-hidden="true">${escapeHtml(row.code)}</span>` : ''}
         <div class="planning-room-main" title="${escapeHtml(row.label)}">${escapeHtml(row.label)}</div>
         <div class="planning-room-sub">${escapeHtml(row.subtitle)}</div>
       </th>

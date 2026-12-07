@@ -29,14 +29,14 @@ body:not(.login-page) .card.pad {padding:clamp(16px,2vw,26px)!important}
 body:not(.login-page) .btn,
 body:not(.login-page) button[type=submit].btn,
 body:not(.login-page) .m3-fab,
-body.dashboard-page .fab-dashboard {background:linear-gradient(120deg,var(--ux-coral),#ff6845)!important;color:#fff!important;border:0!important;box-shadow:0 7px 20px #ff385c30!important;font-weight:750!important}
+body.dashboard-page .fab-dashboard {background:linear-gradient(120deg,#c81246,#b8391c)!important;color:#fff!important;border:0!important;box-shadow:0 7px 20px #ff385c30!important;font-weight:750!important}
 body:not(.login-page) .btn:hover,
 body:not(.login-page) button[type=submit].btn:hover {filter:brightness(1.03);transform:translateY(-1px)}
 body:not(.login-page) .btn-ghost,
 body:not(.login-page) .btn-secondary {border:1px solid #e3e6ef!important;background:#fff!important;color:#343b58!important}
 body:not(.login-page) .btn:focus-visible,
 body:not(.login-page) button:focus-visible,
-body:not(.login-page) a:focus-visible {outline:3px solid #ff385c!important;outline-offset:3px}
+body:not(.login-page) a:focus-visible {outline:3px solid #a90d3c!important;outline-offset:3px}
 body:not(.login-page) input:focus,
 body:not(.login-page) select:focus,
 body:not(.login-page) textarea:focus {border-color:var(--ux-coral)!important;box-shadow:0 0 0 3px #ff385c23!important}
@@ -56,7 +56,7 @@ body:not(.login-page) .stat-item {border-color:#edf0f6!important}
 body:not(.login-page) .m3-bottom-nav {background:#fff!important;border-top:1px solid #e9edf5!important;box-shadow:0 -6px 24px #1820390d}
 body:not(.login-page) .m3-bottom-nav-item.is-active {color:#e62a51!important}
 body:not(.login-page) .m3-bottom-nav-item.is-active .m3-icon {background:#ffe2e9!important;color:#cf2048!important}
-body:not(.login-page) .m3-fab {background:var(--ux-coral)!important;border-radius:19px!important}
+body:not(.login-page) .m3-fab {background:#c81246!important;border-radius:19px!important}
 body:not(.login-page) .checkbox-chip {border-radius:14px}
 body:not(.login-page) .checkbox-chip:has(input:checked) {border-color:#ff9baa!important;background:#fff0f4!important}
 
@@ -100,11 +100,11 @@ body.properties-page .field small,
 body.units-page .field small {font-size:.75rem}
 
 /* Login: un mismo lenguaje visual en todas las pantallas. */
-body.login-page {background:linear-gradient(140deg,#ff385c 0%,#ff6548 52%,#ff9c2b 100%)!important}
+body.login-page {background:#fff3ef!important}
 body.login-page .login-premium-card {background:#fff!important;border:0!important;box-shadow:0 16px 54px #46193124!important}
 body.login-page .login-brand-mark,
 body.login-page .login-card-badge {background:linear-gradient(130deg,var(--ux-coral),var(--ux-orange))!important;color:#fff!important}
-body.login-page .btn-login-main {background:linear-gradient(120deg,var(--ux-coral),#ff7041)!important;color:#fff!important}
+body.login-page .btn-login-main {background:#c81246!important;color:#fff!important}
 body.login-page .auth-tab.active {color:#c9284b!important}
 
 /* Teléfono: ocupa el ancho real, sin desplazamientos ni cajas diminutas. */

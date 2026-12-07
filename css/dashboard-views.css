@@ -138,8 +138,19 @@
   -webkit-line-clamp: 2;
   overflow-wrap: anywhere;
 }
+.planning-room-code { display: none; }
 @media (max-width: 839px) {
-  #dashboardCalendarContent { --calendar-room-width: 94px; }
+  #dashboardCalendarContent { --calendar-room-width: 76px; }
+  #dashboardCalendarContent .planning-room-code {
+    display: block;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+  #dashboardCalendarContent .planning-room-code + .planning-room-main {
+    font-size: .72rem;
+    font-weight: 500;
+  }
+  #dashboardCalendarContent .planning-room-sub { display: none; }
 }
 
 #dashboardCalendarContent .planning-board-table.is-day-view :is(.planning-date-column, .planning-day-header) {

@@ -216,8 +216,8 @@ function activateTab(mode) {
 
   const copy = {
     login: ['Bienvenido', 'Ingresá con tu correo y contraseña.'],
-    register: ['Activá tu acceso', 'Necesitás que un administrador haya creado tu usuario previamente.'],
-    reset: ['Recuperá tu contraseña', 'Te enviaremos un enlace a tu correo para que elijas una nueva.']
+    register: ['Activá tu acceso', 'Usá el correo que habilitó el administrador.'],
+    reset: ['Recuperá tu contraseña', 'Te vamos a enviar un enlace para que elijas una contraseña nueva.']
   };
   const [title, subtitle] = copy[mode] || copy.login;
   const heading = qs('#authPaneTitle');

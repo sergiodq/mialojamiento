@@ -24,9 +24,11 @@ function showStep() {
   indicators.forEach((indicator, index) => {
     indicator.classList.toggle('is-active', active && index === activeStep);
     indicator.classList.toggle('is-done', active && index < activeStep);
+    if (active && index === activeStep) indicator.setAttribute('aria-current', 'step');
+    else indicator.removeAttribute('aria-current');
   });
   if (status) status.hidden = !active;
-  if (status && active) status.textContent = 'Paso ' + (activeStep + 1) + ' de 3';
+  if (status && active) status.textContent = indicators[activeStep]?.textContent.trim() || '';
   if (backButton) backButton.hidden = !active || activeStep === 0;
   if (nextButton) nextButton.hidden = !active || activeStep === steps.length - 1;
   if (submitButton) submitButton.hidden = active && activeStep !== steps.length - 1;

@@ -245,3 +245,73 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+#propiedadForm .property-section {
+  border: 1px solid var(--m3-outline-variant, #dbe0ea);
+  border-radius: 14px;
+}
+#propiedadForm .property-section > summary,
+.unit-property-details > summary {
+  min-height: 48px;
+  padding: 14px 16px;
+  cursor: pointer;
+  font-weight: 650;
+}
+#propiedadForm .property-section-fields {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  padding: 0 16px 16px;
+}
+#propiedadForm .property-section-fields > :is(.full, .op-policy, .contact-notes, .amenities-grid) {
+  grid-column: 1 / -1;
+}
+#propiedadForm .property-section-fields > .field {
+  min-width: 0;
+}
+#propiedadForm > .form-actions,
+#unidadForm > .form-actions,
+#usuarioForm > .form-actions {
+  padding-block: 10px;
+}
+:where(a, button, summary, input, select, textarea):focus-visible {
+  outline: 2px solid #a90d3c;
+  outline-offset: 3px;
+}
+@media (max-width: 599px) {
+  #propiedadForm > .form-actions,
+  #unidadForm > .form-actions,
+  #usuarioForm > .form-actions {
+    position: sticky;
+    bottom: calc(var(--m3-bottom-nav-h) + env(safe-area-inset-bottom));
+    z-index: 3;
+    background: var(--m3-surface, #fff);
+  }
+  body.login-page .login-premium-hero { display: none; }
+  body.login-page .login-premium-shell { min-height: 100dvh; }
+}
+
+.reservation-wizard-status.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 839px) {
+  :is(#usuariosBody, #unidadesBody) td[data-label] {
+    padding-block: 5px !important;
+  }
+  #usuariosBody td[data-label="Email"] {
+    display: block;
+    padding-top: 0 !important;
+    color: var(--m3-on-surface-variant);
+  }
+  #usuariosBody td[data-label="Email"]::before { display: none; }
+  :is(#usuariosBody, #unidadesBody) td[data-label="Acciones"] :is(button, a) {
+    min-height: 48px;
+  }
+}

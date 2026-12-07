@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#ff385c">
-  <title>MiAlojamiento · Propiedades</title>
+  <title>DondeParar · Propiedades</title>
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/responsive.css">
   <link rel="stylesheet" href="css/material3.css" data-material3>
@@ -87,7 +87,7 @@
               </div>
 
               <div class="field compact-span-2 property-col ident-company">
-                <label for="empresa_prop">Ámbito / empresa</label>
+                <label for="empresa_prop">Empresa</label>
                 <input id="empresa_prop" name="empresa_id" type="text" placeholder="empresa-demo">
               </div>
 
@@ -120,11 +120,13 @@
               </div>
 
               <div class="field compact-span-4 property-col loc-description">
-                <label for="prop_descripcion">Descripción pública / comercial</label>
+                <label for="prop_descripcion">Descripción comercial</label>
                 <textarea id="prop_descripcion" name="descripcion" placeholder="Descripción comercial o operativa de la propiedad"></textarea>
               </div>
 
-              <div class="full form-block-title">Operación hotelera</div>
+              <details class="full property-section">
+                <summary>Operación hotelera</summary>
+                <div class="property-section-fields">
 
               <div class="full property-operation-options" role="group" aria-label="Opciones de operación">
                 <div class="field compact-span-1 property-col op-24h">
@@ -175,8 +177,11 @@
                 <label for="politica_cancelacion">Política de cancelación</label>
                 <textarea id="politica_cancelacion" name="politica_cancelacion" placeholder="Ej.: cancelación sin cargo hasta 72 hs antes del check-in"></textarea>
               </div>
-
-              <div class="full form-block-title">Contacto y gestión interna</div>
+                </div>
+              </details>
+              <details class="full property-section">
+                <summary>Contacto y gestión interna</summary>
+                <div class="property-section-fields">
 
               <div class="field compact-span-2 property-col contact-phone">
                 <label for="prop_telefono">Teléfono</label>
@@ -192,14 +197,18 @@
                 <label for="observaciones_internas">Observaciones internas</label>
                 <textarea id="observaciones_internas" name="observaciones_internas" placeholder="Notas internas para administración, recepción o reservas"></textarea>
               </div>
-
-              <div class="full form-block-title">Comodidades generales</div>
+                </div>
+              </details>
+              <details class="full property-section">
+                <summary>Comodidades generales</summary>
+                <div class="property-section-fields">
 
               <div class="field compact-span-2 property-col amenities-grid">
                 <label>Checklist de servicios</label>
                 <div id="comodidadesGenerales" class="checkbox-list"></div>
               </div>
-
+                </div>
+              </details>
               <div class="field full property-col ident-active form-final-toggle">
                 <label class="checkbox-chip property-toggle-chip">
                   <input name="activo" type="checkbox" checked>

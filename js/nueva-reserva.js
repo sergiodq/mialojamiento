@@ -1,4 +1,5 @@
 import {
+  APP_NAME,
   requireAuth,
   canCreateReservations,
   escapeHtml,
@@ -42,7 +43,7 @@ function updateReservationPageChrome() {
     ? 'Actualizá los datos de la reserva.'
     : 'Elegí alojamiento, fechas y habitación para comenzar.';
 
-  document.title = `MiAlojamiento · ${pageTitle}`;
+  document.title = `${APP_NAME} · ${pageTitle}`;
 
   renderTopbar({
     title: pageTitle,
@@ -51,7 +52,7 @@ function updateReservationPageChrome() {
   });
 
   const title = qs('#reservationPageTitle');
-  if (title) title.textContent = pageTitle;
+  if (title) title.textContent = 'Datos de la reserva';
 
   const submit = qs('#reservaForm button[type="submit"]');
   if (submit) submit.textContent = isEditing ? 'Guardar cambios' : 'Guardar reserva';
