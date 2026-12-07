@@ -86,7 +86,14 @@ body.login-page .login-premium-hero::after {
   object-position: center 56%;
   opacity: .79;
   filter: saturate(.92) blur(.65px);
-  mask-image: linear-gradient(to right, #000 42%, #000b 72%, transparent);
+}
+
+@media (min-width: 840px) {
+  .login-cover-photo {
+    opacity: .94;
+    filter: saturate(1.12) contrast(1.04);
+    mask-image: linear-gradient(to right, #000 59%, #000d 80%, transparent);
+  }
 }
 
 @media (max-width: 839px) {
