@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Buscá alojamiento para tu próximo viaje o ingresá para administrar tu propiedad en DondeParar.">
+  <meta name="theme-color" content="#fff8f3">
+  <title>DondeParar · Encontrá alojamiento</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="css/public-home.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.js"></script>
+  <script type="module" src="js/public-home.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="wordmark" href="/">Donde<span>Parar</span></a>
+    <a class="owner-link" href="login.html">Soy propietario</a>
+  </header>
+
+  <main class="home">
+    <section class="home-copy" aria-labelledby="home-title">
+      <h1 id="home-title">¿Dónde querés alojarte?</h1>
+      <p>Buscá hoteles, cabañas y otros alojamientos para tu próximo viaje.</p>
+      <form class="search" action="https://www.openstreetmap.org/search" method="get">
+        <div class="search-kind">
+          <label for="lodging-kind">Buscar por</label>
+          <select id="lodging-kind">
+            <option value="hotel">Hoteles por localidad</option>
+            <option value="chalet">Cabañas por localidad</option>
+            <option value="hostel">Hostels por localidad</option>
+            <option value="">Nombre del alojamiento</option>
+          </select>
+        </div>
+        <div class="search-controls">
+          <div class="search-destination">
+            <label for="destination">Localidad o nombre del alojamiento</label>
+            <input id="destination" name="query" role="combobox" aria-autocomplete="both" aria-controls="province-choices" aria-expanded="false" autocomplete="off" type="search" placeholder="Ej.: Villa Carlos Paz, Córdoba" required maxlength="140">
+            <div id="province-choices" class="province-choices" role="listbox" aria-label="Localidades y provincias" hidden></div>
+          </div>
+          <button type="submit">Buscar alojamiento</button>
+        </div>
+      </form>
+    </section>
+    <section class="map-panel" aria-labelledby="map-title">
+      <h2 id="map-title" tabindex="-1">Explorá el mapa</h2>
+      <div id="lodging-map" class="lodging-map" aria-label="Mapa interactivo de alojamientos"></div>
+      <p id="map-status" role="status">Cargando mapa…</p>
+      <a href="https://www.openstreetmap.org/copyright">Datos de OpenStreetMap</a> · <a href="https://www.geonames.org/export/">Localidades de respaldo: GeoNames (CC BY 4.0)</a>
+    </section>
+    <section class="results-panel" aria-label="Resultados de búsqueda">
+      <p id="search-status" role="status">Ingresá una localidad para ver alojamientos en el mapa.</p>
+      <ul id="lodging-results" class="lodging-results"></ul>
+    </section>
+  </main>
+  <dialog id="lodging-detail" class="lodging-detail" aria-labelledby="lodging-name">
+    <form method="dialog" class="lodging-dialog-close">
+      <button type="submit" aria-label="Cerrar ficha" autofocus>×</button>
+    </form>
+    <figure id="lodging-photo" class="lodging-photo" hidden>
+      <img id="lodging-photo-image" alt="" referrerpolicy="no-referrer">
+      <figcaption><a id="lodging-photo-source" target="_blank" rel="noopener noreferrer">Fuente de la imagen</a></figcaption>
+    </figure>
+    <span id="lodging-type" class="lodging-type"></span>
+    <h3 id="lodging-name" tabindex="-1"></h3>
+    <p id="lodging-address"></p>
+    <p id="lodging-description" hidden></p>
+    <ul id="lodging-features" class="lodging-features" aria-label="Características publicadas" hidden></ul>
+    <div id="lodging-contact" class="lodging-contact" hidden>
+      <a id="lodging-phone" hidden></a>
+      <a id="lodging-email" hidden>Enviar correo</a>
+      <a id="lodging-website" target="_blank" rel="noopener noreferrer" hidden>Sitio web</a>
+    </div>
+    <div class="lodging-links">
+      <a id="lodging-google" class="map-out-link" target="_blank" rel="noopener">Buscar alojamiento en Google Maps</a>
+      <a id="lodging-directions" target="_blank" rel="noopener">Cómo llegar</a>
+      <a id="lodging-osm" target="_blank" rel="noopener">Ver datos en OpenStreetMap</a>
+    </div>
+  </dialog>
+</body>
+</html>
