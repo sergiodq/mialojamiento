@@ -175,8 +175,11 @@ service cloud.firestore {
     }
     match /usuarios/{userId} {
       allow get, list: if signedIn() && (ownRead(resource.data) || globalRead() || (isAdmin() && sameCompany(resource.data.empresa_id)));
-      allow create: if signedIn() && validUser(request.resource.data) && manageable(request.resource.data);
-      allow update: if signedIn() && validUser(request.resource.data) && linkedIdentityUnchanged() && keepSuper() && (
+      allow create: if signedIn() && validUser(request.resource.data) && manageable(request.resource.data) &&
+        !request.resource.data.keys().hasAny(['eliminacion_en_curso']);
+      allow update: if signedIn() && validUser(request.resource.data) && linkedIdentityUnchanged() && keepSuper() &&
+        !resource.data.get('eliminacion_en_curso', false) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['eliminacion_en_curso']) && (
         selfUpdate() || (manageUserUpdate() &&
           (resource.data.get('uid','') != request.auth.uid || enabled(request.resource.data)))
       );
@@ -201,6 +204,40 @@ service cloud.firestore {
       allow delete: if signedIn() && manageable(get(/databases/$(database)/documents/usuarios/$(resource.data.usuario_id)).data) &&
         getAfter(/databases/$(database)/documents/usuarios/$(resource.data.usuario_id)).data.email != emailKey;
     }
+    // Shared admission gate for user-triggered public map searches.
+    match /limite_busqueda_publica/nominatim {
+      allow create, update: if request.resource.data.keys().hasOnly(['ultimo']) &&
+        request.resource.data.ultimo == request.time &&
+        (resource == null || request.time >= resource.data.ultimo + duration.value(2, 's'));
+    }
+
+    // Public photos and their private approval records are stored separately.
+    match /fotos_directorio/{placeId} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isSuper() &&
+        placeId.matches('^(node|way|relation)-[1-9][0-9]{0,19}$') &&
+        request.resource.data.keys().hasOnly(['imagen', 'fuente', 'credito', 'licencia']) &&
+        request.resource.data.imagen is string && request.resource.data.imagen.size() <= 2000 &&
+        request.resource.data.imagen.matches('https://[^\\s]+') &&
+        request.resource.data.fuente is string && request.resource.data.fuente.size() <= 2000 &&
+        request.resource.data.fuente.matches('https://[^\\s]+') &&
+        request.resource.data.credito is string && request.resource.data.credito.size() > 0 &&
+        request.resource.data.credito.size() <= 160 &&
+        request.resource.data.licencia in ['CC0 1.0', 'CC BY 4.0', 'CC BY-SA 4.0', 'Autorización del titular'] &&
+        existsAfter(/databases/$(database)/documents/fotos_directorio/$(placeId)/editorial/permiso);
+      allow delete: if isSuper();
+
+      match /editorial/permiso {
+        allow get: if isSuper();
+        allow create, update: if isSuper() &&
+          existsAfter(/databases/$(database)/documents/fotos_directorio/$(placeId)) &&
+          request.resource.data.keys().hasOnly(['referencia']) &&
+          request.resource.data.referencia is string && request.resource.data.referencia.size() > 0 &&
+          request.resource.data.referencia.size() <= 500;
+      }
+    }
+
     match /propiedades/{propertyId} {
       allow get, list: if signedIn() && readProperty(resource.data,propertyId);
       allow create: if validProperty(request.resource.data) && (isSuper() || (isAdmin() && sameCompany(request.resource.data.empresa_id)));

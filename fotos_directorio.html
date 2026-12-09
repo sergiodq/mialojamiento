@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DondeParar · Fotos del directorio</title>
+  <link rel="stylesheet" href="css/public-home.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="wordmark" href="dashboard.html">Donde<span>Parar</span></a>
+    <a class="owner-link" href="dashboard.html">Volver al panel</a>
+  </header>
+  <main class="photo-editor">
+    <h1>Fotos del directorio</h1>
+    <p id="photo-editor-status" role="status">Verificando acceso…</p>
+    <form id="editorial-photo-form" class="search photo-editor-form" hidden>
+      <label for="editor-place">Enlace de la ficha de OpenStreetMap</label>
+      <input id="editor-place" type="url" placeholder="https://www.openstreetmap.org/node/123" required>
+      <button id="editor-load" type="button">Cargar foto aprobada</button>
+
+      <label for="editor-name">Nombre del alojamiento y localidad</label>
+      <input id="editor-name" maxlength="160" placeholder="Ej.: Urban City Hotel, Villa Carlos Paz">
+      <div class="lodging-links">
+        <a id="editor-openverse" href="https://openverse.org/" target="_blank" rel="noopener noreferrer">Buscar en Openverse</a>
+        <a id="editor-commons" href="https://commons.wikimedia.org/" target="_blank" rel="noopener noreferrer">Buscar en Wikimedia Commons</a>
+      </div>
+
+      <label for="editor-image">URL HTTPS de la imagen</label>
+      <input id="editor-image" type="url" maxlength="2000" required>
+      <button id="editor-preview" type="button">Previsualizar foto</button>
+      <img id="editor-photo" alt="Vista previa de la foto seleccionada" referrerpolicy="no-referrer" hidden>
+
+      <label for="editor-source">Página de origen o enlace público de la foto</label>
+      <input id="editor-source" type="url" maxlength="2000" required>
+      <label for="editor-credit">Autor o crédito público</label>
+      <input id="editor-credit" maxlength="160" required>
+      <label for="editor-license">Licencia o tipo de permiso</label>
+      <select id="editor-license" required>
+        <option value="">Elegí el permiso</option>
+        <option value="CC0 1.0">CC0 1.0</option>
+        <option value="CC BY 4.0">CC BY 4.0</option>
+        <option value="CC BY-SA 4.0">CC BY-SA 4.0</option>
+        <option value="Autorización del titular">Autorización del titular</option>
+      </select>
+      <label for="editor-evidence">Referencia privada de la autorización</label>
+      <textarea id="editor-evidence" maxlength="500" rows="3" required placeholder="Ej.: enlace a la licencia o referencia al correo de autorización"></textarea>
+      <label class="editor-confirm"><input id="editor-approved" type="checkbox" required> Confirmo que es el alojamiento correcto y tengo permiso para publicar esta foto.</label>
+      <button type="submit">Aprobar y mostrar en la ficha</button>
+      <button id="editor-remove" type="button" hidden>Retirar foto de la ficha</button>
+    </form>
+  </main>
+  <script src="env.js"></script>
+  <script type="module" src="js/directory-photo-editor.js"></script>
+</body>
+</html>

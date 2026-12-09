@@ -161,9 +161,12 @@ async function realHelpers(db, uid) {
 test('real reservation helpers create, reschedule and cancel atomically without deleting history',async()=>{
   const db=dbFor('desk');
   const helpers=await realHelpers(db,'desk');
-  const id=await helpers.saveReservationWithLocks({...reservation(),fecha_inicio:'2026-11-24',fecha_fin:'2026-11-25'});
-  await assertSucceeds(getDoc(doc(db,'reserva_ocupacion','pa__u1__2026-11-24')));
-  await helpers.saveReservationWithLocks({...reservation(),fecha_inicio:'2026-11-25',fecha_fin:'2026-11-26'},id);
+  const start = helpers.addDaysISO(helpers.todayISO(), 2);
+  const middle = helpers.addDaysISO(start, 1);
+  const end = helpers.addDaysISO(middle, 1);
+  const id=await helpers.saveReservationWithLocks({...reservation(),fecha_inicio:start,fecha_fin:middle});
+  await assertSucceeds(getDoc(doc(db,'reserva_ocupacion','pa__u1__'+start)));
+  await helpers.saveReservationWithLocks({...reservation(),fecha_inicio:middle,fecha_fin:end},id);
   await helpers.deleteReservationWithLocks(id);
   const saved=await getDoc(doc(db,'reservas',id));
   if(!saved.exists() || saved.data().estado !== 'cancelada') throw new Error('La cancelación debe conservar el documento.');
@@ -212,4 +215,40 @@ test('legacy empty property assignment does not block superadmin profile repair'
   await assertSucceeds(getDocs(collection(db,'propiedades')));
   const canonical=(await getDoc(doc(db,'usuarios','root'))).data();
   if(canonical.propiedad_ids.length!==1 || canonical.propiedad_ids[0]!=='') throw new Error('No se deben modificar asignaciones canónicas para reparar el espejo.');
+});
+
+test('las fotos aprobadas son públicas y la autorización queda privada', async () => {
+  const root = dbFor('root');
+  const publicDb = env.unauthenticatedContext().firestore();
+  const path = ['fotos_directorio', 'node-123'];
+  const image = {
+    imagen: 'https://example.com/photo.jpg',
+    fuente: 'https://example.com/license',
+    credito: 'Autor de ejemplo',
+    licencia: 'CC BY 4.0'
+  };
+  await assertFails(setDoc(doc(root, ...path), image));
+  await assertFails(setDoc(doc(dbFor('admin'), ...path), image));
+  const publish = writeBatch(root);
+  publish.set(doc(root, ...path), image);
+  publish.set(doc(root, ...path, 'editorial', 'permiso'), {referencia: 'Permiso de ejemplo'});
+  await assertSucceeds(publish.commit());
+  await assertSucceeds(getDoc(doc(publicDb, ...path)));
+  await assertFails(getDocs(collection(publicDb, 'fotos_directorio')));
+  await assertFails(getDoc(doc(publicDb, ...path, 'editorial', 'permiso')));
+  await assertSucceeds(getDoc(doc(root, ...path, 'editorial', 'permiso')));
+  await assertFails(updateDoc(doc(root, ...path), {referencia: 'dato privado'}));
+  await assertFails(updateDoc(doc(root, ...path), {imagen: 'javascript:alert(1)'}));
+  await assertFails(deleteDoc(doc(dbFor('admin'), ...path)));
+  await assertSucceeds(deleteDoc(doc(root, ...path)));
+});
+
+test('el límite público admite un turno y rechaza otro inmediato', async () => {
+  const db = env.unauthenticatedContext().firestore();
+  const gate = doc(db, 'limite_busqueda_publica', 'nominatim');
+  await assertFails(setDoc(gate, {ultimo: new Date(0)}));
+  await assertSucceeds(setDoc(gate, {ultimo: firestore.serverTimestamp()}));
+  await assertFails(setDoc(gate, {ultimo: firestore.serverTimestamp()}));
+  await assertFails(getDoc(gate));
+  await assertFails(setDoc(doc(db, 'limite_busqueda_publica', 'otro'), {ultimo: firestore.serverTimestamp()}));
 });

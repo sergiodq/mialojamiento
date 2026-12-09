@@ -934,6 +934,7 @@ async function init() {
     title: 'Panel de reservas',
     subtitle: '',
     actionsHtml: `
+      ${isSuperadmin(currentProfile) ? '<a class="btn-ghost" href="fotos_directorio.html">Fotos del directorio</a>' : ''}
       <a id="quickNuevaReserva" hidden class="btn btn-compact topbar-dashboard-cta" href="nueva_reserva.html">Nueva reserva</a>
     `
   });
