@@ -260,3 +260,130 @@
 #dashboardCalendarContent .planning-mobile-month-day[aria-current="date"] {
   border: 2px solid #a9163d;
 }
+
+#dashboardCalendarContent .planning-scope-switch:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block: 6px;
+}
+#dashboardCalendarContent .planning-scope-switch[hidden] { display: none !important; }
+#dashboardCalendarContent .planning-scope-switch [aria-pressed="true"] {
+  background: #ffe5eb !important;
+  border-color: #ffc7d5 !important;
+  color: #971239 !important;
+}
+#dashboardCalendarContent .planning-global-calendar {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+}
+#dashboardCalendarContent .planning-global-hint {
+  margin: 0 0 10px;
+  font-size: .82rem;
+  color: #4b5771;
+}
+#dashboardCalendarContent :is(.planning-global-days,.planning-global-weekdays) {
+  display: grid;
+  grid-template-columns: repeat(7,minmax(0,1fr));
+  gap: 4px;
+}
+#dashboardCalendarContent .planning-global-weekdays {
+  text-align: center;
+  font-size: .74rem;
+  font-weight: 750;
+  color: #4b5771;
+  padding-bottom: 6px;
+}
+#dashboardCalendarContent .planning-global-date {
+  min-width: 0;
+  min-height: 84px;
+  padding: 3px;
+  border: 1px solid #e1e7f1;
+  border-radius: 7px;
+  background: #fff;
+}
+#dashboardCalendarContent .planning-global-date.is-today { border-color: #a9163d; }
+#dashboardCalendarContent :is(.planning-global-day-link,.planning-global-booking,.planning-global-more) {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  border-radius: 5px;
+  color: #26314b;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+#dashboardCalendarContent .planning-global-day-link {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  text-align: left;
+  font-size: .82rem;
+}
+#dashboardCalendarContent .planning-global-day-link small { font-size: .68rem; }
+#dashboardCalendarContent .planning-global-count-short { display: none; }
+#dashboardCalendarContent .planning-global-booking {
+  padding: 4px;
+  overflow: hidden;
+  margin-top: 3px;
+  text-align: left;
+  background: #edf0f8;
+  font-size: .72rem;
+  line-height: 1.25;
+}
+#dashboardCalendarContent .planning-global-booking span,
+#dashboardCalendarContent .planning-global-booking small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#dashboardCalendarContent .planning-global-booking span { font-weight: 750; }
+#dashboardCalendarContent .planning-global-booking.status-confirmada { background: #d9f8e9; }
+#dashboardCalendarContent .planning-global-booking:is(.status-pendiente,.status-pendiente-de-pago) { background: #fff0d5; }
+#dashboardCalendarContent .planning-global-booking.status-cancelada { background: #ffe0e2; }
+#dashboardCalendarContent .planning-global-booking.status-mantenimiento { background: #ebe3ff; }
+#dashboardCalendarContent .planning-global-more {
+  margin-top: 2px;
+  padding: 4px;
+  font-size: .68rem;
+  font-weight: 750;
+  background: #f2f5fa;
+}
+#dashboardCalendarContent .planning-global-day h4 { margin: 0 0 10px; }
+#dashboardCalendarContent .planning-global-day-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr));
+  gap: 8px;
+}
+#dashboardCalendarContent .planning-global-day-list .planning-global-booking {
+  min-height: 48px;
+  padding: 8px 10px;
+  font-size: .88rem;
+}
+#dashboardCalendarContent .planning-global-day-list .planning-global-booking :is(span,small) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#dashboardCalendarContent :is(.planning-global-day-link,.planning-global-booking,.planning-global-more):focus-visible {
+  outline: 2px solid #971239;
+  outline-offset: -2px;
+}
+@media (max-width: 839px) {
+  #dashboardCalendarContent .planning-global-date { min-height: 0; padding: 0; }
+  #dashboardCalendarContent .planning-global-day-link {
+    min-height: 46px;
+    justify-content: center;
+    flex-direction: column;
+    padding: 3px 0;
+  }
+  #dashboardCalendarContent .planning-global-count-long,
+  #dashboardCalendarContent .planning-global-booking-preview { display: none; }
+  #dashboardCalendarContent .planning-global-count-short { display: block; }
+}

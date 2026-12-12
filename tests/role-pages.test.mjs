@@ -14,7 +14,7 @@ const nextDay = new Date(today.getFullYear(), today.getMonth(), today.getDate()+
 const reservation = {id:'ra',cliente:'Cliente',propiedad_id:'pa',empresa_id:'a',fecha_inicio:isoLocal(today),fecha_fin:isoLocal(nextDay),unidad_id:'u1',estado:'confirmada',huespedes:1,total:100,observaciones:'Nota'};
 
 let pageCounter = 0;
-async function openPage(htmlName, scriptName, search='', actor=support, {inactive=false,mobile=false,emptyInventory=false,emptyReservations=false,missingEmailIndex=false,extraReservations=[]}={}) {
+async function openPage(htmlName, scriptName, search='', actor=support, {inactive=false,mobile=false,emptyInventory=false,emptyReservations=false,missingEmailIndex=false,extraReservations=[],extraProperties=[]}={}) {
   const dom = new JSDOM(await readFile(new URL(`../${htmlName}`,import.meta.url),'utf8'),{url:`https://example.test/${htmlName}${search}`});
   Object.assign(globalThis,{window:dom.window,document:dom.window.document,sessionStorage:dom.window.sessionStorage});
   dom.window.scrollTo=()=>{};
@@ -28,7 +28,7 @@ async function openPage(htmlName, scriptName, search='', actor=support, {inactiv
     return {'propiedades/pa':pageProperty,'propiedades/pa/unidades/u1':pageUnit,'reservas/ra':reservation}[path];
   },list(path){
     if (emptyInventory && path !== 'usuarios') return [];
-    return {'usuarios':[support],propiedades:[pageProperty],reservas:emptyReservations ? [] : [reservation,...extraReservations],'propiedades/pa/unidades':[pageUnit]}[path] || [];
+    return {'usuarios':[support],propiedades:[pageProperty,...extraProperties],reservas:emptyReservations ? [] : [reservation,...extraReservations],'propiedades/pa/unidades':[pageUnit]}[path] || [];
   }};
   const sdk=uri(`
     // Unique module boundary per page avoids sharing captured state between sessions: ${pageCounter++}
@@ -126,6 +126,7 @@ test('superadmin dashboard includes the planner and reservation creation',async(
     toggle.click();
     assert.equal(filters.hidden, true);
     assert.equal(document.querySelector('.calendar-reference').open, false);
+    document.querySelector('#viewByProperty').click();
     assert.ok(document.querySelector('.btnDeleteReservation'));
   } finally {dom.window.close();}
 });
@@ -204,6 +205,7 @@ test('one-day calendar reservations open readable details and close with Escape'
   const dom=await openPage('dashboard.html','dashboard.js','',{...support,rol:'superadmin'});
   try{
     const doc=dom.window.document;
+    doc.querySelector('#viewByProperty').click();
     const open=doc.querySelector('.planning-booking-open');
     assert.ok(open,'missing reservation detail button');
     assert.equal(open.textContent.includes('Cliente'),true);
@@ -239,6 +241,7 @@ test('iPhone-sized dashboard shows one property and tappable reservation details
   const dom=await openPage('dashboard.html','dashboard.js','',{...support,rol:'superadmin'},{mobile:true});
   try{
     const doc=dom.window.document;
+    doc.querySelector('#viewByProperty').click();
     assert.equal(doc.querySelectorAll('.planning-board-table.is-day-view').length,1);
     assert.equal(doc.querySelector('#plannerPropertyNavigation').hidden,true);
     assert.equal(doc.querySelectorAll('.planning-unit-row').length,1);
@@ -428,4 +431,38 @@ test('phone month offers a seven-column overview, opens the touched day, and exp
     doc.querySelector('[data-reservation-detail="ra"]').click();
     assert.match(doc.querySelector('[role="dialog"]').textContent,/Cliente/);
   }finally{dom.window.close();}
+});
+
+test('superadmin month aggregates bookings across properties, and the day opens every booking',async()=>{
+  const other={...reservation,id:'other',propiedad_id:'pb',unidad_id:'x',cliente:'Otra huésped',propiedad_nombre:'Hotel Dos'};
+  const unknown={...other,id:'legacy',propiedad_id:'noncatalog',propiedad_nombre:'Posada histórica',unidad_id:'',cliente:'Reserva sin unidad'};
+  const dom=await openPage('dashboard.html','dashboard.js','#calendario',{...support,rol:'superadmin'},{
+    extraReservations:[other,unknown], extraProperties:[{...property,id:'pb',nombre:'Hotel Dos'}]
+  });
+  try{
+    const doc=dom.window.document;
+    assert.equal(doc.querySelector('#plannerScope').hidden,false);
+    assert.equal(doc.querySelector('#viewAllProperties').getAttribute('aria-pressed'),'true');
+    assert.equal(doc.querySelector('#plannerPropertyNavigation').hidden,true);
+    const day=doc.querySelector('[data-planner-day="'+isoLocal(today)+'"]');
+    assert.match(day.getAttribute('aria-label'),/3 reservas/);
+    day.click();
+    assert.equal(doc.querySelectorAll('[data-reservation-detail]').length,3);
+    doc.querySelector('[data-reservation-detail="other"]').click();
+    assert.match(doc.querySelector('[role="dialog"]').textContent,/Hotel Dos/);
+    doc.querySelector('[data-close-reservation-detail].planner-reservation-detail-close').click();
+    doc.querySelector('#viewByProperty').click();
+    assert.ok(doc.querySelector('.planning-board-table'));
+  }finally{dom.window.close();}
+});
+
+test('local roles cannot activate the global calendar',async()=>{
+ const dom=await openPage('dashboard.html','dashboard.js','#calendario',{...support,rol:'admin',empresa_id:'a'});
+ try{
+   const doc=dom.window.document;
+   assert.equal(doc.querySelector('#plannerScope').hidden,true);
+   doc.querySelector('#viewAllProperties').click();
+   assert.equal(doc.querySelector('.planning-global-calendar'),null);
+   assert.ok(doc.querySelector('.planning-board-table'));
+ }finally{dom.window.close();}
 });

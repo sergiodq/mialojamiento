@@ -33,6 +33,8 @@ let filteredReservations = [];
 let plannerGroups = [];
 let currentMonth = new Date();
 let calendarView = 'month';
+let plannerScope = 'all';
+let reservationDetailTrigger = null;
 const unitsCache = new Map();
 let plannerViewTouchedByUser = false;
 let activePlannerPropertyId = null;
@@ -42,8 +44,13 @@ function isSmallMobile() {
   return compactPlannerMedia.matches;
 }
 
+function showsGlobalPlanner() {
+  return isSuperadmin(currentProfile) && plannerScope === 'all';
+}
+
 function applyResponsiveDefaultView() {
   if (plannerViewTouchedByUser) return;
+  if (showsGlobalPlanner()) { calendarView = 'month'; return; }
   calendarView = isSmallMobile() ? 'day' : 'month';
 }
 
@@ -533,11 +540,72 @@ function renderPlannerPropertyNavigation(group) {
   qs('[data-planner-step="1"]', host).disabled = index >= plannerGroups.length - 1;
 }
 
+function renderGlobalBooking(item) {
+  const client = item.cliente || 'Reserva';
+  const property = item.propiedad_nombre || properties.find(prop => prop.id === item.propiedad_id)?.nombre || 'Sin alojamiento identificado';
+  const status = item.estado || 'pendiente';
+  return `<button type="button" class="planning-global-booking status-${reservationStatusClass(status)}"
+      data-reservation-detail="${escapeHtml(item.id)}"
+      aria-label="${escapeHtml(`Ver reserva de ${client} · ${property} · ${status}`)}"
+      title="${escapeHtml(`${client} · ${property} · ${status}`)}">
+    <span>${escapeHtml(client)}</span><small>${escapeHtml(property)} · ${escapeHtml(status)}</small>
+  </button>`;
+}
+
+function renderGlobalPlanner(range) {
+  const visible = filteredReservations.filter(item => reservationTouchesRange(item, range));
+  visible.sort((a, b) => Number(a.estado === 'cancelada') - Number(b.estado === 'cancelada') ||
+    a.fecha_inicio.localeCompare(b.fecha_inicio) || (a.cliente || '').localeCompare(b.cliente || '', 'es'));
+  const today = dateToISO(new Date());
+  const formatLong = new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const perDay = date => visible.filter(item => reservationTouchesDay(item, dateToISO(date)));
+  if (calendarView === 'day') {
+    const date = range.visibleDates[0];
+    const items = perDay(date);
+    return `<section class="planning-global-calendar planning-global-day" aria-label="Reservas del día">
+      <h4>${escapeHtml(formatLong.format(date))} · ${items.length} ${items.length === 1 ? 'reserva' : 'reservas'}</h4>
+      ${items.length ? `<div class="planning-global-day-list">${items.map(renderGlobalBooking).join('')}</div>`
+        : '<p>No hay reservas para esta fecha con los filtros actuales.</p>'}
+    </section>`;
+  }
+  const firstColumn = (range.visibleDates[0].getDay() + 6) % 7;
+  const days = range.visibleDates.map(date => {
+    const iso = dateToISO(date);
+    const items = perDay(date);
+    const summary = `${items.length} ${items.length === 1 ? 'reserva' : 'reservas'}`;
+    return `<div class="planning-global-date${iso === today ? ' is-today' : ''}">
+      <button type="button" class="planning-global-day-link" data-planner-day="${iso}" ${iso === today ? 'aria-current="date"' : ''}
+        aria-label="${escapeHtml(`${formatLong.format(date)}, ${summary}. Ver día`)}">
+        <strong>${date.getDate()}</strong><small class="planning-global-count-long">${items.length ? summary : '·'}</small><small class="planning-global-count-short">${items.length || '·'}</small>
+      </button>
+      <div class="planning-global-booking-preview">${items.slice(0, 2).map(renderGlobalBooking).join('')}
+        ${items.length > 2 ? `<button type="button" class="planning-global-more" data-planner-day="${iso}" aria-label="Ver las ${items.length} reservas del ${escapeHtml(formatLong.format(date))}">+${items.length - 2} más</button>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+  return `<section class="planning-global-calendar" aria-label="Calendario de todos los alojamientos">
+    <p class="planning-global-hint"><strong>${visible.length} ${visible.length === 1 ? 'reserva en el período' : 'reservas en el período'}</strong> · Elegí una fecha para verlas todas.</p>
+    <div class="planning-global-weekdays" aria-hidden="true">
+      ${['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map(day => `<span>${day}</span>`).join('')}
+    </div>
+    <div class="planning-global-days">${'<span aria-hidden="true"></span>'.repeat(firstColumn)}${days}</div>
+  </section>`;
+}
+
 function renderPlanningBoard({ revealToday = false } = {}) {
   const container = qs('#planningBoard');
   if (!container) return;
   const group = selectedPlannerGroup();
   renderPlannerPropertyNavigation(group);
+  const global = showsGlobalPlanner();
+  const scope = qs('#plannerScope');
+  if (scope) scope.hidden = !isSuperadmin(currentProfile);
+  qs('#viewAllProperties')?.setAttribute('aria-pressed', String(global));
+  qs('#viewByProperty')?.setAttribute('aria-pressed', String(!global));
+  if (global) {
+    qs('#plannerPropertyTitle').textContent = 'Calendario general de reservas';
+    qs('#plannerPropertyNavigation').hidden = true;
+  }
 
   const range = getVisibleRange();
   const visibleDates = range.visibleDates;
@@ -568,6 +636,10 @@ function renderPlanningBoard({ revealToday = false } = {}) {
   }
 
   updateViewButtons();
+  if (global) {
+    container.innerHTML = renderGlobalPlanner(range);
+    return;
+  }
   if (!group) {
     renderEmptyState(container, 'No hay coincidencias', 'Probá con otro filtro.');
     return;
@@ -806,11 +878,14 @@ function closePlannerReservationDetail() {
   modal.innerHTML = '';
   document.body.classList.remove('planner-reservation-detail-open');
   const triggerId = modal.dataset.returnTo;
-  if (triggerId) {
+  if (reservationDetailTrigger?.isConnected) {
+    reservationDetailTrigger.focus();
+  } else if (triggerId) {
     [...document.querySelectorAll('[data-reservation-detail]')]
       .find(button => button.dataset.reservationDetail === triggerId)?.focus();
   }
   delete modal.dataset.returnTo;
+  reservationDetailTrigger = null;
 }
 
 function openPlannerReservationDetail(reservationId) {
@@ -858,13 +933,17 @@ function bindPlannerReservationDetails() {
   const board = qs('#planningBoard');
   board?.addEventListener('click', event => {
     const openButton = event.target.closest('[data-reservation-detail]');
-    if (openButton) openPlannerReservationDetail(openButton.dataset.reservationDetail);
+    if (openButton) {
+      reservationDetailTrigger = openButton;
+      openPlannerReservationDetail(openButton.dataset.reservationDetail);
+    }
   });
   board?.addEventListener('keydown', event => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     const openButton = event.target.closest('[data-reservation-detail]');
     if (!openButton) return;
     event.preventDefault();
+    reservationDetailTrigger = openButton;
     openPlannerReservationDetail(openButton.dataset.reservationDetail);
   });
   modal?.addEventListener('click', async event => {
@@ -902,6 +981,14 @@ function bindPlannerReservationDetails() {
 
 function bindFilters() {
   setupPlannerFilterControls();
+  const setPlannerScope = next => {
+    if (!isSuperadmin(currentProfile) || plannerScope === next) return;
+    plannerScope = next;
+    applyResponsiveDefaultView();
+    applyFilters();
+  };
+  qs('#viewAllProperties')?.addEventListener('click', () => setPlannerScope('all'));
+  qs('#viewByProperty')?.addEventListener('click', () => setPlannerScope('property'));
   let searchTimer;
   qs('#filtroTexto')?.addEventListener('input', () => {
     window.clearTimeout(searchTimer);
