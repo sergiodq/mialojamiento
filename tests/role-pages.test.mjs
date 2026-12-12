@@ -14,7 +14,7 @@ const nextDay = new Date(today.getFullYear(), today.getMonth(), today.getDate()+
 const reservation = {id:'ra',cliente:'Cliente',propiedad_id:'pa',empresa_id:'a',fecha_inicio:isoLocal(today),fecha_fin:isoLocal(nextDay),unidad_id:'u1',estado:'confirmada',huespedes:1,total:100,observaciones:'Nota'};
 
 let pageCounter = 0;
-async function openPage(htmlName, scriptName, search='', actor=support, {inactive=false,mobile=false,emptyInventory=false,emptyReservations=false,missingEmailIndex=false}={}) {
+async function openPage(htmlName, scriptName, search='', actor=support, {inactive=false,mobile=false,emptyInventory=false,emptyReservations=false,missingEmailIndex=false,extraReservations=[]}={}) {
   const dom = new JSDOM(await readFile(new URL(`../${htmlName}`,import.meta.url),'utf8'),{url:`https://example.test/${htmlName}${search}`});
   Object.assign(globalThis,{window:dom.window,document:dom.window.document,sessionStorage:dom.window.sessionStorage});
   dom.window.scrollTo=()=>{};
@@ -28,7 +28,7 @@ async function openPage(htmlName, scriptName, search='', actor=support, {inactiv
     return {'propiedades/pa':pageProperty,'propiedades/pa/unidades/u1':pageUnit,'reservas/ra':reservation}[path];
   },list(path){
     if (emptyInventory && path !== 'usuarios') return [];
-    return {'usuarios':[support],propiedades:[pageProperty],reservas:emptyReservations ? [] : [reservation],'propiedades/pa/unidades':[pageUnit]}[path] || [];
+    return {'usuarios':[support],propiedades:[pageProperty],reservas:emptyReservations ? [] : [reservation,...extraReservations],'propiedades/pa/unidades':[pageUnit]}[path] || [];
   }};
   const sdk=uri(`
     // Unique module boundary per page avoids sharing captured state between sessions: ${pageCounter++}
@@ -392,4 +392,40 @@ test('dashboard verifies an active linked profile without rewriting healthy iden
       assert.equal(globalThis.__rolePage.batchCommits, missingEmailIndex ? 1 : 0);
     } finally { dom.window.close(); }
   }
+});
+
+test('desktop opens the complete month and overlapping bookings stay within its columns',async()=>{
+  const overlap={...reservation,id:'rb',cliente:'Otra reserva',estado:'cancelada'};
+  const dom=await openPage('dashboard.html','dashboard.js','#calendario',support,{extraReservations:[overlap]});
+  try{
+    const doc=dom.window.document;
+    const days=new Date(today.getFullYear(),today.getMonth()+1,0).getDate();
+    const table=doc.querySelector('#planningBoard .is-month-view');
+    assert.ok(table);
+    assert.equal(table.querySelectorAll('thead .planning-day-header').length,days);
+    assert.equal(table.querySelector('thead .planning-day-header:last-child .planning-day-number').textContent,String(days));
+    assert.equal(table.querySelectorAll('[data-reservation-detail]').length,2);
+    for(const [index,row] of [...table.tBodies[0].rows].entries()){
+      assert.equal([...row.cells].reduce((count,cell)=>count+cell.colSpan,0),days+(index===0?1:0));
+    }
+  }finally{dom.window.close();}
+});
+
+test('phone month offers a seven-column overview, opens the touched day, and exposes reservation details',async()=>{
+  const dom=await openPage('dashboard.html','dashboard.js','#calendario',support,{mobile:true});
+  try{
+    const doc=dom.window.document;
+    assert.ok(doc.querySelector('.planning-board-table.is-day-view'));
+    doc.querySelector('#viewMonthBtn').click();
+    assert.equal(doc.querySelector('.planning-board-table'),null);
+    assert.equal(doc.querySelectorAll('.planning-mobile-weekdays span').length,7);
+    assert.equal(doc.querySelectorAll('[data-planner-day]').length,new Date(today.getFullYear(),today.getMonth()+1,0).getDate());
+    const booked=doc.querySelector('[data-planner-day="'+isoLocal(today)+'"]');
+    assert.match(booked.getAttribute('aria-label'),/1 habitación ocupada/);
+    booked.click();
+    assert.ok(doc.querySelector('.planning-board-table.is-day-view'));
+    assert.equal(doc.querySelector('#viewDayBtn').getAttribute('aria-pressed'),'true');
+    doc.querySelector('[data-reservation-detail="ra"]').click();
+    assert.match(doc.querySelector('[role="dialog"]').textContent,/Cliente/);
+  }finally{dom.window.close();}
 });

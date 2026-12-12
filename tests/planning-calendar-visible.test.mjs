@@ -40,10 +40,10 @@ test('property calendar cards group rooms without repeating property rows',async
   const source=await read('js/dashboard.js');
   assert.match(source,/class="planning-property-section"/);
   assert.doesNotMatch(source,/class="planning-property-card-heading"/);
-  assert.match(source,/group\.rows\.map\(\(row\) => renderUnitScheduleRow\(row, visibleDates, range\)\)/);
+  assert.match(source,/group\.rows\.map\(\(row\) => `<tbody>/);
   assert.doesNotMatch(source,/class="planning-property-row"/);
   assert.match(source,/visibleDates\.map\(\(\) => '<col class="planning-date-column">'\)/);
-  assert.match(source,/renderReservationCell\(item, span\)/);
+  assert.match(source,/renderReservationCell\(item, end - start\)/);
   assert.match(source,/canCreateReservations\(currentProfile\)/);
 });
 test('new final CSS removes repetitive Libre labels and preserves separate mobile cards',async()=>{

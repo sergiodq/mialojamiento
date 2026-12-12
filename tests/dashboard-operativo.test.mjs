@@ -26,7 +26,7 @@ test('dashboard uses compact operational layout while retaining existing IDs and
 });
 test('calendar controls and view switching keep the existing booking logic',async()=>{
   const source=await read('js/dashboard.js');
-  assert.match(source,/calendarView = isSmallMobile\(\) \? 'day' : 'week'/);
+  assert.match(source,/calendarView = isSmallMobile\(\) \? 'day' : 'month'/);
   assert.match(source,/qs\('#viewWeekBtn'\)\?\.addEventListener\('click'/);
   assert.match(source,/qs\('#viewMonthBtn'\)\?\.addEventListener\('click'/);
   assert.match(source,/qs\('#viewDayBtn'\)\?\.addEventListener\('click'/);

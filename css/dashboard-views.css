@@ -160,3 +160,103 @@
   width: 100% !important;
   min-width: 100% !important;
 }
+
+/* Mes: 28–31 días repartidos en el ancho disponible, sin un mínimo fijo. */
+@media (min-width: 840px) {
+  #dashboardCalendarContent .planning-board-table.is-month-view {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+  #dashboardCalendarContent .planning-board-table.is-month-view .planning-date-column {
+    width: auto !important;
+  }
+  #dashboardCalendarContent .planning-board-table.is-month-view .planning-day-header {
+    padding-inline: 0 !important;
+  }
+  #dashboardCalendarContent .planning-board-table.is-month-view .planning-day-number {
+    font-size: clamp(.66rem, 1vw, .94rem) !important;
+  }
+  #dashboardCalendarContent .planning-board-table.is-month-view .planning-day-header small {
+    font-size: .58rem !important;
+    white-space: nowrap;
+  }
+  #dashboardCalendarContent .planning-board-table.is-month-view .planning-reservation-cell {
+    padding: 2px 1px !important;
+  }
+  #dashboardCalendarContent .planning-board-table.is-month-view .planning-reservation-compact {
+    padding-inline: 0 !important;
+  }
+  #dashboardCalendarContent .planning-board-table.is-month-view .planning-booking-open {
+    gap: 3px !important;
+    padding-inline: 3px !important;
+  }
+  #dashboardCalendarContent .planning-board-table.is-month-view .planning-booking-quick-cancel,
+  #dashboardCalendarContent .planning-board-table.is-month-view [data-booking-span="1"] .planning-booking-label {
+    display: none !important;
+  }
+  #dashboardCalendarContent .planning-board-table.is-month-view [data-booking-span="1"] .planning-booking-open {
+    justify-content: center;
+    padding-inline: 0 !important;
+  }
+}
+@media (min-width: 840px) and (max-width: 1240px) {
+  #dashboardCalendarContent .planning-board-table.is-month-view .planning-day-header small {
+    display: none !important;
+  }
+}
+#dashboardCalendarContent .planning-mobile-month-day:focus-visible {
+  outline: 2px solid #971239;
+  outline-offset: -2px;
+}
+#dashboardCalendarContent .planning-mobile-month {
+  padding: 8px;
+}
+#dashboardCalendarContent .planning-mobile-month-help {
+  margin: 0 0 12px;
+  font-size: .82rem;
+  color: #4b5771;
+}
+#dashboardCalendarContent :is(.planning-mobile-weekdays,.planning-mobile-month-grid) {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+#dashboardCalendarContent .planning-mobile-weekdays span {
+  text-align: center;
+  color: #4b5771;
+  font-size: .72rem;
+  font-weight: 700;
+  padding-bottom: 6px;
+}
+#dashboardCalendarContent .planning-mobile-month-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 46px;
+  padding: 3px 0;
+  border: 1px solid #e1e7f1;
+  border-radius: 8px;
+  background: #fff;
+  color: #26314b;
+  font: inherit;
+  font-size: .85rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+#dashboardCalendarContent .planning-mobile-month-day small {
+  font-size: .57rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+#dashboardCalendarContent .planning-mobile-month-day.has-occupancy {
+  color: #744013;
+  background: #fff1d6;
+  border-color: #f3d5a3;
+}
+#dashboardCalendarContent .planning-mobile-month-day[aria-current="date"] {
+  border: 2px solid #a9163d;
+}
