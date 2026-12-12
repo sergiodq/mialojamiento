@@ -87,6 +87,7 @@
                 <h3 id="plannerPropertyTitle">Calendario de reservas</h3>
                 <nav id="plannerPropertyNavigation" class="calendar-property-pager" aria-label="Cambiar de alojamiento" hidden>
                   <button type="button" class="btn-ghost btn-compact" data-planner-step="-1" aria-label="Alojamiento anterior">‹</button>
+                  <select id="plannerPropertySelect" data-native-select aria-label="Elegir alojamiento"></select>
                   <button type="button" class="btn-ghost btn-compact" data-planner-step="1" aria-label="Siguiente alojamiento">›</button>
                 </nav>
                   <a href="nueva_reserva.html" id="quickNuevaReservaPlanning" class="btn planner-mobile-new-reservation" hidden>+ Nueva reserva</a>
@@ -96,6 +97,7 @@
                 </div>
               </div>
 
+              <p id="plannerRoleNote" class="planning-role-note" hidden></p>
               <div id="plannerScope" class="planning-scope-switch" role="group" aria-label="Alcance del calendario" hidden>
                 <button id="viewAllProperties" type="button" class="btn-ghost btn-compact" aria-pressed="true">Todos los alojamientos</button>
                 <button id="viewByProperty" type="button" class="btn-ghost btn-compact" aria-pressed="false">Por alojamiento</button>

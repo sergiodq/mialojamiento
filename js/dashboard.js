@@ -1,6 +1,10 @@
 import {
   requireAuth,
   canManageProperties,
+  canAccessProperty,
+  canAccessReservation,
+  isAdmin,
+  isRecepcion,
   canCreateReservations,
   canReadGlobally,
   isSoporte,
@@ -33,7 +37,7 @@ let filteredReservations = [];
 let plannerGroups = [];
 let currentMonth = new Date();
 let calendarView = 'month';
-let plannerScope = 'all';
+let plannerScope = 'property';
 let reservationDetailTrigger = null;
 const unitsCache = new Map();
 let plannerViewTouchedByUser = false;
@@ -44,13 +48,25 @@ function isSmallMobile() {
   return compactPlannerMedia.matches;
 }
 
+function canUsePlannerOverview() {
+  return canReadGlobally(currentProfile) ||
+    (isAdmin(currentProfile) && properties.filter(item => item.activo).length > 1);
+}
+
 function showsGlobalPlanner() {
-  return isSuperadmin(currentProfile) && plannerScope === 'all';
+  return canUsePlannerOverview() && plannerScope === 'all';
+}
+
+function plannerOverviewTitle() {
+  return isAdmin(currentProfile) ? 'Calendario de mis alojamientos'
+    : isSoporte(currentProfile) ? 'Consulta general de reservas'
+    : 'Calendario general de reservas';
 }
 
 function applyResponsiveDefaultView() {
   if (plannerViewTouchedByUser) return;
   if (showsGlobalPlanner()) { calendarView = 'month'; return; }
+  if (isRecepcion(currentProfile)) { calendarView = 'day'; return; }
   calendarView = isSmallMobile() ? 'day' : 'month';
 }
 
@@ -535,6 +551,22 @@ function renderPlannerPropertyNavigation(group) {
   if (title) title.textContent = group?.property.nombre || 'Calendario de reservas';
   if (!host) return;
   host.hidden = plannerGroups.length < 2;
+  const select = qs('#plannerPropertySelect', host);
+  if (select) {
+    const options = plannerGroups.map(({property}) => ({
+      id: property.id, label: property.nombre || 'Alojamiento'
+    }));
+    if (select.options.length !== options.length || options.some(({id,label}, index) =>
+      select.options[index]?.value !== id || select.options[index]?.textContent !== label)) {
+      select.replaceChildren(...options.map(({id,label}) => {
+        const option = document.createElement('option');
+        option.value = id;
+        option.textContent = label;
+        return option;
+      }));
+    }
+    select.value = group?.property.id || '';
+  }
   const index = plannerGroups.indexOf(group);
   qs('[data-planner-step="-1"]', host).disabled = index <= 0;
   qs('[data-planner-step="1"]', host).disabled = index >= plannerGroups.length - 1;
@@ -583,7 +615,7 @@ function renderGlobalPlanner(range) {
       </div>
     </div>`;
   }).join('');
-  return `<section class="planning-global-calendar" aria-label="Calendario de todos los alojamientos">
+  return `<section class="planning-global-calendar" aria-label="${plannerOverviewTitle()}">
     <p class="planning-global-hint"><strong>${visible.length} ${visible.length === 1 ? 'reserva en el período' : 'reservas en el período'}</strong> · Elegí una fecha para verlas todas.</p>
     <div class="planning-global-weekdays" aria-hidden="true">
       ${['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map(day => `<span>${day}</span>`).join('')}
@@ -599,11 +631,23 @@ function renderPlanningBoard({ revealToday = false } = {}) {
   renderPlannerPropertyNavigation(group);
   const global = showsGlobalPlanner();
   const scope = qs('#plannerScope');
-  if (scope) scope.hidden = !isSuperadmin(currentProfile);
-  qs('#viewAllProperties')?.setAttribute('aria-pressed', String(global));
+  const overview = qs('#viewAllProperties');
+  if (scope) scope.hidden = !canUsePlannerOverview();
+  if (overview) {
+    overview.textContent = isAdmin(currentProfile) ? 'Mis alojamientos'
+      : isSoporte(currentProfile) ? 'Consulta general' : 'Todos los alojamientos';
+    overview.setAttribute('aria-pressed', String(global));
+  }
   qs('#viewByProperty')?.setAttribute('aria-pressed', String(!global));
+  const roleNote = qs('#plannerRoleNote');
+  if (roleNote) {
+    roleNote.textContent = isAdmin(currentProfile) ? 'Solo alojamientos de tu empresa.'
+      : isRecepcion(currentProfile) ? 'Solo los alojamientos que tenés asignados.'
+      : isSoporte(currentProfile) ? 'Podés consultar reservas y editar observaciones, pero no crear ni cancelar reservas.' : '';
+    roleNote.hidden = !roleNote.textContent;
+  }
   if (global) {
-    qs('#plannerPropertyTitle').textContent = 'Calendario general de reservas';
+    qs('#plannerPropertyTitle').textContent = plannerOverviewTitle();
     qs('#plannerPropertyNavigation').hidden = true;
   }
 
@@ -749,6 +793,12 @@ function renderSuperadminSummary() {
 function bindPlannerPropertyNavigation() {
   const nav = qs('#plannerPropertyNavigation');
   if (!nav) return;
+  qs('#plannerPropertySelect', nav)?.addEventListener('change', event => {
+    const group = plannerGroups.find(item => item.property.id === event.target.value);
+    if (!group || showsGlobalPlanner()) return;
+    activePlannerPropertyId = group.property.id;
+    renderPlanningBoard();
+  });
   nav.addEventListener('click', event => {
     const stepButton = event.target.closest('[data-planner-step]');
     if (!stepButton || stepButton.disabled) return;
@@ -785,7 +835,9 @@ let plannerLoadVersion = 0;
 async function loadData(version) {
   const globalConsultation = canReadGlobally(currentProfile);
   const inventory = async () => {
-    const items = await listScopedProperties(currentProfile, { includeInactive: globalConsultation });
+    const items = (await listScopedProperties(currentProfile, { includeInactive: globalConsultation }))
+      .filter(item => canAccessProperty(currentProfile, item) &&
+        (globalConsultation || item.empresa_id === currentProfile.empresa_id));
     const entries = await Promise.all(items.map(async property => [
       property.id, await listUnitsByProperty(property.id, { includeInactive: globalConsultation })
     ]));
@@ -799,7 +851,9 @@ async function loadData(version) {
   unitsCache.clear();
   unitsEntries.forEach(([propertyId, units]) => unitsCache.set(propertyId, units));
 
-  reservations = globalConsultation ? allReservations : allReservations.filter(reservationBelongsToActiveInventory);
+  reservations = globalConsultation ? allReservations : allReservations.filter(item =>
+    item.empresa_id === currentProfile.empresa_id &&
+    canAccessReservation(currentProfile, item) && reservationBelongsToActiveInventory(item));
 
   dashboardDataReady = true;
   updatePropertyFilterOptions();
@@ -982,7 +1036,7 @@ function bindPlannerReservationDetails() {
 function bindFilters() {
   setupPlannerFilterControls();
   const setPlannerScope = next => {
-    if (!isSuperadmin(currentProfile) || plannerScope === next) return;
+    if (!canUsePlannerOverview() || plannerScope === next) return;
     plannerScope = next;
     applyResponsiveDefaultView();
     applyFilters();
@@ -1059,6 +1113,7 @@ async function init() {
   primeSidebarFromCache('dashboard');
   currentProfile = await requireAuth({ pageKey: 'dashboard' });
   if (!currentProfile) return;
+  plannerScope = canReadGlobally(currentProfile) ? 'all' : 'property';
 
   renderTopbar({
     title: 'Panel de reservas',

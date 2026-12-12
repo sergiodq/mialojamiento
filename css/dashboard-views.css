@@ -387,3 +387,30 @@
   #dashboardCalendarContent .planning-global-booking-preview { display: none; }
   #dashboardCalendarContent .planning-global-count-short { display: block; }
 }
+
+#dashboardCalendarContent .planning-role-note[hidden] { display: none !important; }
+#dashboardCalendarContent .planning-role-note {
+  margin: 3px 0 5px;
+  font-size: .82rem;
+  color: #4b5771;
+}
+#dashboardCalendarContent .calendar-property-pager {
+  align-items: center;
+  max-width: 100%;
+}
+#dashboardCalendarContent #plannerPropertySelect {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: min(260px, 52vw);
+  min-height: 36px;
+  padding: 4px 7px;
+  border: 1px solid #dce2ee;
+  border-radius: 8px;
+  color: #33405e;
+  background: #fff;
+  font: inherit;
+  font-size: .81rem;
+}
+@media (max-width: 839px) {
+  #dashboardCalendarContent #plannerPropertySelect { min-height: 44px; }
+}

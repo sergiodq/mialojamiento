@@ -122,6 +122,17 @@ No se usa solo una query “best effort”.
 Cada reserva activa genera locks diarios en `reserva_ocupacion`.
 Si otro usuario intenta reservar la misma unidad en fechas cruzadas, la transacción falla.
 
+### Calendario según el perfil
+
+| Rol | Al abrir el calendario | Otras vistas y acciones |
+| --- | --- | --- |
+| Superadmin | Mes general de todos los alojamientos. | Puede cambiar a Por alojamiento para ver las unidades y operar sobre las reservas. |
+| Administrador | Por alojamiento, con sus habitaciones (Mes en PC, Día en móvil). | Con más de un alojamiento activo, puede abrir Mis alojamientos para resumir su empresa. |
+| Recepción | Día, en un alojamiento asignado. | Puede cambiar de alojamiento si tiene más de uno asignado y usar Semana o Mes, sin ver el resto de la empresa. |
+| Soporte | Mes de consulta general. | Puede consultar por alojamiento y editar observaciones. No puede crear, cancelar ni editar los datos operativos de las reservas. |
+
+El selector de alojamiento muestra opciones del ámbito autorizado. El calendario general no cambia las reglas de acceso de Firestore.
+
 ## Estructura del proyecto
 
 ```text

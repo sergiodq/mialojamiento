@@ -14,7 +14,7 @@ const nextDay = new Date(today.getFullYear(), today.getMonth(), today.getDate()+
 const reservation = {id:'ra',cliente:'Cliente',propiedad_id:'pa',empresa_id:'a',fecha_inicio:isoLocal(today),fecha_fin:isoLocal(nextDay),unidad_id:'u1',estado:'confirmada',huespedes:1,total:100,observaciones:'Nota'};
 
 let pageCounter = 0;
-async function openPage(htmlName, scriptName, search='', actor=support, {inactive=false,mobile=false,emptyInventory=false,emptyReservations=false,missingEmailIndex=false,extraReservations=[],extraProperties=[]}={}) {
+async function openPage(htmlName, scriptName, search='', actor=support, {inactive=false,mobile=false,emptyInventory=false,emptyReservations=false,missingEmailIndex=false,extraReservations=[],extraProperties=[],extraUnits={}}={}) {
   const dom = new JSDOM(await readFile(new URL(`../${htmlName}`,import.meta.url),'utf8'),{url:`https://example.test/${htmlName}${search}`});
   Object.assign(globalThis,{window:dom.window,document:dom.window.document,sessionStorage:dom.window.sessionStorage});
   dom.window.scrollTo=()=>{};
@@ -28,7 +28,7 @@ async function openPage(htmlName, scriptName, search='', actor=support, {inactiv
     return {'propiedades/pa':pageProperty,'propiedades/pa/unidades/u1':pageUnit,'reservas/ra':reservation}[path];
   },list(path){
     if (emptyInventory && path !== 'usuarios') return [];
-    return {'usuarios':[support],propiedades:[pageProperty,...extraProperties],reservas:emptyReservations ? [] : [reservation,...extraReservations],'propiedades/pa/unidades':[pageUnit]}[path] || [];
+    return {'usuarios':[support],propiedades:[pageProperty,...extraProperties],reservas:emptyReservations ? [] : [reservation,...extraReservations],'propiedades/pa/unidades':[pageUnit],...extraUnits}[path] || [];
   }};
   const sdk=uri(`
     // Unique module boundary per page avoids sharing captured state between sessions: ${pageCounter++}
@@ -225,6 +225,7 @@ test('one-day calendar reservations open readable details and close with Escape'
 test('support reservation detail is read-only and does not expose cancellation',async()=>{
   const dom=await openPage('dashboard.html','dashboard.js');
   try{
+    dom.window.document.querySelector('#viewByProperty').click();
     const doc=dom.window.document;
     doc.querySelector('.planning-booking-open').click();
     const modal=doc.querySelector('#plannerReservationDetail');
@@ -258,6 +259,7 @@ test('iPhone-sized dashboard shows one property and tappable reservation details
 test('mobile support keeps reservation consultation without cancellation',async()=>{
   const dom=await openPage('dashboard.html','dashboard.js','',support,{mobile:true});
   try{
+    dom.window.document.querySelector('#viewByProperty').click();
     const doc=dom.window.document;
     const action=doc.querySelector('.planning-booking-open');
     assert.ok(action);
@@ -401,6 +403,7 @@ test('desktop opens the complete month and overlapping bookings stay within its 
   const overlap={...reservation,id:'rb',cliente:'Otra reserva',estado:'cancelada'};
   const dom=await openPage('dashboard.html','dashboard.js','#calendario',support,{extraReservations:[overlap]});
   try{
+    dom.window.document.querySelector('#viewByProperty').click();
     const doc=dom.window.document;
     const days=new Date(today.getFullYear(),today.getMonth()+1,0).getDate();
     const table=doc.querySelector('#planningBoard .is-month-view');
@@ -417,6 +420,7 @@ test('desktop opens the complete month and overlapping bookings stay within its 
 test('phone month offers a seven-column overview, opens the touched day, and exposes reservation details',async()=>{
   const dom=await openPage('dashboard.html','dashboard.js','#calendario',support,{mobile:true});
   try{
+    dom.window.document.querySelector('#viewByProperty').click();
     const doc=dom.window.document;
     assert.ok(doc.querySelector('.planning-board-table.is-day-view'));
     doc.querySelector('#viewMonthBtn').click();
@@ -465,4 +469,59 @@ test('local roles cannot activate the global calendar',async()=>{
    assert.equal(doc.querySelector('.planning-global-calendar'),null);
    assert.ok(doc.querySelector('.planning-board-table'));
  }finally{dom.window.close();}
+});
+
+test('company admin starts by accommodation and can summarize only their own active accommodations',async()=>{
+  const other={...property,id:'pb',nombre:'Hotel Dos'};
+  const foreign={...property,id:'px',nombre:'Hotel Externo',empresa_id:'b'};
+  const booking={...reservation,id:'rb',propiedad_id:'pb',cliente:'Cliente propio dos'};
+  const outside={...reservation,id:'rx',propiedad_id:'px',cliente:'Cliente externo',empresa_id:'b'};
+  const dom=await openPage('dashboard.html','dashboard.js','#calendario',{...support,rol:'admin',empresa_id:'a'},{
+    extraProperties:[other,foreign],extraReservations:[booking,outside],
+    extraUnits:{'propiedades/pb/unidades':[unit],'propiedades/px/unidades':[unit]}
+  });
+  try{
+    const doc=dom.window.document;
+    assert.ok(doc.querySelector('.planning-board-table'));
+    assert.equal(doc.querySelector('#plannerScope').hidden,false);
+    assert.equal(doc.querySelector('#viewAllProperties').textContent,'Mis alojamientos');
+    const select=doc.querySelector('#plannerPropertySelect');
+    assert.deepEqual([...select.options].map(item=>item.value).sort(),['pa','pb']);
+    select.value='pb'; select.dispatchEvent(new dom.window.Event('change',{bubbles:true}));
+    assert.equal(doc.querySelector('#plannerPropertyTitle').textContent,'Hotel Dos');
+    doc.querySelector('#viewAllProperties').click();
+    doc.querySelector('[data-planner-day="'+isoLocal(today)+'"]').click();
+    assert.equal(doc.querySelectorAll('.planning-global-day [data-reservation-detail]').length,2);
+    assert.equal(doc.querySelector('[data-reservation-detail="rx"]'),null);
+  }finally{dom.window.close();}
+});
+
+test('reception starts on Today and only receives assigned accommodations and their reservations',async()=>{
+  const other={...property,id:'pb',nombre:'Hotel no asignado'};
+  const booking={...reservation,id:'rb',propiedad_id:'pb',cliente:'No asignada'};
+  const dom=await openPage('dashboard.html','dashboard.js','#calendario',{...support,rol:'recepcion',empresa_id:'a',propiedad_id:'pa',propiedad_ids:['pa']},{
+    extraProperties:[other],extraReservations:[booking],extraUnits:{'propiedades/pb/unidades':[unit]}
+  });
+  try{
+    const doc=dom.window.document;
+    assert.ok(doc.querySelector('.planning-board-table.is-day-view'));
+    assert.equal(doc.querySelector('#plannerScope').hidden,true);
+    assert.deepEqual([...doc.querySelector('#plannerPropertySelect').options].map(item=>item.value),['pa']);
+    assert.equal(doc.querySelector('#filtroPropiedad option[value="pb"]'),null);
+    assert.doesNotMatch(doc.querySelector('#planningBoard').textContent,/No asignada/);
+  }finally{dom.window.close();}
+});
+
+test('support starts on global month and only opens consultation and notes',async()=>{
+  const dom=await openPage('dashboard.html','dashboard.js','#calendario',support);
+  try{
+    const doc=dom.window.document;
+    assert.equal(doc.querySelector('#viewMonthBtn').getAttribute('aria-pressed'),'true');
+    assert.ok(doc.querySelector('.planning-global-calendar'));
+    doc.querySelector('[data-planner-day="'+isoLocal(today)+'"]').click();
+    doc.querySelector('[data-reservation-detail="ra"]').click();
+    assert.equal(doc.querySelector('[data-cancel-detail-reservation]'),null);
+    assert.match(doc.querySelector('[role="dialog"]').textContent,/Ver \/ notas/);
+    assert.equal(doc.querySelector('#quickNuevaReserva').hidden,true);
+  }finally{dom.window.close();}
 });
