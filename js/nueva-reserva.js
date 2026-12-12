@@ -10,6 +10,11 @@ import {
   primeSidebarFromCache,
   listScopedProperties,
   listUnitsByProperty,
+  listReservationsForAvailability,
+  hasReservationConflict,
+  canKeepManualReservationUnit,
+  ACTIVE_RESERVATION_STATUSES,
+  normalizeText,
   getReservationById,
   getPropertyById,
   canAccessReservation,
@@ -30,6 +35,9 @@ import { db, doc, updateDoc } from './firebase-config.js';
 let currentProfile = null;
 let properties = [];
 let units = [];
+let catalogUnits = [];
+let availabilityRequest = 0;
+let availability = { state: 'idle', reservations: [] };
 let unitRequest = 0;
 let unitsUnavailable = false;
 let savingReservation = false;
@@ -86,16 +94,28 @@ function updateManualMode() {
   const unitSelect = qs('[name="unidad_id"]');
   const hint = qs('#unitHint');
 
-  const noUnits = units.length === 0;
-  const manual = manualUnitPreferred || noUnits;
+  const propertyId = qs('[name="propiedad_id"]').value;
+  const legacyLabel = editingReservation?.unidad || editingReservation?.unidad_nombre || '';
+  const hasCatalog = catalogUnits.length > 0;
+  const canUseManual = Boolean(propertyId) && canKeepManualReservationUnit({
+    catalogUnits, propertyId, manualLabel: legacyLabel, existingReservation: editingReservation
+  });
+  const manual = canUseManual && (!hasCatalog || manualUnitPreferred);
 
   manualCheckbox.checked = manual;
-  if (noUnits) {
-    manualCheckbox.disabled = true;
+  manualCheckbox.disabled = !canUseManual || !hasCatalog;
+  manualCheckbox.closest('label').hidden = !canUseManual;
+  qs('[name="unidad_manual"]').readOnly = hasCatalog;
+  if (!propertyId) {
+    hint.textContent = 'Seleccioná un alojamiento para ver sus habitaciones.';
+  } else if (!hasCatalog) {
     hint.textContent = 'No hay habitaciones cargadas. Ingresá una manualmente.';
+  } else if (!units.length && !manual) {
+    hint.textContent = 'No hay habitaciones activas en el catálogo.';
+  } else if (manual) {
+    hint.textContent = 'Podés conservar la habitación manual original o elegir una del catálogo.';
   } else {
-    manualCheckbox.disabled = false;
-    hint.textContent = 'Elegí una habitación disponible o ingresala manualmente.';
+    hint.textContent = 'Elegí una habitación del catálogo.';
   }
 
   if (manual) {
@@ -114,7 +134,7 @@ function updateManualMode() {
 }
 
 function updateCapacityHint() {
-  const manual = qs('[name="usar_unidad_manual"]')?.checked || units.length === 0;
+  const manual = qs('[name="usar_unidad_manual"]')?.checked;
   const unitId = qs('[name="unidad_id"]')?.value || '';
   const manualCapacity = qs('[name="capacidad_manual"]')?.value || '';
   const hint = qs('#capacityHint');
@@ -154,7 +174,12 @@ async function loadUnits(propertyId, preserveSelection = '') {
   ];
 
   retry.hidden = true;
+  ++availabilityRequest;
+  availability = { state: 'idle', reservations: [] };
+  qs('#reservationAvailability').textContent = '';
+  qs('#retryAvailability').hidden = true;
   units = [];
+  catalogUnits = [];
   unitsUnavailable = Boolean(propertyId);
   if (propertyId) {
     select.disabled = true;
@@ -168,10 +193,12 @@ async function loadUnits(propertyId, preserveSelection = '') {
 
   try {
     const loadedUnits = propertyId
-      ? await listUnitsByProperty(propertyId, { includeInactive: Boolean(editingReservation) })
+      ? await listUnitsByProperty(propertyId, { includeInactive: true })
       : [];
     if (request !== unitRequest) return;
-    units = loadedUnits;
+    catalogUnits = loadedUnits;
+    units = loadedUnits.filter(unit => unit.activa !== false ||
+      (editingReservation?.propiedad_id === propertyId && editingReservation.unidad_id === unit.id));
   } catch {
     if (request !== unitRequest) return;
     hint.textContent = 'No se pudieron cargar las habitaciones.';
@@ -194,6 +221,7 @@ async function loadUnits(propertyId, preserveSelection = '') {
   }
 
   updateManualMode();
+  void refreshAvailability();
 }
 
 async function fillEditData() {
@@ -223,6 +251,7 @@ async function fillEditData() {
 
   updateReservationPageChrome();
   updateDateLimits();
+  renderAvailability();
 }
 
 function updateDateLimits() {
@@ -244,9 +273,104 @@ function updateDateLimits() {
   }
 }
 
+function availabilityInput() {
+  return {
+    propertyId: qs('[name="propiedad_id"]').value,
+    arrival: qs('[name="fecha_inicio"]').value,
+    departure: qs('[name="fecha_fin"]').value,
+    editingId: editingReservation?.id || ''
+  };
+}
+
+function conflictsForManual(reservations, input, manualLabel, catalog) {
+  const canonicalUnits = catalog.filter(unit => [unit.codigo, unit.nombre]
+    .some(alias => alias && normalizeText(alias) === normalizeText(manualLabel)));
+  return hasReservationConflict({ reservations, ...input, manualLabel }) ||
+    canonicalUnits.some(unit => hasReservationConflict({ reservations, ...input, unit, manualLabel }));
+}
+
+function renderAvailability() {
+  const hint = qs('#reservationAvailability');
+  const retry = qs('#retryAvailability');
+  const select = qs('[name="unidad_id"]');
+  const active = ACTIVE_RESERVATION_STATUSES.has(qs('[name="estado"]').value);
+  const manual = qs('[name="usar_unidad_manual"]').checked;
+  const input = availabilityInput();
+  const ready = availability.state === 'ready' && active;
+  const manualInput = qs('[name="unidad_manual"]');
+  const manualLabel = manualInput.value.trim();
+  const manualOccupied = ready && manual && manualLabel &&
+    conflictsForManual(availability.reservations, input, manualLabel, catalogUnits);
+  const occupiedMessage = 'La habitación elegida está ocupada. Cambiá la habitación o las fechas.';
+
+  retry.hidden = availability.state !== 'error' || !active;
+  let availableCount = 0;
+  let selectedOccupied = false;
+  for (const option of select.options) {
+    const unit = units.find(item => item.id === option.value);
+    if (!unit) continue;
+    const occupied = ready && hasReservationConflict({ reservations: availability.reservations, ...input, unit });
+    if (!occupied) availableCount++;
+    if (occupied && option.value === select.value) selectedOccupied = true;
+    // Keep the selected room selected when dates change, so the user sees why it needs attention.
+    option.disabled = occupied && option.value !== select.value;
+    const label = `${unit.codigo || unit.nombre} · ${unit.nombre}${occupied ? ' (ocupada)' : ''}`;
+    if (option.textContent !== label) option.textContent = label;
+  }
+  manualInput.setCustomValidity(manualOccupied ? occupiedMessage : '');
+  select.setCustomValidity(!manual && selectedOccupied ? occupiedMessage : '');
+  if (isSoporte(currentProfile) || unitsUnavailable || !input.propertyId || !active) {
+    hint.textContent = '';
+  } else if (!input.arrival || !input.departure || input.departure <= input.arrival) {
+    hint.textContent = 'Elegí las fechas de ingreso y salida para ver la disponibilidad.';
+  } else if (availability.state === 'loading') {
+    hint.textContent = 'Comprobando disponibilidad…';
+  } else if (availability.state === 'error') {
+    hint.textContent = 'No se pudo consultar la disponibilidad. Reintentá antes de guardar.';
+  } else if (ready && manual) {
+    hint.textContent = manualLabel
+      ? (manualOccupied ? occupiedMessage : 'Sin cruces para la habitación ingresada.')
+      : 'Ingresá un nombre o código para comprobar las fechas.';
+  } else if (ready && selectedOccupied) {
+    hint.textContent = occupiedMessage;
+  } else if (ready && units.length) {
+    hint.textContent = availableCount === 0 ? 'No hay habitaciones libres para esas fechas.'
+      : `${availableCount} de ${units.length} habitaciones sin cruces para esas fechas.`;
+  } else {
+    hint.textContent = '';
+  }
+}
+
+async function refreshAvailability() {
+  const request = ++availabilityRequest;
+  const input = availabilityInput();
+  const active = ACTIVE_RESERVATION_STATUSES.has(qs('[name="estado"]').value);
+  availability = { state: 'idle', reservations: [] };
+  if (unitsUnavailable || isSoporte(currentProfile) || !active ||
+      !input.propertyId || !input.arrival || !input.departure || input.departure <= input.arrival) {
+    renderAvailability();
+    return;
+  }
+  availability.state = 'loading';
+  renderAvailability();
+  try {
+    const reservations = await listReservationsForAvailability(currentProfile, input.propertyId);
+    if (request === availabilityRequest) availability = { state: 'ready', reservations };
+  } catch {
+    if (request === availabilityRequest) availability.state = 'error';
+  }
+  if (request === availabilityRequest) renderAvailability();
+}
+
 function bindFormInteractions() {
-  qs('[name="fecha_inicio"]')?.addEventListener('change', updateDateLimits);
-  qs('[name="fecha_fin"]')?.addEventListener('change', updateDateLimits);
+  const datesChanged = () => {
+    updateDateLimits();
+    void refreshAvailability();
+  };
+  qs('[name="fecha_inicio"]')?.addEventListener('change', datesChanged);
+  qs('[name="fecha_fin"]')?.addEventListener('change', datesChanged);
+  qs('[name="estado"]')?.addEventListener('change', refreshAvailability);
+  qs('#retryAvailability')?.addEventListener('click', refreshAvailability);
   qs('[name="propiedad_id"]')?.addEventListener('change', async (event) => {
     await loadUnits(event.target.value);
   });
@@ -254,8 +378,13 @@ function bindFormInteractions() {
   qs('[name="usar_unidad_manual"]')?.addEventListener('change', (event) => {
     manualUnitPreferred = event.target.checked;
     updateManualMode();
+    renderAvailability();
   });
-  qs('[name="unidad_id"]')?.addEventListener('change', updateCapacityHint);
+  qs('[name="unidad_manual"]')?.addEventListener('input', renderAvailability);
+  qs('[name="unidad_id"]')?.addEventListener('change', () => {
+    updateCapacityHint();
+    renderAvailability();
+  });
   qs('[name="capacidad_manual"]')?.addEventListener('input', updateCapacityHint);
 }
 
@@ -286,7 +415,14 @@ async function saveReservation(event) {
       throw new Error('Seleccioná una propiedad válida.');
     }
 
-    const manual = qs('[name="usar_unidad_manual"]', form)?.checked || units.length === 0;
+    const manual = qs('[name="usar_unidad_manual"]', form)?.checked;
+    const manualLabel = qs('[name="unidad_manual"]', form)?.value.trim() || '';
+    const catalog = catalogUnits;
+    if (manual && !canKeepManualReservationUnit({
+      catalogUnits: catalog, propertyId, manualLabel, existingReservation: editingReservation
+    })) {
+      throw new Error('Elegí una habitación del catálogo para evitar duplicados.');
+    }
     const selectedUnit = manual ? null : units.find((item) => item.id === (qs('[name="unidad_id"]', form)?.value || ''));
 
     if (!manual && !selectedUnit) {
@@ -311,6 +447,22 @@ async function saveReservation(event) {
       existingReservation: editingReservation
     });
 
+    if (ACTIVE_RESERVATION_STATUSES.has(payload.estado)) {
+      const input = {
+        propertyId, arrival: payload.fecha_inicio, departure: payload.fecha_fin,
+        editingId: editingReservation?.id || ''
+      };
+      let reservations;
+      try {
+        reservations = await listReservationsForAvailability(currentProfile, propertyId);
+      } catch {
+        throw new Error('No se pudo comprobar la disponibilidad. Reintentá antes de guardar.');
+      }
+      if (manual ? conflictsForManual(reservations, input, manualLabel, catalog)
+        : hasReservationConflict({ reservations, ...input, unit: selectedUnit })) {
+        throw new Error('Esa habitación está ocupada en las fechas elegidas.');
+      }
+    }
     const reservationId = await saveReservationWithLocks(payload, editingReservation?.id || '');
     showToast(
       editingReservation ? 'Reserva actualizada correctamente.' : 'Reserva creada correctamente.',

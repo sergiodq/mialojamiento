@@ -731,6 +731,33 @@ export function selectedPropertyIds(profile) {
   return uniqueStrings(profile?.propiedad_ids || []);
 }
 
+export function hasReservationConflict({
+  reservations, propertyId, unit, manualLabel = '', arrival, departure, editingId = ''
+}) {
+  if (!propertyId || !arrival || !departure || departure <= arrival) return false;
+  const aliases = [unit?.codigo, unit?.nombre, manualLabel].map(normalizeText).filter(Boolean);
+  return reservations.some(item => {
+    if ((editingId && item.id === editingId) || item.propiedad_id !== propertyId ||
+        !ACTIVE_RESERVATION_STATUSES.has(item.estado) ||
+        !item.fecha_inicio || !item.fecha_fin ||
+        item.fecha_inicio >= departure || item.fecha_fin <= arrival) return false;
+
+    if (item.unidad_id) return item.unidad_id === unit?.id;
+    return [item.unidad, item.unidad_nombre, item.unidad_key]
+      .map(normalizeText).some(alias => alias && aliases.includes(alias));
+  });
+}
+
+export function canKeepManualReservationUnit({
+  catalogUnits, propertyId, manualLabel, existingReservation
+}) {
+  if (!catalogUnits.length) return true;
+  const label = normalizeText(manualLabel);
+  return Boolean(label && existingReservation &&
+    existingReservation.propiedad_id === propertyId && !existingReservation.unidad_id &&
+    label === normalizeText(existingReservation.unidad || existingReservation.unidad_nombre));
+}
+
 export function reservationLockDocId(propiedadId, unidadKey, dateISO) {
   return `${propiedadId}__${unidadKey}__${dateISO}`;
 }
@@ -1243,6 +1270,17 @@ export async function listScopedUsers(profile, { includeDeleted = false } = {}) 
   items = items.filter((user) => includeDeleted ? true : !user.eliminado);
   items.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   return items;
+}
+
+export async function listReservationsForAvailability(profile, propertyId) {
+  if (!propertyId || !canCreateReservations(profile)) return [];
+  if (isRecepcion(profile) && !selectedPropertyIds(profile).includes(propertyId)) return [];
+  const filters = [where('propiedad_id', '==', propertyId)];
+  if (!canReadGlobally(profile)) {
+    filters.push(where('empresa_id', '==', profile.empresa_id));
+  }
+  const snap = await getDocs(query(collection(db, 'reservas'), ...filters));
+  return snap.docs.map(item => normalizeReservationDoc(item.data(), item.id));
 }
 
 export async function listScopedReservations(profile) {

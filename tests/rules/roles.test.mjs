@@ -166,8 +166,19 @@ test('real reservation helpers create, reschedule and cancel atomically without 
   const end = helpers.addDaysISO(middle, 1);
   const id=await helpers.saveReservationWithLocks({...reservation(),fecha_inicio:start,fecha_fin:middle});
   await assertSucceeds(getDoc(doc(db,'reserva_ocupacion','pa__u1__'+start)));
+  const desk = profile('desk','recepcion');
+  const unit = {id:'u1',codigo:'1'};
+  const conflicts = async (arrival,departure,editingId) => helpers.hasReservationConflict({
+    reservations:await helpers.listReservationsForAvailability(desk,'pa'), propertyId:'pa',
+    unit, arrival, departure, editingId
+  });
+  if(!await conflicts(start,middle) || await conflicts(start,middle,id))
+    throw new Error('Debe indicar ocupación, excepto al editar la misma reserva.');
   await helpers.saveReservationWithLocks({...reservation(),fecha_inicio:middle,fecha_fin:end},id);
+  if(await conflicts(start,middle) || !await conflicts(middle,end))
+    throw new Error('La edición debe liberar las noches anteriores y ocupar las nuevas.');
   await helpers.deleteReservationWithLocks(id);
+  if(await conflicts(middle,end)) throw new Error('La cancelación debe liberar las noches.');
   const saved=await getDoc(doc(db,'reservas',id));
   if(!saved.exists() || saved.data().estado !== 'cancelada') throw new Error('La cancelación debe conservar el documento.');
 });
