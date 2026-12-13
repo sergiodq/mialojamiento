@@ -1272,3 +1272,23 @@ body.properties-page:has(#propertyOptionsSheet[open]) { overflow: hidden; }
     font-size: .85rem;
   }
 }
+
+/* Habitaciones: ambas acciones están a mano; desactivar no compite con editar. */
+body.material-app-shell.units-page #unidadesBody .unit-row-actions .management-deactivate {
+  background: transparent !important;
+  color: var(--dp-mat-error) !important;
+}
+body.material-app-shell.units-page #unidadesBody .unit-row-actions .management-deactivate:hover {
+  background: var(--dp-mat-error-fill) !important;
+}
+@media (max-width: 839px) {
+  body.material-app-shell.units-page #unidadesBody .unit-row-actions {
+    gap: 6px !important;
+  }
+}
+body.material-app-shell.units-page #unidadesBody .unit-row-actions > button {
+  min-height: var(--dp-mat-control-height) !important;
+  min-block-size: var(--dp-mat-control-height) !important;
+  padding-inline: 12px !important;
+  white-space: nowrap !important;
+}

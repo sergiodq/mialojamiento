@@ -943,3 +943,26 @@ test('Habitaciones links to the same property editor for owners, without adding 
     assert.equal(supportRooms.window.document.querySelector('#editLodgingFromRooms').hidden,true);
   } finally {supportRooms.window.close();}
 });
+
+test('room edit and status actions are direct and deactivation still requires a confirmation', async () => {
+  const actor = {...support,rol:'admin',empresa_id:'a'};
+  const dom = await openPage('unidades.html','unidades.js','?propiedad=pa',actor,{
+    mobile:true,extraUnits:{'propiedades/pa/unidades':[unit,{...unit,id:'u2',nombre:'Cabaña cerrada',activa:false}]}
+  });
+  try {
+    const doc = dom.window.document;
+    const active = doc.querySelector('#unidadesBody .btnDeleteUnit');
+    const inactive = doc.querySelector('#unidadesBody .btnReactivateUnit');
+    for (const action of [active,inactive]) {
+      assert.ok(action);
+      assert.equal(action.closest('details'),null);
+      assert.ok(action.closest('tr').querySelector('.btnEditUnit'));
+    }
+    let prompts = 0;
+    dom.window.confirm = () => { prompts++; return false; };
+    active.click();
+    assert.equal(prompts,1);
+    await Promise.resolve();
+    assert.equal(globalThis.__rolePage.writes.length,0);
+  } finally { dom.window.close(); }
+});

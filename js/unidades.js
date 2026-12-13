@@ -158,12 +158,13 @@ function renderUnits() {
         <td data-label="Niños">${unit.capacidad_ninos || 0}</td>
         <td data-label="Estado">${unit.activa ? '<span class="badge green">Activa</span>' : '<span class="badge orange">Inactiva</span>'}</td>
         <td data-label="Acciones">
-          <div class="table-actions">
-            ${canManageProperties(currentProfile) ? `<button class="btn-secondary btnEditUnit" data-id="${escapeHtml(unit.id)}">Editar</button>
-            <details class="owner-row-more inventory-row-more"><summary>Más opciones</summary>
-            ${unit.activa
-              ? `<button type="button" class="btnDeleteUnit management-deactivate" data-id="${escapeHtml(unit.id)}">Desactivar</button>`
-              : `<button type="button" class="btnReactivateUnit management-reactivate" data-id="${escapeHtml(unit.id)}">Reactivar</button>`}</details>` : 'Solo consulta'}
+          <div class="table-actions unit-row-actions">
+            ${canManageProperties(currentProfile) ? `
+              <button type="button" class="btn-secondary btnEditUnit" data-id="${escapeHtml(unit.id)}" aria-label="Editar ${escapeHtml(unit.nombre || unit.codigo || 'habitación')}">Editar</button>
+              ${unit.activa
+                ? `<button type="button" class="btnDeleteUnit management-deactivate" data-id="${escapeHtml(unit.id)}" aria-label="Desactivar ${escapeHtml(unit.nombre || unit.codigo || 'habitación')}">Desactivar</button>`
+                : `<button type="button" class="btnReactivateUnit management-reactivate" data-id="${escapeHtml(unit.id)}" aria-label="Reactivar ${escapeHtml(unit.nombre || unit.codigo || 'habitación')}">Reactivar</button>`}`
+              : 'Solo consulta'}
           </div>
         </td>
       </tr>
@@ -244,8 +245,8 @@ async function editUnit(unitId) {
 async function deleteUnit(unitId) {
   if (!canManageProperties(currentProfile)) return;
   const unit = units.find((item) => item.id === unitId);
-  if (!unit) return;
-  if (!window.confirm(`Se desactivará la unidad ${unit.nombre || unit.codigo}, conservando su historial. ¿Continuar?`)) return;
+  if (!unit || !unit.activa) return;
+  if (!window.confirm(`¿Desactivar “${unit.nombre || unit.codigo}”? Su historial se conserva.`)) return;
 
   try {
     await deletePropertyUnit(currentProfile, currentProperty.id, unit);
@@ -273,19 +274,31 @@ async function reactivateUnit(unitId) {
 }
 
 function bindTableActions() {
-  qs('#unidadesBody')?.addEventListener('click', async (event) => {
+  const tbody = qs('#unidadesBody');
+  tbody?.addEventListener('click', async (event) => {
     const editBtn = event.target.closest('.btnEditUnit');
     if (editBtn) {
+      editBtn.focus({preventScroll: true});
       await editUnit(editBtn.dataset.id);
       return;
     }
-    const deleteBtn = event.target.closest('.btnDeleteUnit');
-    if (deleteBtn) {
-      await deleteUnit(deleteBtn.dataset.id);
-      return;
+    const statusBtn = event.target.closest('.btnDeleteUnit,.btnReactivateUnit');
+    if (!statusBtn || statusBtn.disabled) return;
+    const id = statusBtn.dataset.id;
+    statusBtn.disabled = true;
+    try {
+      if (statusBtn.classList.contains('btnDeleteUnit')) await deleteUnit(id);
+      else await reactivateUnit(id);
+    } finally {
+      if (statusBtn.isConnected) {
+        statusBtn.disabled = false;
+        if (document.activeElement === document.body) statusBtn.focus({preventScroll: true});
+      } else if (document.activeElement === document.body) {
+        const replacement = [...tbody.querySelectorAll('.btnDeleteUnit,.btnReactivateUnit')]
+          .find(button => button.dataset.id === id);
+        replacement?.focus({preventScroll: true});
+      }
     }
-    const reactivateBtn = event.target.closest('.btnReactivateUnit');
-    if (reactivateBtn) await reactivateUnit(reactivateBtn.dataset.id);
   });
 }
 
