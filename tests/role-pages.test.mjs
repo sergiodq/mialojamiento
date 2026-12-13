@@ -851,3 +851,37 @@ test('global mobile calendar reflects the current screen in its title and keeps 
     assert.ok(doc.querySelector('.planning-global-day-link'));
   } finally {dom.window.close();}
 });
+
+test('compact lodging list links straight to rooms and keeps editing in the disclosure', async () => {
+  const dom = await openPage('propiedades.html','propiedades.js','',{...support,rol:'superadmin'},{
+    mobile:true,extraProperties:[{...property,id:'inactive',nombre:'Cabaña inactiva',activo:false}]
+  });
+  try {
+    const doc = dom.window.document;
+    const list = doc.querySelector('#mobilePropertyList');
+    const link = list.querySelector('a[href="unidades.html?propiedad=pa"]');
+    assert.ok(link);
+    assert.equal(link.querySelector('.badge'),null);
+    assert.equal(link.querySelector('img'),null);
+    const nativeMenu = link.parentElement.querySelector('details');
+    assert.equal(nativeMenu.open,false);
+    const disclosure = nativeMenu.querySelector('summary');
+    assert.match(disclosure.getAttribute('aria-label'),/Opciones de/);
+    disclosure.click();
+    nativeMenu.querySelector('.btnEditProperty').click();
+    await new Promise(resolve=>setTimeout(resolve,20));
+    assert.equal(doc.querySelector('#propertyEditor').hidden,false);
+    doc.querySelector('#btnCancelarEdicionPropiedad').click();
+    assert.equal(doc.activeElement,disclosure);
+    assert.equal(nativeMenu.open,false);
+    const create = doc.querySelector('#mobileNewProperty');
+    create.click();
+    assert.equal(doc.querySelector('#propertyEditor').hidden,false);
+    doc.querySelector('#btnCancelarEdicionPropiedad').click();
+    assert.equal(doc.activeElement,create);
+    const inactive = doc.querySelector('#verInactivas');
+    inactive.checked = true;
+    inactive.dispatchEvent(new dom.window.Event('change'));
+    assert.match(list.querySelector('a[href="unidades.html?propiedad=inactive"]').textContent,/Inactiva/);
+  } finally {dom.window.close();}
+});

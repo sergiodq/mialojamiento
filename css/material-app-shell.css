@@ -946,3 +946,109 @@ body.material-app-shell #dashboardCalendarContent .planner-titleblock:has(#plann
   }
   body.material-app-shell.login-page .auth-pane input { font-size: 16px !important; }
 }
+
+/* Alojamientos: abrir habitaciones desde la fila; las acciones no se repiten. */
+#mobilePropertyList, #mobileNewProperty { display: none !important; }
+@media (max-width: 839px) {
+  body.material-app-shell.properties-page:not(:has(#propertyList[hidden])) #topbar #mobileNewProperty {
+    display: inline-flex !important;
+    min-inline-size: 64px !important;
+    min-block-size: 48px !important;
+    width: auto !important;
+    padding: 0 12px !important;
+    white-space: nowrap;
+    align-items: center;
+    justify-content: center;
+    font-size: .84rem !important;
+  }
+  body.material-app-shell.properties-page #topbar:has(#mobileNewProperty) .topbar-actions {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+  }
+  body.material-app-shell.properties-page #propertyList :is(.management-list-heading,.table-wrap) {
+    display: none !important;
+  }
+  body.material-app-shell.properties-page #propertyList {
+    display: flex;
+    flex-direction: column;
+  }
+  body.material-app-shell.properties-page #propertyList[hidden] { display: none !important; }
+  body.material-app-shell.properties-page #propertyList > .toolbar { order: 1; }
+  body.material-app-shell.properties-page #propertyListCount {
+    order: 2;
+    margin: 8px 3px 4px !important;
+  }
+  body.material-app-shell.properties-page #mobilePropertyList {
+    display: block !important;
+    order: 3;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .compact-property-item {
+    position: relative;
+    border-block-start: 1px solid var(--dp-mat-edge);
+  }
+  .compact-property-link {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
+    gap: 7px;
+    align-items: center;
+    min-block-size: 64px;
+    min-inline-size: 0;
+    padding: 8px 53px 8px 8px;
+    border-radius: 10px;
+    color: var(--dp-mat-ink);
+    text-decoration: none;
+  }
+  .compact-property-link:hover {
+    background: var(--dp-mat-container);
+    color: var(--dp-mat-ink);
+    text-decoration: none;
+  }
+  .compact-property-text {
+    display: grid;
+    gap: 3px;
+    min-inline-size: 0;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  .compact-property-text strong { font-size: .93rem; }
+  .compact-property-text small { color: var(--dp-mat-variant); font-size: .8rem; }
+  .compact-property-text .badge { justify-self: start; }
+  .compact-property-arrow {
+    color: var(--dp-mat-variant);
+    line-height: 1;
+    font-size: 1.32rem;
+  }
+  .compact-property-options > summary {
+    position: absolute;
+    inset-block-start: 8px;
+    inset-inline-end: 0;
+    inline-size: 48px;
+    min-block-size: 48px;
+    display: grid;
+    place-items: center;
+    list-style: none;
+    background: transparent;
+    color: var(--dp-mat-variant);
+    border-radius: 50%;
+    font-size: 1.28rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .compact-property-options > summary::-webkit-details-marker { display: none; }
+  .compact-property-options[open] > summary,
+  .compact-property-options > summary:hover { background: var(--dp-mat-container); color: var(--dp-mat-primary); }
+  .compact-property-item :is(a,summary):focus-visible { outline: 2px solid var(--dp-mat-focus); outline-offset: -2px; }
+  .compact-property-options:not([open]) > .compact-property-menu { display: none !important; }
+  .compact-property-menu {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 0 7px 8px;
+    align-items: center;
+  }
+  .compact-property-menu > button { min-block-size: 48px !important; }
+  .compact-property-empty { padding: 13px 8px; border-block-start: 1px solid var(--dp-mat-edge); }
+}

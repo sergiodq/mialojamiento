@@ -115,11 +115,39 @@ function renderTable(filtered = properties) {
     .join('');
 }
 
+function renderMobileProperties(filtered, searching) {
+  const list = qs('#mobilePropertyList');
+  if (!list) return;
+  const editable = canManageProperties(currentProfile);
+  const action = isSoporte(currentProfile) ? 'Ver datos y contacto' : 'Editar alojamiento';
+  list.innerHTML = filtered.map(property => {
+    const name = property.nombre || 'Alojamiento';
+    const label = [property.ciudad, property.tipo].filter(Boolean).join(' · ');
+    const id = escapeHtml(property.id);
+    return `<li class="compact-property-item">
+      <a class="compact-property-link" href="unidades.html?propiedad=${encodeURIComponent(property.id)}" aria-label="${escapeHtml('Ver habitaciones de ' + name + (property.activo ? '' : ', alojamiento inactivo'))}">
+        <span class="compact-property-text"><strong>${escapeHtml(name)}</strong>
+          ${label ? `<small>${escapeHtml(label)}</small>` : ''}
+          ${property.activo ? '' : '<span class="badge orange">Inactiva</span>'}</span>
+        <span aria-hidden="true" class="compact-property-arrow">›</span>
+      </a>
+      <details class="compact-property-options" name="lodging-actions">
+        <summary aria-label="${escapeHtml('Opciones de ' + name)}"><span aria-hidden="true">⋮</span></summary>
+        <div class="compact-property-menu">
+          <button type="button" class="btn-secondary btnEditProperty" data-id="${id}">${action}</button>
+          ${editable ? `<button type="button" class="btnPropertyState ${property.activo ? 'management-deactivate' : 'management-reactivate'}" data-id="${id}">${property.activo ? 'Desactivar' : 'Reactivar'}</button>` : ''}
+        </div>
+      </details>
+    </li>`;
+  }).join('') || `<li class="compact-property-empty">${searching ? 'No hay alojamientos que coincidan con tu búsqueda.' : 'No hay alojamientos para mostrar.'}</li>`;
+}
+
 function applyFilters() {
   const text = qs('#filtroPropiedad')?.value || '';
   const includeInactive = qs('#verInactivas')?.checked || false;
   const filtered = properties.filter((item) => propertyMatchesFilter(item, text) && (includeInactive ? true : item.activo));
   renderTable(filtered);
+  renderMobileProperties(filtered, Boolean(text.trim()));
   const count = qs('#propertyListCount');
   if (count) count.textContent = `${filtered.length} alojamiento${filtered.length === 1 ? '' : 's'}`;
   const toggle = qs('#mobilePropertyFilters');
@@ -199,7 +227,7 @@ function setEditorVisible(visible) {
     editor?.scrollIntoView?.({ block: 'start' });
   } else if (wasVisible) {
     const fallback = qs('#btnNuevaPropiedad');
-    if (editorOpener?.isConnected && list?.contains(editorOpener)) editorOpener.focus();
+    if (editorOpener?.isConnected && (list?.contains(editorOpener) || editorOpener.id === 'mobileNewProperty')) editorOpener.focus();
     else if (fallback && !fallback.hidden) fallback.focus();
     else list?.focus();
     editorOpener = null;
@@ -343,15 +371,28 @@ async function editProperty(propertyId) {
 
 }
 
-function bindTableActions() {
-  qs('#propiedadesBody')?.addEventListener('click', async (event) => {
+function bindListActions(container) {
+  container?.addEventListener('click', async (event) => {
     const editBtn = event.target.closest('.btnEditProperty');
     if (editBtn) {
+      const disclosure = editBtn.closest('.compact-property-options');
+      if (disclosure) {
+        disclosure.open = false;
+        qs('summary', disclosure)?.focus();
+      }
       await editProperty(editBtn.dataset.id);
       return;
     }
     const stateBtn = event.target.closest('.btnPropertyState');
-    if (stateBtn) await setPropertyActiveState(stateBtn.dataset.id);
+    if (stateBtn) {
+      const disclosure = stateBtn.closest('.compact-property-options');
+      const id = stateBtn.dataset.id;
+      await setPropertyActiveState(id);
+      if (disclosure && !disclosure.isConnected) {
+        const replacement = [...container.querySelectorAll('.btnPropertyState')].find(button => button.dataset.id === id);
+        (replacement?.closest('details')?.querySelector('summary') || qs('#filtroPropiedad'))?.focus({preventScroll: true});
+      }
+    }
   });
 }
 
@@ -396,7 +437,7 @@ async function init() {
   renderTopbar({
     title: 'Alojamientos',
     subtitle: owner ? '' : 'Elegí un alojamiento para editar sus datos, habitaciones o estado.',
-    actionsHtml: `<a class="btn-ghost inventory-home-link ${owner ? 'owner-back-link' : ''}" href="dashboard.html">‹ Inicio</a>`
+    actionsHtml: `<a class="btn-ghost inventory-home-link ${owner ? 'owner-back-link' : ''}" href="dashboard.html">‹ Inicio</a>${canManageProperties(currentProfile) ? '<button id="mobileNewProperty" type="button" class="btn" aria-label="Nuevo alojamiento">+ Nuevo</button>' : ''}`
   });
 
   bindCommonActions();
@@ -404,7 +445,12 @@ async function init() {
   renderAmenities();
   resetForm();
   if (!canManageProperties(currentProfile)) qs('#btnNuevaPropiedad')?.setAttribute('hidden','hidden');
-  bindTableActions();
+  bindListActions(qs('#propiedadesBody'));
+  bindListActions(qs('#mobilePropertyList'));
+  qs('#mobileNewProperty')?.addEventListener('click', event => {
+    event.currentTarget.focus({preventScroll: true});
+    startNewProperty();
+  });
   qs('#btnNuevaPropiedad')?.addEventListener('click', startNewProperty);
 
   qs('#propiedadForm')?.addEventListener('submit', saveProperty);
