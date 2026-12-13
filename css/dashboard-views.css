@@ -482,13 +482,11 @@
 .dashboard-summary-list > .property-summary-card {
   --property-surface: #f0f3f8;
   --property-ink: #414b60;
-  --property-accent: #748097;
   min-width: 0;
   gap: 4px;
   align-content: start;
   padding: 12px 14px;
-  border: 1px solid var(--property-accent);
-  border-inline-start-width: 4px;
+  border: 1px solid rgb(25 42 65 / 14%);
   border-radius: 14px;
   background: var(--property-surface);
   color: var(--property-ink);
@@ -496,17 +494,14 @@
 .property-summary-card[data-availability="available"] {
   --property-surface: #e7f7ed;
   --property-ink: #124b32;
-  --property-accent: #409468;
 }
 .property-summary-card[data-availability="partial"] {
   --property-surface: #fff2d9;
   --property-ink: #653c04;
-  --property-accent: #aa730e;
 }
 .property-summary-card[data-availability="full"] {
   --property-surface: #ffeaed;
   --property-ink: #71263a;
-  --property-accent: #b8586d;
 }
 .property-summary-status { font-size: .9rem; font-weight: 700; }
 .property-summary-card p { font-size: .875rem; }
