@@ -1,0 +1,238 @@
+/* DondeParar: última capa de controles, compartida por el panel y el directorio. */
+:root {
+  --dp-control-size: 44px;
+  --dp-control-radius: 12px;
+  --dp-control-gap: 8px;
+  --dp-control-ink: #26314b;
+  --dp-control-border: #dbe2ee;
+  --dp-accent-ink: #9d123c;
+  --dp-accent-wash: #ffe9ee;
+  --dp-focus: #9d123c;
+}
+
+:where(button, a, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--dp-focus);
+  outline-offset: 2px;
+}
+input:is([type="checkbox"],[type="radio"]) { accent-color: var(--dp-accent-ink); }
+
+/* Acciones de pantalla y formularios: mismas alturas y orden, sin ancho rígido. */
+body :is(.topbar-actions, .management-list-heading, .toolbar-between, .form-actions) {
+  min-inline-size: 0 !important;
+  max-inline-size: 100% !important;
+}
+body :is(.topbar-actions, .management-list-heading, .toolbar-between) {
+  flex-wrap: wrap !important;
+}
+body :is(.topbar-actions, .management-list-heading, .toolbar-between, .form-actions)
+  > :is(.btn,.btn-ghost,.btn-soft):not([hidden]) {
+  box-sizing: border-box;
+  min-block-size: var(--dp-control-size) !important;
+  max-inline-size: 100% !important;
+  border-radius: var(--dp-control-radius) !important;
+  word-break: normal !important;
+  overflow-wrap: normal !important;
+}
+body :is(.form-actions, .topbar-actions) {
+  gap: var(--dp-control-gap) !important;
+}
+body :is(.form-grid, .auth-pane) .field,
+body :is(.management-list, .management-editor, .dashboard-calendar-card) .toolbar .field {
+  min-inline-size: 0 !important;
+}
+body :is(.field,.search,.auth-pane)
+  :is(input:not([type="checkbox"],[type="radio"],[type="hidden"],.m3-native-select,.m3-native-datetime),
+      select:not(.m3-native-select),textarea,.m3-select-trigger,.m3-datetime-trigger) {
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  border-radius: var(--dp-control-radius) !important;
+}
+body :is(.field,.search,.auth-pane) :is(.m3-select-trigger,.m3-datetime-trigger) {
+  min-block-size: var(--dp-control-size) !important;
+}
+body .form-actions[hidden],
+body :is(.form-actions,.topbar-actions,.management-list-heading) > [hidden] {
+  display: none !important;
+}
+
+@media (max-width: 839px) {
+  body :is(#reservaForm,#usuarioForm,#propiedadForm,#unidadForm) > .form-actions {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    box-sizing: border-box !important;
+    inline-size: 100% !important;
+    min-inline-size: 0 !important;
+    max-inline-size: 100% !important;
+    padding-inline: 0 !important;
+  }
+  body :is(#reservaForm,#usuarioForm,#propiedadForm,#unidadForm) > .form-actions > :not([hidden]) {
+    flex: 1 1 124px !important;
+    inline-size: auto !important;
+    min-inline-size: 0 !important;
+    max-inline-size: 100% !important;
+    white-space: normal !important;
+    height: auto !important;
+    padding: 8px 10px !important;
+  }
+}
+
+/* Calendar: groups take their own space. Date arrows never overlap the period switch. */
+body.dashboard-page #dashboardCalendarContent .dashboard-calendar-header {
+  display: grid !important;
+  grid-template-columns: minmax(0,1fr) !important;
+  align-items: start !important;
+  gap: var(--dp-control-gap) !important;
+}
+body.dashboard-page #dashboardCalendarContent .planner-titleblock {
+  flex-wrap: wrap !important;
+  gap: var(--dp-control-gap) !important;
+}
+body.dashboard-page #dashboardCalendarContent .planner-titleblock h3 {
+  flex: 1 1 16rem;
+  min-inline-size: 0;
+  margin: 0;
+}
+body.dashboard-page #dashboardCalendarContent .planning-scope-switch {
+  margin: 0 !important;
+}
+body.dashboard-page #dashboardCalendarContent .planning-scope-switch > button {
+  min-block-size: var(--dp-control-size) !important;
+  border-radius: var(--dp-control-radius) !important;
+  white-space: normal !important;
+}
+body.dashboard-page #dashboardCalendarContent .dashboard-month-toolbar {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: var(--dp-control-gap) !important;
+  inline-size: 100% !important;
+}
+body.dashboard-page #dashboardCalendarContent .dashboard-view-switch {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0,1fr)) !important;
+  flex: 0 1 254px !important;
+  inline-size: 254px !important;
+  max-inline-size: 100% !important;
+  min-inline-size: 0 !important;
+  border-radius: var(--dp-control-radius) !important;
+  margin: 0 !important;
+}
+body.dashboard-page #dashboardCalendarContent .planner-period-controls {
+  display: grid !important;
+  grid-template-columns: 42px minmax(126px,1fr) 42px minmax(58px,max-content) !important;
+  flex: 0 1 382px !important;
+  inline-size: 382px !important;
+  min-inline-size: 0 !important;
+  max-inline-size: 100% !important;
+  gap: 5px !important;
+  margin: 0 !important;
+}
+body.dashboard-page #dashboardCalendarContent .planner-period-controls > * {
+  position: static !important;
+  inset: auto !important;
+  grid-column: auto !important;
+}
+body.dashboard-page #dashboardCalendarContent .planner-period-controls #calendarMonthLabel {
+  display: grid !important;
+  place-items: center;
+  box-sizing: border-box;
+  min-block-size: var(--dp-control-size) !important;
+  inline-size: 100% !important;
+  block-size: auto !important;
+  min-inline-size: 0 !important;
+  padding: 3px 2px !important;
+  overflow: visible !important;
+  white-space: normal !important;
+  word-break: normal !important;
+  line-height: 1.18 !important;
+  font-size: .81rem !important;
+}
+body.dashboard-page #dashboardCalendarContent .planner-period-controls :is(#calendarPrev,#calendarNext,#calendarToday) {
+  inline-size: 100% !important;
+  min-inline-size: 0 !important;
+  max-inline-size: 100% !important;
+  min-block-size: var(--dp-control-size) !important;
+  border-radius: var(--dp-control-radius) !important;
+  padding: 0 !important;
+  white-space: nowrap !important;
+  word-break: normal !important;
+  overflow-wrap: normal !important;
+  order: 0 !important;
+}
+@media (max-width: 839px) {
+  body.dashboard-page #dashboardCalendarContent .dashboard-month-toolbar > :is(.dashboard-view-switch,.planner-period-controls) {
+    flex: 1 1 100% !important;
+    inline-size: 100% !important;
+  }
+  body.dashboard-page #dashboardCalendarContent .planner-period-controls {
+    grid-template-columns: 41px minmax(0,1fr) 41px 55px !important;
+    gap: 4px !important;
+  }
+  body.dashboard-page #dashboardCalendarContent .dashboard-view-switch button {
+    min-block-size: var(--dp-control-size) !important;
+  }
+}
+
+/* Acceso y páginas del directorio conservan su diseño y comparten el lenguaje visual. */
+.login-page :is(.auth-tab,.btn-login-main),
+body:is(.public-directory-page,.photo-editor-page) :is(.owner-link,.search > button,.search-controls > button) {
+  min-block-size: var(--dp-control-size) !important;
+  border-radius: var(--dp-control-radius) !important;
+}
+body:is(.public-directory-page,.photo-editor-page) .site-header {
+  flex-wrap: wrap;
+  gap: var(--dp-control-gap);
+}
+body.photo-editor-page .photo-editor-form :is(#editor-load,#editor-preview) {
+  color: var(--dp-accent-ink);
+  background: var(--dp-accent-wash);
+  border: 1px solid #ffc7d5;
+}
+body.photo-editor-page .photo-editor-form #editor-remove {
+  color: var(--dp-accent-ink);
+  background: #fff;
+  border: 1px solid #ffc7d5;
+}
+
+body.dashboard-page #dashboardCalendarContent .planning-scope-switch > [aria-pressed="false"] {
+  background: #fff !important;
+  border-color: var(--dp-control-border) !important;
+  color: var(--dp-control-ink) !important;
+}
+body.dashboard-page #dashboardCalendarContent .calendar-property-pager > button {
+  flex: 0 0 42px !important;
+  inline-size: 42px !important;
+  min-inline-size: 42px !important;
+  max-inline-size: 42px !important;
+  min-block-size: var(--dp-control-size) !important;
+  border-radius: var(--dp-control-radius) !important;
+  padding: 0 !important;
+}
+@media (max-width: 839px) {
+  body.dashboard-page #dashboardCalendarContent .planning-scope-switch:not([hidden]) {
+    display: grid !important;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  body.dashboard-page #dashboardCalendarContent .planning-scope-switch > button {
+    inline-size: 100% !important;
+    padding-inline: 6px !important;
+  }
+  body.dashboard-page #dashboardCalendarContent .calendar-property-pager:not([hidden]) {
+    display: grid !important;
+    grid-template-columns: 42px minmax(0,1fr) 42px;
+    flex: 1 1 100%;
+  }
+  body.dashboard-page #dashboardCalendarContent #plannerPropertySelect {
+    inline-size: 100% !important;
+    max-inline-size: 100% !important;
+    max-width: none !important;
+  }
+  body.dashboard-page #dashboardCalendarContent .planning-board-table .planning-corner-header {
+    font-size: .65rem !important;
+    letter-spacing: 0 !important;
+    white-space: nowrap !important;
+    overflow-wrap: normal !important;
+    word-break: normal !important;
+  }
+}

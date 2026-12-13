@@ -9,7 +9,7 @@ test('calendar stylesheet loads last and the grid has a compact accommodation he
   const dom=new JSDOM(html);
   try{
     const styles=[...dom.window.document.querySelectorAll('link[rel="stylesheet"]')].map(x=>x.getAttribute('href'));
-    assert.equal(styles.at(-1),'css/mobile-audit.css');
+    assert.equal(styles.at(-2),'css/mobile-audit.css');
     assert.ok(dom.window.document.querySelector('#plannerPropertyTitle'));
     assert.ok(dom.window.document.querySelector('.planning-board-scroll'));
   }finally{dom.window.close()}
