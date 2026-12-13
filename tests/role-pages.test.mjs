@@ -14,10 +14,11 @@ const nextDay = new Date(today.getFullYear(), today.getMonth(), today.getDate()+
 const reservation = {id:'ra',cliente:'Cliente',propiedad_id:'pa',empresa_id:'a',fecha_inicio:isoLocal(today),fecha_fin:isoLocal(nextDay),unidad_id:'u1',estado:'confirmada',huespedes:1,total:100,observaciones:'Nota'};
 
 let pageCounter = 0;
-async function openPage(htmlName, scriptName, search='', actor=support, {inactive=false,mobile=false,emptyInventory=false,emptyReservations=false,missingEmailIndex=false,extraReservations=[],extraProperties=[],extraUnits={},stallFirstPath,plannerTimeout}={}) {
+async function openPage(htmlName, scriptName, search='', actor=support, {inactive=false,mobile=false,emptyInventory=false,emptyReservations=false,missingEmailIndex=false,extraReservations=[],extraProperties=[],extraUnits={},stallFirstPath,plannerTimeout,cachedPaths=[],restoreSession={}}={}) {
   const dom = new JSDOM(await readFile(new URL(`../${htmlName}`,import.meta.url),'utf8'),{url:`https://example.test/${htmlName}${search}`});
   Object.assign(globalThis,{window:dom.window,document:dom.window.document,sessionStorage:dom.window.sessionStorage});
   dom.window.scrollTo=()=>{};
+  Object.entries(restoreSession).forEach(([key,value])=>dom.window.sessionStorage.setItem(key,value));
   dom.window.matchMedia=()=>({matches:mobile,addEventListener(){}});
   dom.window.HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','');};
   dom.window.HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');this.dispatchEvent(new dom.window.Event('close'));};
@@ -28,7 +29,7 @@ async function openPage(htmlName, scriptName, search='', actor=support, {inactiv
   const pageProperty = {...property,activo:!inactive};
   const pageUnit = {...unit,activa:!inactive};
   const reads = {};
-  globalThis.__rolePage={actor,writes:[],batchCommits:0,reads,get(path){
+  globalThis.__rolePage={actor,writes:[],batchCommits:0,reads,cachedPaths,get(path){
     if(path===`usuarios_auth/${actor.uid}`) return {...actor,usuario_id:actor.id};
     if(!missingEmailIndex && path===`email_index/${actor.email}`) return {...actor,usuario_id:actor.id};
     if(path===`usuarios/${actor.id}`) return actor;
@@ -44,7 +45,7 @@ async function openPage(htmlName, scriptName, search='', actor=support, {inactiv
     export const auth={currentUser:{uid:globalThis.__rolePage.actor.uid,email:globalThis.__rolePage.actor.email}},authReady=Promise.resolve(),db={};
     export const collection=(_, ...parts)=>parts.join('/'),doc=collection,query=(p)=>p,where=()=>{},orderBy=()=>{},limit=()=>{};
     export const getDoc=async p=>({id:p.split('/').at(-1),exists:()=>!!globalThis.__rolePage.get(p),data:()=>globalThis.__rolePage.get(p)});
-    export const getDocs=async p=>({docs:(await globalThis.__rolePage.list(p)).map(d=>({id:d.id,data:()=>d}))});
+    export const getDocs=async p=>({metadata:{fromCache:globalThis.__rolePage.cachedPaths.includes(p)},docs:(await globalThis.__rolePage.list(p)).map(d=>({id:d.id,data:()=>d}))});
     export const updateDoc=async (p,data)=>globalThis.__rolePage.writes.push({path:p,data});
     export const setDoc=()=>{},addDoc=()=>{},deleteDoc=()=>{},serverTimestamp=()=>null,writeBatch=()=>({set(){},delete(){},commit:async()=>{globalThis.__rolePage.batchCommits++;}}),runTransaction=()=>{},onAuthStateChanged=()=>{},signOut=async()=>{};
   `);
@@ -167,8 +168,8 @@ test('property management starts with list and opens creation or selected editin
   }finally{dom.window.close();}
 });
 
-test('deactivating a property only changes active state, and can be reverted',async()=>{
-  const dom=await openPage('propiedades.html','propiedades.js','',{...support,rol:'superadmin'});
+test('deactivating a property without a current or future stay only changes active state',async()=>{
+  const dom=await openPage('propiedades.html','propiedades.js','',{...support,rol:'superadmin'},{emptyReservations:true});
   try{
     dom.window.confirm=()=>true;
     document.querySelector('.btnPropertyState').click();
@@ -965,4 +966,76 @@ test('room edit and status actions are direct and deactivation still requires a 
     await Promise.resolve();
     assert.equal(globalThis.__rolePage.writes.length,0);
   } finally { dom.window.close(); }
+});
+
+test('active lodging with a current stay cannot be deactivated from the list or the editor', async () => {
+  const actor = {...support,rol:'admin',empresa_id:'a'};
+  const dom = await openPage('propiedades.html','propiedades.js','',actor);
+  try {
+    const doc = dom.window.document;
+    dom.window.confirm = () => true;
+    doc.querySelector('#propiedadesBody .btnPropertyState').click();
+    await new Promise(resolve=>setTimeout(resolve,20));
+    assert.equal(globalThis.__rolePage.writes.length,0);
+    assert.match(doc.querySelector('#toastWrap').textContent,/reservas o bloqueos/);
+    doc.querySelector('#propiedadesBody .btnEditProperty').click();
+    await new Promise(resolve=>setTimeout(resolve,20));
+    const form=doc.querySelector('#propiedadForm');
+    for (const [name,value] of Object.entries({tipo:'hotel',pais:'Argentina',provincia:'Córdoba',telefono:'3515555555',email_contacto:'qa@example.invalid'})) {
+      form.querySelector('[name="'+name+'"]').value=value;
+    }
+    form.querySelector('[name=activo]').checked=false;
+    form.dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}));
+    await new Promise(resolve=>setTimeout(resolve,20));
+    assert.equal(globalThis.__rolePage.writes.length,0);
+    assert.match(form.querySelector('#formFeedback').textContent,/reservas o bloqueos/);
+  } finally {dom.window.close();}
+});
+
+test('declining a reservation cancellation keeps the detail open and makes no changes',async()=>{
+  const dom = await openPage('dashboard.html','dashboard.js','#calendario',{...support,rol:'superadmin'},{mobile:true});
+  try {
+    const doc=dom.window.document;
+    doc.querySelector('[data-planner-day="'+isoLocal(today)+'"]').click();
+    doc.querySelector('[data-reservation-detail="ra"]').click();
+    dom.window.confirm=()=>false;
+    doc.querySelector('[data-cancel-detail-reservation="ra"]').click();
+    await Promise.resolve();
+    assert.equal(doc.querySelector('#plannerReservationDetail').hidden,false);
+    assert.equal(globalThis.__rolePage.writes.length,0);
+  } finally {dom.window.close();}
+});
+
+test('lodging with no scheduled stays can be deactivated, but not on cached availability data', async () => {
+  const actor={...support,rol:'superadmin',empresa_id:'a'};
+  for(const cachedPaths of [[],['reservas']]){
+    const dom=await openPage('propiedades.html','propiedades.js','',actor,{emptyReservations:true,cachedPaths});
+    try {
+      dom.window.confirm=()=>true;
+      dom.window.document.querySelector('#propiedadesBody .btnPropertyState').click();
+      await new Promise(resolve=>setTimeout(resolve,20));
+      if(cachedPaths.length){
+        assert.equal(globalThis.__rolePage.writes.length,0);
+        assert.match(dom.window.document.querySelector('#toastWrap').textContent,/No pudimos comprobar/);
+      } else {
+        assert.deepEqual(globalThis.__rolePage.writes.map(x=>[x.path,x.data.activo]),[['propiedades/pa',false]]);
+      }
+    } finally {dom.window.close();}
+  }
+});
+
+test('return from rooms applies the search and filters from the same signed-in account', async () => {
+  const actor={...support,rol:'admin',empresa_id:'a'};
+  const key='dp:property-list-return:'+actor.uid+':'+actor.empresa_id;
+  const saved={key,text:'Hotel',inactive:true,filtersOpen:true,y:0};
+  const dom=await openPage('propiedades.html','propiedades.js','?volver=habitaciones',actor,{
+    mobile:true,restoreSession:{[key]:JSON.stringify(saved)}
+  });
+  try {
+    const doc=dom.window.document;
+    assert.equal(doc.querySelector('#filtroPropiedad').value,'Hotel');
+    assert.equal(doc.querySelector('#verInactivas').checked,true);
+    assert.equal(doc.querySelector('#mobilePropertyFilters').getAttribute('aria-expanded'),'true');
+    assert.equal(dom.window.sessionStorage.getItem(key),null);
+  } finally {dom.window.close();}
 });

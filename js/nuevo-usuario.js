@@ -334,15 +334,15 @@ async function init() {
     qs('label[for="rol"]').textContent = 'Qué puede hacer';
     qs('#userActivationCopy').addEventListener('click', copyUserActivationLink);
   }
+  const userId = getUserIdFromUrl();
   renderTopbar({
-    title: owner && getUserIdFromUrl() ? 'Editar usuario' : 'Nuevo usuario',
+    title: userId ? 'Editar usuario' : 'Nuevo usuario',
     subtitle: owner ? 'Definí a qué puede acceder la persona.' : 'Creá perfiles, reactivá correos dados de baja y definí el alcance por empresa y propiedades.',
     actionsHtml: `<a class="btn-ghost ${owner ? 'owner-back-link' : ''}" href="usuarios.html">${owner ? '‹ Usuarios' : 'Volver al listado'}</a>`
   });
 
   bindCommonActions();
   populateRoleOptions();
-  const userId = getUserIdFromUrl();
   if (userId) {
     existingUser = await getUserById(userId);
     if (!existingUser) {

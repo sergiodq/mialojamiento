@@ -1302,7 +1302,7 @@ export async function listScopedUsers(profile, { includeDeleted = false } = {}) 
   return items;
 }
 
-export async function listReservationsForAvailability(profile, propertyId) {
+export async function listReservationsForAvailability(profile, propertyId, { requireFresh = false } = {}) {
   if (!propertyId || !canCreateReservations(profile)) return [];
   if (isRecepcion(profile) && !selectedPropertyIds(profile).includes(propertyId)) return [];
   const filters = [where('propiedad_id', '==', propertyId)];
@@ -1310,6 +1310,7 @@ export async function listReservationsForAvailability(profile, propertyId) {
     filters.push(where('empresa_id', '==', profile.empresa_id));
   }
   const snap = await getDocs(query(collection(db, 'reservas'), ...filters));
+  if (requireFresh && snap.metadata?.fromCache) throw new Error('No se pudieron verificar las reservas en línea.');
   return snap.docs.map(item => normalizeReservationDoc(item.data(), item.id));
 }
 
@@ -1662,6 +1663,25 @@ export async function deleteReservationWithLocks(reservationId) {
       transaction.delete(doc(db, 'reserva_ocupacion', lockId));
     }
   });
+}
+
+export async function assertPropertyCanBeDeactivated(profile, property) {
+  if (!canManageProperties(profile) || !canAccessProperty(profile, property)) {
+    throw new Error('No tenés permiso para desactivar este alojamiento.');
+  }
+  let reservations;
+  try {
+    reservations = await listReservationsForAvailability(profile, property.id, { requireFresh: true });
+  } catch {
+    throw new Error('No pudimos comprobar las reservas del alojamiento. Reintentá antes de desactivarlo.');
+  }
+  const today = todayISO();
+  const pending = reservations.some(item => item.propiedad_id === property.id &&
+    (canReadGlobally(profile) || item.empresa_id === profile.empresa_id) &&
+    ACTIVE_RESERVATION_STATUSES.has(item.estado) && (!item.fecha_fin || item.fecha_fin > today));
+  if (pending) {
+    throw new Error('Este alojamiento tiene reservas o bloqueos vigentes o futuros. Resolvelos antes de desactivarlo.');
+  }
 }
 
 export async function assertUnitCanBeDeactivated(profile, propertyId, unit) {

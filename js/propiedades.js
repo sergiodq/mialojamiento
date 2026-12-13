@@ -12,6 +12,7 @@ import {
   canManageProperties,
   canReadProperties,
   canAccessProperty,
+  assertPropertyCanBeDeactivated,
   isSoporte,
   SUPPORT_FIELDS,
   buildSupportPatch,
@@ -157,6 +158,44 @@ function applyFilters() {
   if (toggle) toggle.textContent = includeInactive ? 'Filtros (1)' : 'Filtros';
 }
 
+function propertyListReturnKey() {
+  return `dp:property-list-return:${currentProfile?.uid || currentProfile?.id || ''}:${currentProfile?.empresa_id || ''}`;
+}
+
+function rememberPropertyList(event) {
+  const link = event.target.closest('a[href^="unidades.html?propiedad="]');
+  if (!link || !qs('#propertyList')?.contains(link)) return;
+  const snapshot = {
+    key: propertyListReturnKey(),
+    text: qs('#filtroPropiedad').value,
+    inactive: qs('#verInactivas').checked,
+    filtersOpen: qs('#mobilePropertyFilters').getAttribute('aria-expanded') === 'true',
+    y: window.scrollY
+  };
+  try { sessionStorage.setItem(snapshot.key, JSON.stringify(snapshot)); } catch { /* storage unavailable */ }
+  try { window.history.replaceState({...window.history.state, propertyList: snapshot}, ''); } catch { /* navigation still works */ }
+}
+
+function restorePropertyList() {
+  const key = propertyListReturnKey();
+  const url = new URL(window.location.href);
+  let state = window.history.state?.propertyList;
+  if (url.searchParams.get('volver') === 'habitaciones') {
+    try {
+      const saved = sessionStorage.getItem(key);
+      if (saved) state = JSON.parse(saved);
+      sessionStorage.removeItem(key);
+    } catch { /* no saved filters */ }
+    url.searchParams.delete('volver');
+    try { window.history.replaceState({...window.history.state, propertyList: state}, '', url); } catch { /* no history access */ }
+  }
+  if (state?.key !== key) return 0;
+  if (typeof state.text === 'string') qs('#filtroPropiedad').value = state.text;
+  qs('#verInactivas').checked = state.inactive === true;
+  qs('#mobilePropertyFilters').setAttribute('aria-expanded', String(state.filtersOpen === true));
+  return Number.isFinite(state.y) ? Math.max(0,state.y) : 0;
+}
+
 function fillForm() {
   const form = qs('#propiedadForm');
   if (!form) return;
@@ -271,6 +310,7 @@ async function setPropertyActiveState(propertyId) {
     : `¿Desactivar "${property.nombre}"? No se borrarán sus datos ni sus reservas. Dejará de figurar como alojamiento activo.`;
   if (!window.confirm(message)) return;
   try {
+    if (!activate) await assertPropertyCanBeDeactivated(currentProfile, property);
     await updateDoc(doc(db, 'propiedades', property.id), {
       activo: activate,
       updated_at: serverTimestamp()
@@ -334,6 +374,7 @@ async function saveProperty(event) {
     validateUniqueCode(payload);
 
     if (editingProperty) {
+      if (editingProperty.activo && !payload.activo) await assertPropertyCanBeDeactivated(currentProfile, editingProperty);
       await updateDoc(doc(db, 'propiedades', editingProperty.id), {
         ...payload,
         updated_at: serverTimestamp()
@@ -515,6 +556,7 @@ async function init() {
   bindListActions(qs('#propiedadesBody'));
   bindListActions(qs('#mobilePropertyList'));
   bindPropertyOptionsSheet();
+  qs('#propertyList')?.addEventListener('click', rememberPropertyList);
   qs('#mobileNewProperty')?.addEventListener('click', event => {
     event.currentTarget.focus({preventScroll: true});
     startNewProperty();
@@ -532,7 +574,9 @@ async function init() {
   });
 
   try {
+    const previousScroll = restorePropertyList();
     await loadProperties();
+    if (previousScroll) window.scrollTo(0, previousScroll);
     const editId = new URLSearchParams(window.location.search).get('editar');
     if (editId && canManageProperties(currentProfile)) {
       if (properties.some(property => property.id === editId && canAccessProperty(currentProfile, property))) {

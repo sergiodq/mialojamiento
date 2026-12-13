@@ -350,7 +350,7 @@ async function init() {
     title: `Habitaciones · ${currentProperty.nombre}`,
     subtitle: owner ? '' : 'Consultá, editá o cambiá el estado de las habitaciones.',
     actionsHtml: `
-      <a class="btn-ghost owner-back-link" href="propiedades.html">‹ Alojamientos</a>
+      <a class="btn-ghost owner-back-link" href="propiedades.html?volver=habitaciones">‹ Alojamientos</a>
       ${canCreateReservations(currentProfile) ? `<a class="btn-secondary owner-room-booking-link" href="nueva_reserva.html?propiedad=${encodeURIComponent(currentProperty.id)}">${owner ? 'Anotar una reserva acá' : 'Reservar en esta propiedad'}</a>` : ''}
     `
   });

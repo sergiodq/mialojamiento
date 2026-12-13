@@ -1122,7 +1122,7 @@ function handleDashboardNavigation() {
   if (isAdmin(currentProfile) && previous !== dashboardView) void refreshPlanner();
 }
 
-async function handleDeleteReservation(reservationId, clientName = '') {
+async function handleDeleteReservation(reservationId, clientName = '', onCancelled) {
   if (!reservationId || !canCreateReservations(currentProfile)) return;
 
   if (!window.confirm(`Se cancelará la reserva de ${clientName || 'este cliente'}, conservando su historial. ¿Continuar?`)) {
@@ -1135,6 +1135,7 @@ async function handleDeleteReservation(reservationId, clientName = '') {
     showToast(error.message || 'No se pudo cancelar la reserva.', 'error', 'Error');
     return;
   }
+  onCancelled?.();
   showToast('La reserva fue cancelada. Se conserva su historial.', 'success', 'Reserva cancelada');
   ownerRangeCache.clear();
   ownerFallback = null;
@@ -1273,9 +1274,18 @@ function bindPlannerReservationDetails() {
       return;
     }
     const cancel = event.target.closest('[data-cancel-detail-reservation]');
-    if (cancel) {
-      closePlannerReservationDetail();
-      await handleDeleteReservation(cancel.dataset.cancelDetailReservation, cancel.dataset.cliente);
+    if (cancel && !cancel.disabled) {
+      cancel.disabled = true;
+      try {
+        await handleDeleteReservation(cancel.dataset.cancelDetailReservation, cancel.dataset.cliente, () => {
+          if (modal.contains(cancel)) closePlannerReservationDetail();
+        });
+      } finally {
+        if (cancel.isConnected) {
+          cancel.disabled = false;
+          if (!modal.hidden && document.activeElement === document.body) cancel.focus();
+        }
+      }
     }
   });
   document.addEventListener('keydown', event => {
