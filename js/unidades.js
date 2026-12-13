@@ -21,6 +21,7 @@ import {
   buildUnitPayloadFromForm,
   generateInternalCode,
   deletePropertyUnit,
+  assertUnitCanBeDeactivated,
   renderTopbar,
   primeSidebarFromCache,
   renderCheckboxChips,
@@ -201,6 +202,9 @@ async function saveUnit(event) {
     }
 
     if (editingUnit) {
+      if (editingUnit.activa && !payload.activa) {
+        await assertUnitCanBeDeactivated(currentProfile, currentProperty.id, editingUnit);
+      }
       await updateDoc(doc(db, 'propiedades', currentProperty.id, 'unidades', editingUnit.id), {
         ...payload,
         updated_at: serverTimestamp()
@@ -239,7 +243,7 @@ async function deleteUnit(unitId) {
   if (!window.confirm(`Se desactivará la unidad ${unit.nombre || unit.codigo}, conservando su historial. ¿Continuar?`)) return;
 
   try {
-    await deletePropertyUnit(currentProperty.id, unitId);
+    await deletePropertyUnit(currentProfile, currentProperty.id, unit);
     showToast('Unidad desactivada. Se conserva su historial.', 'success', 'Hecho');
     await loadUnits();
   } catch (error) {

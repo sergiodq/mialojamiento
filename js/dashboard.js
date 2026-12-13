@@ -119,36 +119,6 @@ function reservationTouchesDay(item, dayISO) {
   return item.fecha_inicio <= dayISO && item.fecha_fin > dayISO;
 }
 
-function reservationBelongsToActiveInventory(item) {
-  if (!item?.propiedad_id) return false;
-
-  const propertyIsVisible = properties.some((property) => property.id === item.propiedad_id && property.activo);
-  if (!propertyIsVisible) return false;
-
-  const activeUnits = unitsCache.get(item.propiedad_id) || [];
-  if (!activeUnits.length) return false;
-
-  if (item.unidad_id) {
-    return activeUnits.some((unit) => unit.id === item.unidad_id);
-  }
-
-  const reservationUnitKeys = new Set([
-    normalizeText(item.unidad || ''),
-    normalizeText(item.unidad_nombre || ''),
-    item.unidad_key || ''
-  ].filter(Boolean));
-
-  return activeUnits.some((unit) => {
-    const unitKeys = [
-      unit.id,
-      normalizeText(unit.nombre || ''),
-      normalizeText(unit.codigo || '')
-    ].filter(Boolean);
-
-    return unitKeys.some((key) => reservationUnitKeys.has(key));
-  });
-}
-
 function updateViewButtons() {
   qs('#viewMonthBtn')?.classList.toggle('is-active', calendarView === 'month');
   qs('#viewWeekBtn')?.classList.toggle('is-active', calendarView === 'week');
@@ -188,7 +158,7 @@ function configureDashboardMode() {
 function updateDashboardContent() {
   const hasActiveUnits = properties.some(property => property.activo &&
     unitsCache.get(property.id)?.some(unit => unit.activa));
-  const hasCalendarData = reservations.length > 0 || [...unitsCache.values()].some(units => units.length > 0);
+  const hasCalendarData = reservations.length > 0 || hasActiveUnits;
   const showEmpty = dashboardDataReady && (dashboardView === 'inicio' && !hasActiveUnits ||
     dashboardView === 'calendario' && !hasCalendarData);
   qs('#dashboardOverviewContent').hidden = !dashboardDataReady || !hasActiveUnits;
@@ -254,7 +224,8 @@ function buildRoomRow({ property, unit = null, legacyLabel = '' }, scopedReserva
     .filter((item) => {
       if (item.propiedad_id !== property.id) return false;
       if (item.unidad_id && unit?.id) return item.unidad_id === unit.id;
-      return unitKeys.has(item.unidad_key) || unitKeys.has(normalizeText(item.unidad || item.unidad_nombre || ''));
+      return unitKeys.has(item.unidad_key) ||
+        [item.unidad, item.unidad_nombre, item.unidad_key].some(value => unitKeys.has(normalizeText(value)));
     })
     .sort((a, b) => `${a.fecha_inicio || ''}`.localeCompare(`${b.fecha_inicio || ''}`));
 
@@ -268,12 +239,14 @@ function buildRoomRow({ property, unit = null, legacyLabel = '' }, scopedReserva
     subtitle: subtitleBits.join(' · ') || 'Sin detalle cargado',
     capacity: Number(unit?.capacidad_max || 0),
     isManual: !unit,
+    isInactive: Boolean(unit && !unit.activa),
     reservations: rowReservations
   };
 }
 
 function buildPlannerGroups() {
   const filtersActive = activeFiltersExist();
+  const range = getVisibleRange();
   const groups = [];
 
   const reservationsByProperty = new Map();
@@ -290,12 +263,11 @@ function buildPlannerGroups() {
 
     propertyUnits.forEach((unit) => {
       const row = buildRoomRow({ property, unit }, propertyReservations);
-      if (!filtersActive || row.reservations.length) {
-        rows.push(row);
-        rowKeys.add(row.unitKey);
-        rowKeys.add(normalizeText(unit.nombre || ''));
-        rowKeys.add(normalizeText(unit.codigo || ''));
-      }
+      if (row.isInactive ? row.reservations.some(item => reservationTouchesRange(item, range))
+        : !filtersActive || row.reservations.length) rows.push(row);
+      rowKeys.add(row.unitKey);
+      rowKeys.add(normalizeText(unit.nombre || ''));
+      rowKeys.add(normalizeText(unit.codigo || ''));
     });
 
     const manualUnitLabels = [...new Set(
@@ -417,7 +389,8 @@ function renderPlannerResume() {
   `;
 }
 
-function buildEmptyCells(dates = []) {
+function buildEmptyCells(dates = [], inactive = false) {
+  const state = inactive ? 'Habitación inactiva' : 'Disponible';
   return dates
     .map((date) => {
       const day = date.getDay();
@@ -427,7 +400,7 @@ function buildEmptyCells(dates = []) {
         day === 0 || day === 6 ? 'is-weekend' : '',
         dayISO === dateToISO(new Date()) ? 'is-today' : ''
       ].filter(Boolean);
-      return `<td class="${classes.join(' ')}" data-date="${dayISO}" title="${escapeHtml(new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }).format(date))} · Disponible"><span class="planning-cell-free" aria-label="Disponible">Libre</span></td>`;
+      return `<td class="${classes.join(' ')}" data-date="${dayISO}" title="${escapeHtml(new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }).format(date))} · ${state}"><span class="planning-cell-free" aria-label="${state}">${inactive ? 'No disponible' : 'Libre'}</span></td>`;
     })
     .join('');
 }
@@ -482,10 +455,10 @@ function renderUnitScheduleRow(row, visibleDates, range) {
   return lanes.map((lane, laneIndex) => {
     let cursor = 0;
     const cells = lane.bookings.map(({item,start,end}) => {
-      const leading = buildEmptyCells(visibleDates.slice(cursor, start));
+      const leading = buildEmptyCells(visibleDates.slice(cursor, start), row.isInactive);
       cursor = end;
       return leading + renderReservationCell(item, end - start);
-    }).join('') + buildEmptyCells(visibleDates.slice(cursor));
+    }).join('') + buildEmptyCells(visibleDates.slice(cursor), row.isInactive);
     return `
       <tr class="planning-unit-row ${row.isManual ? 'is-manual-row' : ''}${laneIndex ? ' is-continuation-lane' : ''}">
         ${laneIndex === 0 ? `<th scope="row${lanes.length > 1 ? 'group' : ''}" rowspan="${lanes.length}" class="planning-sticky planning-room-cell">
@@ -829,7 +802,7 @@ async function loadData(version) {
       .filter(item => canAccessProperty(currentProfile, item) &&
         (globalConsultation || item.empresa_id === currentProfile.empresa_id));
     const entries = await Promise.all(items.map(async property => [
-      property.id, await listUnitsByProperty(property.id, { includeInactive: globalConsultation })
+      property.id, await listUnitsByProperty(property.id, { includeInactive: true })
     ]));
     return { items, entries };
   };
@@ -841,9 +814,10 @@ async function loadData(version) {
   unitsCache.clear();
   unitsEntries.forEach(([propertyId, units]) => unitsCache.set(propertyId, units));
 
+  const visiblePropertyIds = new Set(properties.map(item => item.id));
   reservations = globalConsultation ? allReservations : allReservations.filter(item =>
     item.empresa_id === currentProfile.empresa_id &&
-    canAccessReservation(currentProfile, item) && reservationBelongsToActiveInventory(item));
+    canAccessReservation(currentProfile, item) && visiblePropertyIds.has(item.propiedad_id));
 
   dashboardDataReady = true;
   updatePropertyFilterOptions();

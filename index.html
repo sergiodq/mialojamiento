@@ -49,8 +49,10 @@
       <p id="map-status" role="status">Cargando mapa…</p>
       <a href="https://www.openstreetmap.org/copyright">Datos de OpenStreetMap</a> · <a href="https://www.geonames.org/export/">Localidades de respaldo: GeoNames (CC BY 4.0)</a>
     </section>
-    <section class="results-panel" aria-label="Resultados de búsqueda">
-      <p id="search-status" role="status">Ingresá una localidad para ver alojamientos en el mapa.</p>
+    <section class="results-panel" aria-labelledby="search-results-title">
+      <h2 id="search-results-title" tabindex="-1">Resultados de búsqueda</h2>
+      <p id="search-status" role="status">Ingresá una localidad y provincia, o buscá por el nombre del alojamiento.</p>
+      <p id="search-coverage">Mostramos hasta 15 resultados de OpenStreetMap por búsqueda. No es un padrón completo.</p>
       <ul id="lodging-results" class="lodging-results"></ul>
     </section>
   </main>

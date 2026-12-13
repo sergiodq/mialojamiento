@@ -1092,9 +1092,8 @@ export async function requireAuth({ roles = [], pageKey = 'dashboard' } = {}) {
   return profile;
 }
 
-export async function upsertUserSupportDocs(userId, payload, { previousEmail = '' } = {}) {
+function stageUserSupportDocs(batch, userId, payload, previousEmail = '') {
   const normalized = normalizeUserDoc(payload, userId);
-  const batch = writeBatch(db);
 
   const currentEmailKey = normalized.email_normalizado || normalizeEmail(normalized.email);
   const previousEmailKey = normalizeEmail(previousEmail);
@@ -1133,7 +1132,22 @@ export async function upsertUserSupportDocs(userId, payload, { previousEmail = '
     }, { merge: true });
   }
 
+}
+
+export async function upsertUserSupportDocs(userId, payload, { previousEmail = '' } = {}) {
+  const batch = writeBatch(db);
+  stageUserSupportDocs(batch, userId, payload, previousEmail);
   await batch.commit();
+}
+
+export async function createUserWithSupportDocs(payload) {
+  // The rules use getAfter() to validate that the index refers to the new profile.
+  const userRef = doc(collection(db, 'usuarios'));
+  const batch = writeBatch(db);
+  batch.set(userRef, payload);
+  stageUserSupportDocs(batch, userRef.id, payload);
+  await batch.commit();
+  return userRef.id;
 }
 
 export async function markUserAsDeleted(actorProfile, userProfile) {
@@ -1530,6 +1544,18 @@ export async function saveReservationWithLocks(reservationPayload, reservationId
     }
     validateReservationData(reservationPayload, { existingReservation: previous });
 
+    // The unit may have been deactivated since opening the booking form.
+    // Existing stays may still be shortened or edited without adding any nights.
+    const preservesRoomAndNights = previous && ACTIVE_RESERVATION_STATUSES.has(previous.estado) &&
+      previous.propiedad_id === reservationPayload.propiedad_id && previous.unidad_id === reservationPayload.unidad_id &&
+      previous.fecha_inicio <= reservationPayload.fecha_inicio && previous.fecha_fin >= reservationPayload.fecha_fin;
+    if (reservationPayload.unidad_id && ACTIVE_RESERVATION_STATUSES.has(reservationPayload.estado) && !preservesRoomAndNights) {
+      const unit = await transaction.get(doc(db, 'propiedades', reservationPayload.propiedad_id, 'unidades', reservationPayload.unidad_id));
+      if (!unit.exists() || !normalizeUnitDoc(unit.data(), unit.id).activa) {
+        throw new Error('La habitación quedó inactiva o ya no existe. Elegí otra habitación.');
+      }
+    }
+
     const previousLocks = new Set(reservationLockIdsFromData(previous || {}));
     const nextLocks = new Set(reservationLockIdsFromData(reservationPayload));
 
@@ -1602,8 +1628,27 @@ export async function deleteReservationWithLocks(reservationId) {
   });
 }
 
-export async function deletePropertyUnit(propertyId, unitId) {
-  await updateDoc(doc(db, 'propiedades', propertyId, 'unidades', unitId), {
+export async function assertUnitCanBeDeactivated(profile, propertyId, unit) {
+  let reservations;
+  try {
+    reservations = await listReservationsForAvailability(profile, propertyId);
+  } catch {
+    throw new Error('No pudimos comprobar las reservas de la habitación. Reintentá antes de desactivarla.');
+  }
+  const today = todayISO();
+  const aliases = [unit.id, unit.codigo, unit.nombre].map(normalizeText).filter(Boolean);
+  const scheduled = reservations.some(item => item.propiedad_id === propertyId &&
+    ACTIVE_RESERVATION_STATUSES.has(item.estado) && item.fecha_fin && item.fecha_fin > today &&
+    (item.unidad_id ? item.unidad_id === unit.id :
+      [item.unidad, item.unidad_nombre, item.unidad_key].map(normalizeText).some(key => key && aliases.includes(key))));
+  if (scheduled) {
+    throw new Error('La habitación tiene reservas o bloqueos en curso o futuros. Reasignalos o cancelalos antes de desactivarla.');
+  }
+}
+
+export async function deletePropertyUnit(profile, propertyId, unit) {
+  await assertUnitCanBeDeactivated(profile, propertyId, unit);
+  await updateDoc(doc(db, 'propiedades', propertyId, 'unidades', unit.id), {
     activa: false, updated_at: serverTimestamp(), actualizado_por: auth.currentUser?.uid || ''
   });
 }

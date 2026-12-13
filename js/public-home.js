@@ -11,6 +11,7 @@ const home = document.querySelector('.home');
 const mapTitle = document.querySelector('#map-title');
 const mapStatus = document.querySelector('#map-status');
 const searchStatus = document.querySelector('#search-status');
+const resultsTitle = document.querySelector('#search-results-title');
 const results = document.querySelector('#lodging-results');
 const detail = document.querySelector('#lodging-detail');
 const detailTitle = document.querySelector('#lodging-name');
@@ -46,12 +47,13 @@ const localPreview = location.hostname === '127.0.0.1' || location.hostname === 
 
 async function reserveSearchWindow() {
   if (localPreview) return;
-  const {db, doc, setDoc, serverTimestamp} = await import('./firebase-config.js');
   try {
+    const {db, doc, setDoc, serverTimestamp} = await import('./firebase-config.js');
     await setDoc(doc(db, 'limite_busqueda_publica', 'nominatim'), {ultimo: serverTimestamp()});
   } catch (error) {
-    if (error.code === 'permission-denied') throw new Error('BUSQUEDA_OCUPADA');
-    throw error;
+    // Firestore does not distinguish an occupied search slot from other permission denials.
+    const code = error?.code === 'permission-denied' ? 'BUSQUEDA_NO_DISPONIBLE' : 'SERVICIO_BUSQUEDA';
+    throw new Error(code, { cause: error });
   }
 }
 
@@ -607,17 +609,20 @@ form.addEventListener('submit', async event => {
     home.classList.toggle('has-results', places.length > 0);
     mapTitle.textContent = places.length ? 'Mapa de resultados' : 'Explorá el mapa';
     renderResults(places);
-    if (places.length) mapTitle.focus();
     searchStatus.textContent = places.length
       ? `${places.length} ${places.length === 1 ? 'alojamiento encontrado' : 'alojamientos encontrados'}`
-      : 'No encontramos coincidencias para esa búsqueda. Probá otra categoría o buscá por nombre.';
+      : 'No encontramos coincidencias. Revisá la localidad y provincia, probá otra categoría o buscá por nombre.';
+    if (places.length) resultsTitle?.focus();
   } catch (error) {
     home.classList.remove('has-results');
     mapTitle.textContent = 'Explorá el mapa';
     renderResults([]);
-    searchStatus.textContent = error.message === 'BUSQUEDA_OCUPADA'
-      ? 'Hay otra búsqueda en curso. Probá de nuevo en unos segundos.'
-      : 'No pudimos consultar OpenStreetMap. Intentá de nuevo en un momento.';
+    const serviceMessages = {
+      BUSQUEDA_NO_DISPONIBLE: 'No podemos iniciar otra búsqueda ahora. Probá de nuevo en unos segundos.',
+      SERVICIO_BUSQUEDA: 'El servicio de búsqueda no está disponible. Intentá de nuevo en un momento.'
+    };
+    searchStatus.textContent = serviceMessages[error?.message] ??
+      'No pudimos consultar OpenStreetMap. Intentá de nuevo en un momento.';
   } finally {
     submit.disabled = false;
   }

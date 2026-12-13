@@ -1,7 +1,5 @@
 import {
   db,
-  collection,
-  addDoc,
   doc,
   setDoc,
   updateDoc,
@@ -13,28 +11,32 @@ import {
   escapeHtml,
   canManageTargetUser,
   isSuperadmin,
-  isAdmin,
   ROLES,
   REGISTRATION_STATES,
   renderTopbar,
   primeSidebarFromCache,
   listScopedProperties,
+  listScopedUsers,
+  getPropertyById,
   getUserById,
   getEmailIndex,
   findUserCandidateByEmail,
   buildUserPayloadFromForm,
-  fillMultiSelect,
   qs,
   showToast,
   setFeedback,
   setButtonLoading,
-  upsertUserSupportDocs
+  upsertUserSupportDocs,
+  createUserWithSupportDocs
 } from './app-helpers.js';
 import { logoutUser } from './auth.js';
 
 let currentProfile = null;
 let existingUser = null;
+let scopedProperties = [];
+let companyIds = [];
 let availableProperties = [];
+let newCompanyChoice = '__nueva_empresa__';
 
 function getCheckedPropertyIds() {
   return [...document.querySelectorAll('#propiedadIdsChips input[type="checkbox"]:checked')]
@@ -54,11 +56,10 @@ function syncPropertySelectFromChecks() {
 function updateSelectedPropertiesHint() {
   const hint = qs('#propiedadesSelectedHint');
   if (!hint) return;
-  const total = availableProperties.length;
   const selected = getCheckedPropertyIds().length;
-  hint.innerHTML = selected
-    ? `Seleccionadas: <strong>${selected}</strong> de ${total}. Podés marcar una o varias propiedades para este usuario de recepción. Se mantiene compatibilidad con el campo legacy <span class="codeish">propiedad_id</span>.`
-    : `Marcá una o varias propiedades para este usuario de recepción. Se mantiene compatibilidad con el campo legacy <span class="codeish">propiedad_id</span>.`;
+  hint.textContent = selected
+    ? `Seleccionados: ${selected} de ${availableProperties.length}.`
+    : 'Elegí uno o más alojamientos activos de esta empresa.';
 }
 
 function renderPropertyCheckboxes(selectedIds = []) {
@@ -68,8 +69,11 @@ function renderPropertyCheckboxes(selectedIds = []) {
   const selectedSet = new Set(selectedIds || []);
 
   if (!availableProperties.length) {
-    container.innerHTML = '<div class="muted">No hay propiedades activas disponibles para asignar.</div>';
-    updateSelectedPropertiesHint();
+    container.innerHTML = '';
+    syncPropertySelectFromChecks();
+    qs('#propiedadesSelectedHint').textContent = qs('[name="empresa_id"]').value
+      ? 'No hay alojamientos activos en esta empresa. Cargá uno antes de crear el acceso de recepción.'
+      : 'Elegí una empresa para ver sus alojamientos.';
     return;
   }
 
@@ -97,55 +101,86 @@ function getUserIdFromUrl() {
   return new URLSearchParams(window.location.search).get('id') || '';
 }
 
-function updateRoleUI() {
-  const role = qs('[name="rol"]')?.value || ROLES.RECEPCION;
-  const propsWrap = qs('#propiedadesAsignadasWrap');
-  const empresaField = qs('#empresaField');
-  const scope = qs('#roleScopeHint');
+function updateRoleUI({ selectedCompany, selectedProperties = getCheckedPropertyIds() } = {}) {
+  const role = qs('[name="rol"]').value;
+  const isReception = role === ROLES.RECEPCION;
+  const isLocal = isReception || role === ROLES.ADMIN;
+  const isGlobalManager = isSuperadmin(currentProfile);
+  const company = qs('#empresaChoice');
+  const newCompanyId = qs('#newCompanyId');
+
   const roleDescriptions = {
     [ROLES.SUPERADMIN]: 'Administra todas las empresas y sus accesos.',
     [ROLES.SOPORTE]: 'Consulta todas las empresas y edita datos de contacto y notas permitidas.',
     [ROLES.ADMIN]: 'Administra los alojamientos, reservas y usuarios de su empresa.',
     [ROLES.RECEPCION]: 'Gestiona las reservas de los alojamientos que le asignés.'
   };
-  if (scope) scope.textContent = roleDescriptions[role] || '';
+  qs('#roleScopeHint').textContent = roleDescriptions[role] || 'Elegí qué podrá hacer esta persona.';
+  qs('#propiedadesAsignadasWrap').hidden = !isReception;
+  qs('#empresaField').hidden = !isGlobalManager || !isLocal;
 
-  if (role === ROLES.RECEPCION) {
-    propsWrap?.removeAttribute('hidden');
-  } else {
-    propsWrap?.setAttribute('hidden', 'hidden');
+  const previous = selectedCompany ?? company.value;
+  const choices = [
+    ...companyIds.map(id => [id, id]),
+    ...(role === ROLES.ADMIN ? [[newCompanyChoice, 'Nueva empresa…']] : []),
+  ];
+  const optionValues = ['', ...choices.map(([id]) => id)];
+  if (company.options.length !== optionValues.length ||
+      [...company.options].some((option, i) => option.value !== optionValues[i])) {
+    company.innerHTML = '<option value="">Elegí una empresa</option>' + choices
+      .map(([id, label]) => `<option value="${escapeHtml(id)}">${escapeHtml(label)}</option>`).join('');
   }
+  company.value = optionValues.includes(previous) ? previous : '';
+  company.required = isGlobalManager && isLocal;
+  company.disabled = !company.required;
 
-  if (isSuperadmin(currentProfile)) {
-    empresaField?.removeAttribute('hidden');
-  } else {
-    empresaField?.setAttribute('hidden', 'hidden');
-    const empresaInput = qs('[name="empresa_id"]');
-    if (empresaInput) empresaInput.value = currentProfile.empresa_id || '';
-  }
+  const addingCompany = company.required && company.value === newCompanyChoice;
+  qs('#newCompanyField').hidden = !addingCompany;
+  newCompanyId.required = addingCompany;
+  newCompanyId.disabled = !addingCompany;
+  const companyId = !isLocal ? '' : !isGlobalManager ? currentProfile.empresa_id || ''
+    : addingCompany ? newCompanyId.value.trim() : company.value;
+  qs('[name="empresa_id"]').value = companyId;
+  company.dispatchEvent(new window.Event('input', { bubbles: true }));
+
+  // Use exact company IDs so a similar name or a different company can never
+  // silently keep a reception assignment when this selection changes.
+  availableProperties = isReception && companyId
+    ? scopedProperties.filter(property => property.empresa_id === companyId)
+    : [];
+  qs('[name="propiedad_ids"]').innerHTML = availableProperties.map(property =>
+    `<option value="${escapeHtml(property.id)}">${escapeHtml(property.nombre)}</option>`).join('');
+  renderPropertyCheckboxes(selectedProperties);
 }
 
 function populateRoleOptions() {
   const select = qs('[name="rol"]');
-  if (!select) return;
-
   const options = isSuperadmin(currentProfile)
-    ? [ROLES.SUPERADMIN, ROLES.SOPORTE, ROLES.ADMIN, ROLES.RECEPCION]
-    : [ROLES.ADMIN, ROLES.RECEPCION];
-
-  select.innerHTML = options.map((role) => `<option value="${role}">${role}</option>`).join('');
+    ? [[ROLES.RECEPCION, 'Recepción'], [ROLES.ADMIN, 'Administrador'], [ROLES.SOPORTE, 'Soporte'], [ROLES.SUPERADMIN, 'Superadmin']]
+    : [[ROLES.RECEPCION, 'Recepción'], [ROLES.ADMIN, 'Administrador']];
+  select.innerHTML = '<option value="">Elegí un rol</option>' + options
+    .map(([value, label]) => `<option value="${value}">${label}</option>`).join('');
 }
 
-async function loadPropertiesOptions() {
-  const select = qs('[name="propiedad_ids"]');
-  availableProperties = await listScopedProperties(currentProfile, { includeInactive: false });
+async function loadCompanyAndPropertyOptions() {
+  const [properties, users] = await Promise.all([
+    listScopedProperties(currentProfile, { includeInactive: true }),
+    isSuperadmin(currentProfile) ? listScopedUsers(currentProfile) : [],
+  ]);
+  scopedProperties = properties.filter(property => property.activo);
+  companyIds = [...new Set([
+    ...properties.map(property => property.empresa_id),
+    ...users.map(user => user.empresa_id),
+    existingUser?.empresa_id,
+  ].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+  while (companyIds.includes(newCompanyChoice)) newCompanyChoice += '_';
+}
 
-  if (!select) return;
-  select.innerHTML = availableProperties
-    .map((property) => `<option value="${escapeHtml(property.id)}">${escapeHtml(property.nombre)} · ${escapeHtml(property.codigo || property.ciudad || property.id)}</option>`)
-    .join('');
-
-  renderPropertyCheckboxes(existingUser?.propiedad_ids || []);
+function renderActivationInstructions() {
+  const pending = existingUser?.activo && !existingUser.eliminado && !existingUser.uid &&
+    existingUser.estado_registro === REGISTRATION_STATES.PENDIENTE_AUTH;
+  qs('#userActivation').hidden = !pending;
+  if (pending) qs('#userActivationEmail').textContent = existingUser.email;
 }
 
 function fillForm() {
@@ -159,10 +194,6 @@ function fillForm() {
   const ownSuperadmin = existingUser.rol === ROLES.SUPERADMIN;
   qs('[name="rol"]').disabled = Boolean(ownSuperadmin);
   qs('#roleLockHint').hidden = !ownSuperadmin;
-  qs('[name="empresa_id"]').value = existingUser.empresa_id || '';
-  fillMultiSelect(qs('[name="propiedad_ids"]'), existingUser.propiedad_ids || []);
-  renderPropertyCheckboxes(existingUser.propiedad_ids || []);
-
   const emailInput = qs('[name="email"]');
   const lockHint = qs('#emailLockHint');
   if (existingUser.uid && emailInput) {
@@ -170,7 +201,11 @@ function fillForm() {
     lockHint.hidden = false;
   }
 
-  updateRoleUI();
+  updateRoleUI({
+    selectedCompany: existingUser.empresa_id || '',
+    selectedProperties: existingUser.propiedad_ids || [],
+  });
+  renderActivationInstructions();
 }
 
 async function saveUser(event) {
@@ -183,7 +218,14 @@ async function saveUser(event) {
   try {
     setButtonLoading(submit, true, existingUser ? 'Guardando...' : 'Creando...');
 
+    const role = qs('[name="rol"]', form).value;
+    if (!role) throw new Error('Elegí un rol para el usuario.');
     const payload = buildUserPayloadFromForm(form, currentProfile, existingUser);
+    if ([ROLES.ADMIN, ROLES.RECEPCION].includes(role)) {
+      // The helper preserves old company values for legacy callers; this form
+      // validates the explicit, current selection instead.
+      payload.empresa_id = qs('[name="empresa_id"]', form).value;
+    }
     if (!payload.nombre) {
       throw new Error('Ingresá el nombre del usuario.');
     }
@@ -193,8 +235,13 @@ async function saveUser(event) {
     if (!payload.empresa_id && ![ROLES.SUPERADMIN, ROLES.SOPORTE].includes(payload.rol)) {
       throw new Error('Definí un ámbito/empresa para el usuario.');
     }
-    if (payload.rol === ROLES.RECEPCION && !payload.propiedad_ids.length) {
-      throw new Error('Un recepcionista debe tener al menos una propiedad asignada.');
+    if (payload.rol === ROLES.RECEPCION) {
+      if (!payload.propiedad_ids.length) throw new Error('Asigná al menos un alojamiento para recepción.');
+      if (payload.propiedad_ids.length > 20) throw new Error('Podés asignar hasta 20 alojamientos por usuario.');
+      const assigned = await Promise.all(payload.propiedad_ids.map(getPropertyById));
+      if (assigned.some(property => !property?.activo || property.empresa_id !== payload.empresa_id)) {
+        throw new Error('Elegí únicamente alojamientos activos de la empresa seleccionada.');
+      }
     }
     if (!isSuperadmin(currentProfile) && payload.rol === ROLES.SUPERADMIN) {
       throw new Error('Solo un superadmin puede crear otro superadmin.');
@@ -261,10 +308,8 @@ async function saveUser(event) {
         ? 'Se reactivó el usuario, pero no podrá entrar hasta usar “Olvidé mi clave” y definir una nueva contraseña.'
         : 'Se reactivó el usuario. Quedó pendiente de registrarse en la pantalla de login.';
     } else {
-      const created = await addDoc(collection(db, 'usuarios'), payload);
-      savedId = created.id;
-      await upsertUserSupportDocs(created.id, payload);
-      infoMessage = 'Usuario creado. Ahora debe ingresar a login.html y usar “Registrarme”.';
+      savedId = await createUserWithSupportDocs(payload);
+      infoMessage = 'Usuario creado. Ahora debe usar “Activar cuenta”.';
     }
 
     showToast(infoMessage, 'success', 'Guardado correcto');
@@ -289,8 +334,6 @@ async function init() {
 
   bindCommonActions();
   populateRoleOptions();
-  await loadPropertiesOptions();
-
   const userId = getUserIdFromUrl();
   if (userId) {
     existingUser = await getUserById(userId);
@@ -302,18 +345,21 @@ async function init() {
       setFeedback(qs('#formFeedback'), 'No tenés permisos para modificar este usuario.', 'error');
       return;
     }
-    fillForm();
-  } else {
-    renderPropertyCheckboxes();
-    updateRoleUI();
   }
 
-  qs('[name="rol"]')?.addEventListener('change', updateRoleUI);
+  await loadCompanyAndPropertyOptions();
+  if (existingUser) fillForm();
+  else updateRoleUI();
+
+  qs('[name="rol"]')?.addEventListener('change', () => updateRoleUI());
+  qs('#empresaChoice')?.addEventListener('change', () => updateRoleUI());
+  qs('#newCompanyId')?.addEventListener('input', () => updateRoleUI());
   qs('#propiedadIdsChips')?.addEventListener('change', () => {
     syncPropertySelectFromChecks();
     updateSelectedPropertiesHint();
   });
   qs('#usuarioForm')?.addEventListener('submit', saveUser);
+  qs('#usuarioForm button[type="submit"]').disabled = false;
 
   const params = new URLSearchParams(window.location.search);
   if (params.get('ok')) {
@@ -321,4 +367,7 @@ async function init() {
   }
 }
 
-init();
+init().catch(error => {
+  console.error('No se pudo preparar el formulario de usuarios.', error);
+  setFeedback(qs('#formFeedback'), 'No se pudo cargar el formulario. Volvé a intentar.', 'error');
+});

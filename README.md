@@ -133,6 +133,10 @@ Si otro usuario intenta reservar la misma unidad en fechas cruzadas, la transacc
 
 El selector de alojamiento muestra opciones del ámbito autorizado. El calendario general no cambia las reglas de acceso de Firestore.
 
+El panel conserva el historial de reservas de habitaciones inactivas en el calendario autorizado. Para desactivar una habitación desde el panel, primero hay que reasignar o cancelar sus reservas y bloqueos vigentes o futuros. Una habitación inactiva no cuenta como disponible para nuevas reservas.
+
+En un alta de usuario, elegí el rol explícitamente. Para recepción, seleccioná la empresa y al menos un alojamiento activo de esa empresa. El perfil pendiente indica cómo compartir el enlace de activación.
+
 ## Estructura del proyecto
 
 ```text

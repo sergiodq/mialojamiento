@@ -33,6 +33,11 @@
             </div>
           </div>
 
+          <aside id="userActivation" class="callout" aria-labelledby="userActivationTitle" hidden>
+            <strong id="userActivationTitle">Pendiente de activar la cuenta</strong>
+            <p>Compartí el <a id="userActivationLink" href="login.html?mode=register">enlace para activar la cuenta</a>. La persona tiene que elegir “Activar cuenta”, ingresar el correo <strong id="userActivationEmail"></strong> y definir su contraseña.</p>
+          </aside>
+
           <form id="usuarioForm" class="section form-grid">
             <div class="field">
               <label for="nombre">Nombre</label>
@@ -47,19 +52,26 @@
 
             <div class="field">
               <label for="rol">Rol</label>
-              <select id="rol" name="rol" aria-describedby="roleScopeHint roleLockHint"></select>
+              <select id="rol" name="rol" required aria-describedby="roleScopeHint roleLockHint"></select>
               <small id="roleScopeHint" role="status"></small>
               <small id="roleLockHint" hidden>Este rol está protegido para mantener el acceso general.</small>
             </div>
 
-            <div id="empresaField" class="field">
-              <label for="empresa_id">Empresa</label>
-              <input id="empresa_id" name="empresa_id" type="text" placeholder="empresa-demo">
+            <div id="empresaField" class="field" hidden>
+              <label for="empresaChoice">Empresa</label>
+              <select id="empresaChoice" aria-describedby="empresaHint"></select>
+              <small id="empresaHint">Elegí la empresa a la que pertenece esta persona.</small>
+              <div id="newCompanyField" class="field" hidden>
+                <label for="newCompanyId">Identificador de la nueva empresa</label>
+                <input id="newCompanyId" type="text" placeholder="ej. hotel-del-lago" maxlength="100">
+              </div>
             </div>
+            <input id="empresa_id" name="empresa_id" type="hidden">
 
             <div id="propiedadesAsignadasWrap" class="field full" hidden>
-              <label for="propiedad_ids">Propiedades asignadas</label>
-              <div id="propiedadIdsChips" class="checkbox-list property-checkbox-grid"></div>
+              <label id="propiedadAssignmentLabel">Alojamientos asignados</label>
+              <div id="propiedadIdsChips" class="checkbox-list property-checkbox-grid" role="group"
+                aria-labelledby="propiedadAssignmentLabel" aria-describedby="propiedadesSelectedHint"></div>
               <select id="propiedad_ids" name="propiedad_ids" multiple hidden></select>
               <small id="propiedadesSelectedHint">Elegí los alojamientos a los que podrá acceder este usuario.</small>
             </div>
@@ -68,7 +80,7 @@
 
             <div class="form-actions full">
               <a class="btn-ghost" href="usuarios.html">Cancelar</a>
-              <button type="submit" class="btn">Guardar usuario</button>
+              <button type="submit" class="btn" disabled>Guardar usuario</button>
             </div>
           </form>
         </section>

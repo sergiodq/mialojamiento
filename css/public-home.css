@@ -143,7 +143,9 @@ body { margin: 0; }
 .map-panel a { color: #971239; }
 
 .results-panel { grid-area: results; min-width: 0; }
-#search-status { color: #59566a; }
+#search-results-title { margin: 0 0 10px; font-size: 1.35rem; scroll-margin-top: 12px; }
+#search-status, #search-coverage { color: #59566a; }
+#search-coverage { margin: 0 0 12px; font-size: .875rem; }
 .lodging-results { display: grid; gap: 8px; }
 .lodging-result {
   display: grid;

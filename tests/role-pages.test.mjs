@@ -526,3 +526,53 @@ test('support starts on global month and only opens consultation and notes',asyn
     assert.equal(doc.querySelector('#quickNuevaReserva').hidden,true);
   }finally{dom.window.close();}
 });
+
+test('room deactivation and editing the active checkbox both protect current and future stays', async () => {
+  const actor = {...support,rol:'admin',empresa_id:'a'};
+  const dom = await openPage('unidades.html','unidades.js','?propiedad=pa',actor);
+  try {
+    dom.window.confirm = () => true;
+    document.querySelector('.btnDeleteUnit').click();
+    await new Promise(resolve=>setTimeout(resolve,15));
+    assert.equal(globalThis.__rolePage.writes.length,0);
+    assert.match(document.querySelector('#toastWrap').textContent,/reservas o bloqueos/);
+    document.querySelector('.btnEditUnit').click();
+    const form = document.querySelector('#unidadForm');
+    const type = form.querySelector('[name=tipo_unidad]');
+    type.value = type.options[1].value;
+    form.querySelector('[name=activa]').checked = false;
+    form.dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}));
+    await new Promise(resolve=>setTimeout(resolve,15));
+    assert.equal(globalThis.__rolePage.writes.length,0);
+    assert.match(form.querySelector('#formFeedback').textContent,/reservas o bloqueos/);
+  } finally {dom.window.close();}
+});
+
+test('local roles retain previously booked inactive rooms without counting them as available inventory', async () => {
+  for (const rol of ['admin','recepcion']) {
+    const dom = await openPage('dashboard.html','dashboard.js','#calendario',
+      {...support,rol,empresa_id:'a',propiedad_ids:['pa']},
+      {extraUnits:{'propiedades/pa/unidades':[{...unit,activa:false}]}});
+    try {
+      assert.equal(document.querySelector('#dashboardCalendarContent').hidden,false);
+      assert.ok(document.querySelector('[data-reservation-detail=ra]'),rol);
+      assert.match(document.querySelector('.planning-room-sub').textContent,/unidad inactiva/);
+      assert.equal(document.querySelector('#kpiUnidades').textContent,'0');
+    } finally {dom.window.close();}
+  }
+});
+
+test('a room can be deactivated once its stays are cancelled or have checked out', async () => {
+  const actor = {...support,rol:'admin',empresa_id:'a'};
+  const dom = await openPage('unidades.html','unidades.js','?propiedad=pa',actor,
+    {emptyReservations:true,extraReservations:[
+      {...reservation,id:'cancelled',estado:'cancelada'},
+      {...reservation,id:'checkout',fecha_inicio:isoLocal(new Date(today.getFullYear(),today.getMonth(),today.getDate()-1)),fecha_fin:isoLocal(today)},
+    ]});
+  try {
+    dom.window.confirm = () => true;
+    document.querySelector('.btnDeleteUnit').click();
+    await new Promise(resolve=>setTimeout(resolve,15));
+    assert.deepEqual(globalThis.__rolePage.writes.map(({path,data})=>[path,data.activa]),[['propiedades/pa/unidades/u1',false]]);
+  } finally {dom.window.close();}
+});

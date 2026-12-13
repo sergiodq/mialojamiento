@@ -1,4 +1,5 @@
 import { before, beforeEach, after, test } from 'node:test';
+import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
 import * as firestore from 'firebase/firestore';
@@ -158,6 +159,16 @@ async function realHelpers(db, uid) {
   const source = (await readFile('js/app-helpers.js','utf8')).replace("'./firebase-config.js'",JSON.stringify(uri(sdk+`\n// ${uid}`)));
   return import(uri(source));
 }
+test('real user onboarding creates the pending profile and matching email index in one batch',async()=>{
+  const db=dbFor('admin');
+  const helpers=await realHelpers(db,'admin');
+  const pending=profile('invited-batch','recepcion','a',{uid:'',estado_registro:'pendiente_auth'});
+  const id=await assertSucceeds(helpers.createUserWithSupportDocs(pending));
+  const saved=(await getDoc(doc(db,'usuarios',id))).data();
+  const index=(await getDoc(doc(db,'email_index',pending.email))).data();
+  if (saved.uid !== '' || saved.estado_registro !== 'pendiente_auth' || index.usuario_id !== id || index.empresa_id !== 'a')
+    throw new Error('El perfil y el índice de la cuenta pendiente tienen que coincidir.');
+});
 test('real reservation helpers create, reschedule and cancel atomically without deleting history',async()=>{
   const db=dbFor('desk');
   const helpers=await realHelpers(db,'desk');
@@ -262,4 +273,24 @@ test('el límite público admite un turno y rechaza otro inmediato', async () =>
   await assertFails(setDoc(gate, {ultimo: firestore.serverTimestamp()}));
   await assertFails(getDoc(gate));
   await assertFails(setDoc(doc(db, 'limite_busqueda_publica', 'otro'), {ultimo: firestore.serverTimestamp()}));
+});
+
+test('app prevents unit deactivation with upcoming stays and rejects stale new bookings after deactivation', async () => {
+  const db = dbFor('admin');
+  const helpers = await realHelpers(db,'admin-unit');
+  const unit = {id:'u1',nombre:'101',codigo:'101'};
+  const actor = profile('admin','admin');
+  const roomRef = doc(db,'propiedades','pa','unidades','u1');
+  const start = helpers.addDaysISO(helpers.todayISO(), 2);
+  const end = helpers.addDaysISO(start, 2);
+  const next = {...reservation(),fecha_inicio:start,fecha_fin:end};
+  const id = await helpers.saveReservationWithLocks(next);
+  await assert.rejects(helpers.deletePropertyUnit(actor,'pa',unit), /reservas o bloqueos/);
+  if (!(await getDoc(roomRef)).data().activa) throw new Error('La unidad no debía desactivarse.');
+  await helpers.deleteReservationWithLocks(id);
+  await helpers.deletePropertyUnit(actor,'pa',unit);
+  if ((await getDoc(roomRef)).data().activa) throw new Error('La unidad podía desactivarse una vez cancelada la estancia.');
+  let failure;
+  try { await helpers.saveReservationWithLocks(next); } catch (error) { failure = error; }
+  if (!/inactiva/.test(failure?.message || '')) throw new Error('Una pantalla de reservas desactualizada no debe permitir reservar esta unidad.');
 });
