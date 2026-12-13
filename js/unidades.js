@@ -306,6 +306,11 @@ async function init() {
     return;
   }
 
+  const editLodging = qs('#editLodgingFromRooms');
+  if (editLodging && canManageProperties(currentProfile)) {
+    editLodging.href = `propiedades.html?editar=${encodeURIComponent(currentProperty.id)}`;
+    editLodging.hidden = false;
+  }
   const owner = isAdmin(currentProfile);
   if (owner) {
     document.body.classList.add('owner-setup');

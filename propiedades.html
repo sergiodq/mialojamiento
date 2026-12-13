@@ -239,6 +239,17 @@
     </main>
   </div>
 
+  <dialog id="propertyOptionsSheet" aria-labelledby="propertyOptionsTitle">
+    <section class="property-sheet-content">
+      <div class="property-sheet-grip" aria-hidden="true"></div>
+      <header>
+        <div><small>Alojamiento</small><h2 id="propertyOptionsTitle"></h2></div>
+        <button type="button" id="propertyOptionsClose" class="m3-icon-button" aria-label="Cerrar opciones" autofocus>×</button>
+      </header>
+      <div id="propertyOptionsActions"></div>
+    </section>
+  </dialog>
+
   <script src="env.js"></script>
   <script type="module" src="js/propiedades.js"></script>
   <script type="module" src="js/material-selects.js"></script>

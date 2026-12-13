@@ -1052,3 +1052,109 @@ body.material-app-shell #dashboardCalendarContent .planner-titleblock:has(#plann
   .compact-property-menu > button { min-block-size: 48px !important; }
   .compact-property-empty { padding: 13px 8px; border-block-start: 1px solid var(--dp-mat-edge); }
 }
+
+/* Opciones de un alojamiento: hoja modal, sin desplazar el listado. */
+#propertyOptionsSheet:not([open]) { display: none !important; }
+body.properties-page:has(#propertyOptionsSheet[open]) { overflow: hidden; }
+#propertyOptionsSheet {
+  position: fixed;
+  inset: auto 0 0;
+  box-sizing: border-box;
+  width: min(100%, 540px);
+  max-width: none;
+  max-height: min(85vh, 85dvh);
+  margin: 0 auto;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: 24px 24px 0 0;
+  background: var(--dp-mat-surface);
+  color: var(--dp-mat-ink);
+}
+#propertyOptionsSheet::backdrop { background: rgb(28 21 29 / .44); }
+.property-sheet-content {
+  padding: 8px max(16px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+}
+.property-sheet-grip {
+  width: 28px;
+  height: 4px;
+  margin: 0 auto 7px;
+  border-radius: 999px;
+  background: var(--dp-mat-edge);
+}
+.property-sheet-content > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block-end: 10px;
+}
+.property-sheet-content > header div { min-width: 0; overflow-wrap: anywhere; }
+.property-sheet-content > header small { color: var(--dp-mat-variant); font-size: .8rem; }
+#propertyOptionsTitle { margin: 1px 0 0; line-height: 1.25; font-size: clamp(1.14rem,5vw,1.35rem); }
+#propertyOptionsClose { flex: 0 0 48px; font-size: 1.45rem; }
+#propertyOptionsActions {
+  display: grid;
+  border-block-start: 1px solid var(--dp-mat-edge);
+}
+#propertyOptionsActions .property-sheet-action {
+  appearance: none;
+  width: 100%;
+  min-height: 52px;
+  margin: 0;
+  padding: 8px 10px;
+  text-align: start;
+  font: inherit;
+  font-size: .96rem;
+  font-weight: 650;
+  color: var(--dp-mat-ink);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  cursor: pointer;
+}
+#propertyOptionsActions .property-sheet-action + .property-sheet-action {
+  border-block-start: 1px solid var(--dp-mat-edge);
+}
+#propertyOptionsActions .property-sheet-action.is-destructive { color: var(--dp-mat-error); }
+#propertyOptionsActions .property-sheet-action:hover { background: var(--dp-mat-container); }
+#propertyOptionsActions .property-sheet-action.is-destructive:hover { background: var(--dp-mat-error-fill); }
+#propertyOptionsActions .property-sheet-action:focus-visible { outline: 2px solid var(--dp-mat-focus); outline-offset: -2px; }
+@media (max-width: 839px) {
+  .compact-property-trigger {
+    position: absolute;
+    inset-block-start: 8px;
+    inset-inline-end: 0;
+    inline-size: 48px;
+    min-block-size: 48px;
+    display: grid;
+    place-items: center;
+    appearance: none;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--dp-mat-variant);
+    font-size: 1.28rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .compact-property-trigger:hover { background: var(--dp-mat-container); color: var(--dp-mat-primary); }
+  .compact-property-trigger:focus-visible { outline: 2px solid var(--dp-mat-focus); outline-offset: -2px; }
+  body.material-app-shell.units-page .management-list-heading:has(#editLodgingFromRooms:not([hidden])) {
+    display: flex !important;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px !important;
+  }
+  body.material-app-shell.units-page .management-list-heading #editLodgingFromRooms:not([hidden]) {
+    display: inline-flex !important;
+    align-items: center;
+    min-block-size: 48px !important;
+    padding-inline: 10px !important;
+    inline-size: auto !important;
+    font-size: .85rem;
+  }
+}

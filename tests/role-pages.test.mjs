@@ -870,17 +870,22 @@ test('compact lodging list links straight to rooms and keeps editing in the disc
     assert.ok(link);
     assert.equal(link.querySelector('.badge'),null);
     assert.equal(link.querySelector('img'),null);
-    const nativeMenu = link.parentElement.querySelector('details');
-    assert.equal(nativeMenu.open,false);
-    const disclosure = nativeMenu.querySelector('summary');
-    assert.match(disclosure.getAttribute('aria-label'),/Opciones de/);
-    disclosure.click();
-    nativeMenu.querySelector('.btnEditProperty').click();
+    const trigger = link.parentElement.querySelector('button[aria-haspopup="dialog"]');
+    assert.match(trigger.getAttribute('aria-label'),/Opciones de/);
+    trigger.click();
+    const sheet = doc.querySelector('#propertyOptionsSheet');
+    assert.equal(sheet.open,true);
+    assert.match(sheet.textContent,/Hotel/);
+    doc.querySelector('#propertyOptionsClose').click();
+    assert.equal(sheet.open,false);
+    assert.equal(doc.activeElement,trigger);
+    trigger.click();
+    sheet.querySelector('.btnEditProperty').click();
     await new Promise(resolve=>setTimeout(resolve,20));
+    assert.equal(sheet.open,false);
     assert.equal(doc.querySelector('#propertyEditor').hidden,false);
     doc.querySelector('#btnCancelarEdicionPropiedad').click();
-    assert.equal(doc.activeElement,disclosure);
-    assert.equal(nativeMenu.open,false);
+    assert.equal(doc.activeElement,trigger);
     const create = doc.querySelector('#mobileNewProperty');
     create.click();
     assert.equal(doc.querySelector('#propertyEditor').hidden,false);
@@ -917,4 +922,24 @@ test('a pending dashboard read times out and the retry fetches fresh data for ea
       assert.equal(doc.querySelector('#kpiUnidades').textContent,'1');
     } finally {dom.window.close();}
   }
+});
+
+test('Habitaciones links to the same property editor for owners, without adding an edit link for support', async () => {
+  const actor = {...support,rol:'admin',empresa_id:'a'};
+  const rooms = await openPage('unidades.html','unidades.js','?propiedad=pa',actor,{mobile:true});
+  let href;
+  try {
+    href = rooms.window.document.querySelector('#editLodgingFromRooms').getAttribute('href');
+    assert.equal(href,'propiedades.html?editar=pa');
+  } finally {rooms.window.close();}
+  const properties = await openPage('propiedades.html','propiedades.js','?editar=pa',actor,{mobile:true});
+  try {
+    const doc = properties.window.document;
+    assert.equal(doc.querySelector('#propertyEditor').hidden,false);
+    assert.equal(doc.querySelector('#prop_nombre').value,property.nombre);
+  } finally {properties.window.close();}
+  const supportRooms = await openPage('unidades.html','unidades.js','?propiedad=pa',support,{mobile:true});
+  try {
+    assert.equal(supportRooms.window.document.querySelector('#editLodgingFromRooms').hidden,true);
+  } finally {supportRooms.window.close();}
 });

@@ -11,6 +11,7 @@ import {
   escapeHtml,
   canManageProperties,
   canReadProperties,
+  canAccessProperty,
   isSoporte,
   SUPPORT_FIELDS,
   buildSupportPatch,
@@ -131,13 +132,15 @@ function renderMobileProperties(filtered, searching) {
           ${property.activo ? '' : '<span class="badge orange">Inactiva</span>'}</span>
         <span aria-hidden="true" class="compact-property-arrow">›</span>
       </a>
-      <details class="compact-property-options" name="lodging-actions">
+      ${typeof qs('#propertyOptionsSheet')?.showModal === 'function'
+        ? `<button type="button" class="compact-property-trigger" data-property-options="${id}" aria-haspopup="dialog" aria-controls="propertyOptionsSheet" aria-label="${escapeHtml('Opciones de ' + name)}"><span aria-hidden="true">⋮</span></button>`
+        : `<details class="compact-property-options" name="lodging-actions">
         <summary aria-label="${escapeHtml('Opciones de ' + name)}"><span aria-hidden="true">⋮</span></summary>
         <div class="compact-property-menu">
           <button type="button" class="btn-secondary btnEditProperty" data-id="${id}">${action}</button>
           ${editable ? `<button type="button" class="btnPropertyState ${property.activo ? 'management-deactivate' : 'management-reactivate'}" data-id="${id}">${property.activo ? 'Desactivar' : 'Reactivar'}</button>` : ''}
         </div>
-      </details>
+      </details>`}
     </li>`;
   }).join('') || `<li class="compact-property-empty">${searching ? 'No hay alojamientos que coincidan con tu búsqueda.' : 'No hay alojamientos para mostrar.'}</li>`;
 }
@@ -360,15 +363,16 @@ async function saveProperty(event) {
 }
 
 async function editProperty(propertyId) {
-  editingProperty = await getPropertyById(propertyId);
-  if (!editingProperty) {
-    showToast('La propiedad seleccionada ya no existe.', 'warning', 'Atención');
-    return;
+  const target = await getPropertyById(propertyId);
+  if (!target || !canAccessProperty(currentProfile, target)) {
+    showToast('No encontramos ese alojamiento en tu lista.', 'warning', 'Alojamiento no disponible');
+    return false;
   }
+  editingProperty = target;
   fillForm();
   setEditorVisible(true);
   qs('[name="nombre"]')?.focus();
-
+  return true;
 }
 
 function bindListActions(container) {
@@ -391,6 +395,69 @@ function bindListActions(container) {
       if (disclosure && !disclosure.isConnected) {
         const replacement = [...container.querySelectorAll('.btnPropertyState')].find(button => button.dataset.id === id);
         (replacement?.closest('details')?.querySelector('summary') || qs('#filtroPropiedad'))?.focus({preventScroll: true});
+      }
+    }
+  });
+}
+
+function bindPropertyOptionsSheet() {
+  const dialog = qs('#propertyOptionsSheet');
+  const list = qs('#mobilePropertyList');
+  if (!list || typeof dialog?.showModal !== 'function') return;
+  let trigger = null;
+  const mobile = window.matchMedia('(max-width: 839px)');
+
+  function restoreFocus(origin) {
+    const target = origin?.isConnected && mobile.matches ? origin : qs('#filtroPropiedad');
+    target?.focus({preventScroll: true});
+  }
+
+  function closeSheet() {
+    const origin = trigger;
+    trigger = null;
+    if (dialog.open) dialog.close();
+    restoreFocus(origin);
+    return origin;
+  }
+
+  list.addEventListener('click', event => {
+    const opener = event.target.closest('[data-property-options]');
+    const property = properties.find(item => item.id === opener?.dataset.propertyOptions);
+    if (!property || dialog.open) return;
+    trigger = opener;
+    qs('#propertyOptionsTitle').textContent = property.nombre || 'Alojamiento';
+    const id = escapeHtml(property.id);
+    const editLabel = isSoporte(currentProfile) ? 'Ver datos y contacto' : 'Editar datos';
+    qs('#propertyOptionsActions').innerHTML = `
+      <button type="button" class="btnEditProperty property-sheet-action" data-id="${id}">${editLabel}</button>
+      ${canManageProperties(currentProfile)
+        ? `<button type="button" class="btnPropertyState property-sheet-action${property.activo ? ' is-destructive' : ''}" data-id="${id}">${property.activo ? 'Desactivar alojamiento' : 'Reactivar alojamiento'}</button>` : ''}
+    `;
+    dialog.showModal();
+    qs('#propertyOptionsClose').focus();
+  });
+
+  qs('#propertyOptionsClose').addEventListener('click', closeSheet);
+  dialog.addEventListener('close', () => { if (trigger && !dialog.open) closeSheet(); });
+  mobile.addEventListener?.('change', event => { if (!event.matches && dialog.open) closeSheet(); });
+  dialog.addEventListener('click', async event => {
+    if (event.target === dialog) { closeSheet(); return; }
+    const edit = event.target.closest('.btnEditProperty');
+    const state = event.target.closest('.btnPropertyState');
+    if (!edit && !state) return;
+    closeSheet();
+    if (edit) {
+      try {
+        await editProperty(edit.dataset.id);
+      } catch (error) {
+        showToast('No pudimos abrir ese alojamiento. Probá de nuevo.', 'error', 'No se pudo abrir');
+      }
+    } else {
+      const id = state.dataset.id;
+      await setPropertyActiveState(id);
+      if (!list.contains(document.activeElement)) {
+        const updated = [...list.querySelectorAll('[data-property-options]')].find(item => item.dataset.propertyOptions === id);
+        restoreFocus(updated);
       }
     }
   });
@@ -447,6 +514,7 @@ async function init() {
   if (!canManageProperties(currentProfile)) qs('#btnNuevaPropiedad')?.setAttribute('hidden','hidden');
   bindListActions(qs('#propiedadesBody'));
   bindListActions(qs('#mobilePropertyList'));
+  bindPropertyOptionsSheet();
   qs('#mobileNewProperty')?.addEventListener('click', event => {
     event.currentTarget.focus({preventScroll: true});
     startNewProperty();
@@ -465,6 +533,14 @@ async function init() {
 
   try {
     await loadProperties();
+    const editId = new URLSearchParams(window.location.search).get('editar');
+    if (editId && canManageProperties(currentProfile)) {
+      if (properties.some(property => property.id === editId && canAccessProperty(currentProfile, property))) {
+        if (await editProperty(editId)) window.history.replaceState(null, '', 'propiedades.html');
+      } else {
+        showToast('No encontramos ese alojamiento en tu lista.', 'warning', 'Alojamiento no disponible');
+      }
+    }
   } catch (error) {
     showToast(error.message || 'No se pudieron cargar las propiedades.', 'error', 'Error');
   }
