@@ -4,6 +4,7 @@ import {
   canCreateReservations,
   escapeHtml,
   isSoporte,
+  isAdmin,
   buildSupportPatch,
   RESERVATION_STATUSES,
   renderTopbar,
@@ -52,11 +53,15 @@ function updateReservationPageChrome() {
     : 'Elegí alojamiento, fechas y habitación para comenzar.';
 
   document.title = `${APP_NAME} · ${pageTitle}`;
+  const owner = isAdmin(currentProfile);
+  const backHref = owner ? 'dashboard.html#reservas' : 'dashboard.html';
+  const cancel = qs('#reservationCancel');
+  if (cancel) cancel.href = backHref;
 
   renderTopbar({
     title: pageTitle,
     subtitle: pageSubtitle,
-    actionsHtml: `<a class="btn-ghost" href="dashboard.html">Volver</a>`
+    actionsHtml: `<a class="btn-ghost" href="${backHref}">${owner ? 'Volver a Reservas' : 'Volver'}</a>`
   });
 
   const title = qs('#reservationPageTitle');

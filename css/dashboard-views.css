@@ -414,3 +414,41 @@
 @media (max-width: 839px) {
   #dashboardCalendarContent #plannerPropertySelect { min-height: 44px; }
 }
+
+/* Inicio de propietarios: primero la operación, luego el inventario y la actividad. */
+.owner-operations { margin-block-start: 18px; }
+.owner-operations[hidden] { display: none !important; }
+.owner-summary-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-bottom: 10px;
+}
+.owner-summary-heading h2, .owner-movements-card h2 { margin: 0 0 3px; font-size: 1.14rem; }
+.owner-summary-heading p, .owner-movements-card p { margin: 0; }
+.owner-summary-heading a { min-height: 44px; }
+.owner-summary-metrics { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+.owner-summary-metrics article {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.owner-summary-metrics span { font-size: .875rem; color: #46516b; }
+.owner-summary-metrics strong { font-size: clamp(1.3rem, 2vw, 1.7rem); color: #971239; }
+.owner-summary-metrics small { font-size: .74rem; color: #535c76; }
+.owner-movements-card { margin-top: 14px; }
+.owner-movement-list { margin-top: 8px; }
+.owner-movement-list > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.owner-movement-list a { display: grid; min-width: 0; align-content: center; min-height: 44px; color: #971239; }
+.owner-movements-card .owner-movement-more { margin-top: 8px; }
+.owner-movement-more a { display: inline-flex; align-items: center; min-height: 44px; }
+@media (max-width: 479px) {
+  .owner-summary-metrics { gap: 6px; }
+  .owner-summary-metrics article { padding: 9px; }
+  .owner-summary-metrics span { font-size: .75rem; }
+}

@@ -586,6 +586,7 @@ export function canAccessReservation(profile, reserva) {
 export function getNavItems(profile) {
   return [
     { key: 'dashboard', label: 'Inicio', href: 'dashboard.html', show: true, icon: '⌂' },
+    { key: 'reservas', label: 'Reservas', href: 'dashboard.html#reservas', show: isAdmin(profile), icon: 'R' },
     { key: 'usuarios', label: 'Usuarios', href: 'usuarios.html', show: canReadUsers(profile), icon: 'U' },
     { key: 'propiedades', label: 'Alojamientos', href: 'propiedades.html', show: canReadProperties(profile), icon: 'P' },
     { key: 'nueva-reserva', label: 'Nueva reserva', href: 'nueva_reserva.html', show: canCreateReservations(profile), icon: 'R' }
@@ -596,9 +597,10 @@ export function renderSidebar(profile, currentPage = 'dashboard') {
   const container = qs('#sidebar');
   if (!container) return;
 
+  const activeKey = isAdmin(profile) && currentPage === 'nueva-reserva' ? 'reservas' : currentPage;
   const navItems = getNavItems(profile)
     .map((item) => `
-      <a class="nav-link ${item.key === currentPage ? 'active' : ''}" href="${item.href}">
+      <a class="nav-link ${item.key === activeKey ? 'active' : ''}" href="${item.href}" data-nav-key="${item.key}">
         <span class="nav-icon">${item.icon}</span>
         <span>${escapeHtml(item.label)}</span>
       </a>

@@ -140,14 +140,31 @@ function configureDashboardMode() {
   dismissReservationPreview();
   const hash = window.location.hash;
   const canSeeActivity = isSuperadmin(currentProfile);
-  const calendar = hash === '#planningBoard' || hash === '#calendario';
+  const owner = isAdmin(currentProfile);
+  const calendar = hash === '#planningBoard' || hash === '#calendario' || (owner && hash === '#reservas');
   dashboardView = calendar ? 'calendario' : hash === '#actividad' && canSeeActivity ? 'actividad' : 'inicio';
   const views = qs('#dashboardViews');
-  views.hidden = false;
+  views.hidden = owner;
   for (const link of views.querySelectorAll('[data-dashboard-view]')) {
     link.hidden = link.dataset.dashboardView === 'actividad' && !canSeeActivity;
+    if (owner && link.dataset.dashboardView === 'inicio') link.textContent = 'Inicio';
+    if (owner && link.dataset.dashboardView === 'calendario') {
+      link.textContent = 'Reservas';
+      link.href = '#reservas';
+    }
     if (link.dataset.dashboardView === dashboardView) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
+  }
+  if (owner) {
+    const title = qs('#topbar .title-block h2');
+    if (title) title.textContent = calendar ? 'Reservas' : 'Inicio';
+    const sidebarKey = calendar ? 'reservas' : 'dashboard';
+    for (const link of document.querySelectorAll('#sidebar :is([data-nav-key="dashboard"], [data-nav-key="reservas"])')) {
+      const active = link.dataset.navKey === sidebarKey;
+      link.classList.toggle('active', active);
+      if (active) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    }
   }
   qs('#dashboardOverview').hidden = dashboardView !== 'inicio';
   qs('#regularDashboardSection').hidden = dashboardView !== 'calendario';
@@ -161,7 +178,14 @@ function updateDashboardContent() {
   const hasCalendarData = reservations.length > 0 || hasActiveUnits;
   const showEmpty = dashboardDataReady && (dashboardView === 'inicio' && !hasActiveUnits ||
     dashboardView === 'calendario' && !hasCalendarData);
-  qs('#dashboardOverviewContent').hidden = !dashboardDataReady || !hasActiveUnits;
+  const owner = isAdmin(currentProfile);
+  qs('#dashboardOverviewContent').hidden = !dashboardDataReady || (!owner && !hasActiveUnits);
+  qs('#ownerOperations').hidden = !dashboardDataReady || !owner;
+  if (owner) {
+    qs('#dashboardOverviewTitle').textContent = 'Disponibilidad de hoy';
+    qs('#kpiOcupadasHoy').parentElement.querySelector('.kpi-label').textContent = 'No disponibles hoy';
+    qs('#kpiOcupadasHoy').parentElement.querySelector('.kpi-foot').textContent = 'Unidades ocupadas, bloqueadas o en mantenimiento.';
+  }
   qs('#dashboardOverviewDetails').hidden = !dashboardDataReady || (!properties.some(property => property.activo) && !reservations.length);
   qs('#dashboardCalendarContent').hidden = !dashboardDataReady || !hasCalendarData;
   qs('#dashboardEmpty').hidden = !showEmpty;
@@ -347,6 +371,45 @@ function renderOverviewDetails() {
     const details = [status, item.propiedad_nombre, item.fecha_inicio ? 'Llegada ' + formatDate(item.fecha_inicio) : ''].filter(Boolean);
     return '<li><strong>' + escapeHtml(item.cliente || 'Reserva') + '</strong><span>' + escapeHtml(details.join(' · ')) + '</span></li>';
   }).join('') + '</ul>';
+}
+
+function renderOwnerOperations() {
+  if (!isAdmin(currentProfile)) return;
+  const current = new Date();
+  const today = dateToISO(current);
+  const limit = addDaysISO(today, 7);
+  const guestStays = reservations.filter(item =>
+    item.fecha_inicio && item.fecha_fin &&
+    ['confirmada', 'pendiente', 'pendiente de pago'].includes(item.estado));
+  qs('#ownerToday').textContent = new Intl.DateTimeFormat('es-AR', {dateStyle: 'full'}).format(current);
+  qs('#ownerArrivals').textContent = String(guestStays.filter(item => item.fecha_inicio === today).length);
+  qs('#ownerDepartures').textContent = String(guestStays.filter(item => item.fecha_fin === today).length);
+  qs('#ownerPending').textContent = String(guestStays.filter(item =>
+    item.fecha_fin > today && item.estado !== 'confirmada').length);
+
+  const upcoming = guestStays.flatMap(item => [
+    {item, date: item.fecha_inicio, label: 'Entrada'},
+    {item, date: item.fecha_fin, label: 'Salida'},
+  ]).filter(move => move.date >= today && move.date < limit)
+    .sort((a, b) => a.date.localeCompare(b.date) ||
+      Number(a.label === 'Entrada') - Number(b.label === 'Entrada') ||
+      (a.item.cliente || '').localeCompare(b.item.cliente || '', 'es'));
+  const displayed = upcoming.slice(0, 6);
+  qs('#ownerMovements').innerHTML = displayed.length ? `
+    <ul class="dashboard-summary-list owner-movement-list">${displayed.map(({item,date,label}) => {
+      const property = item.propiedad_nombre || properties.find(property => property.id === item.propiedad_id)?.nombre;
+      const unit = item.unidad_nombre || item.unidad;
+      const details = [property, unit, item.estado].filter(Boolean).join(' · ');
+      return `<li>
+        <a href="nueva_reserva.html?id=${encodeURIComponent(item.id)}">
+          <strong>${escapeHtml(item.cliente || 'Reserva')}</strong>
+          <span>${escapeHtml(details)}</span>
+        </a>
+        <span class="owner-movement-date">${label} · ${escapeHtml(formatDate(date))}</span>
+      </li>`;
+    }).join('')}</ul>
+    ${upcoming.length > displayed.length ? `<p class="owner-movement-more"><a href="#reservas">Ver todos en Reservas</a></p>` : ''}
+    ` : '<p class="muted">No hay entradas ni salidas para estos días.</p>';
 }
 
 function renderPlannerResume() {
@@ -823,6 +886,7 @@ async function loadData(version) {
   updatePropertyFilterOptions();
   calculateKPIs();
   renderOverviewDetails();
+  renderOwnerOperations();
   applyFilters();
   configureDashboardMode();
 }

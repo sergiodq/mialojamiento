@@ -69,6 +69,25 @@
 
             </div>
           </div>
+          <section id="ownerOperations" class="owner-operations" aria-labelledby="ownerOperationsTitle" hidden>
+            <div class="owner-summary-heading">
+              <div>
+                <h2 id="ownerOperationsTitle">Operación de hoy</h2>
+                <p id="ownerToday" class="muted"></p>
+              </div>
+              <a class="btn-ghost" href="#reservas">Ir a Reservas</a>
+            </div>
+            <div class="owner-summary-metrics">
+              <article class="card pad"><span>Entradas hoy</span><strong id="ownerArrivals">0</strong></article>
+              <article class="card pad"><span>Salidas hoy</span><strong id="ownerDepartures">0</strong></article>
+              <article class="card pad"><span>Reservas pendientes</span><strong id="ownerPending">0</strong><small>Por confirmar o cobrar</small></article>
+            </div>
+            <section class="card pad owner-movements-card" aria-labelledby="ownerMovementsTitle">
+              <h2 id="ownerMovementsTitle">Próximas entradas y salidas</h2>
+              <p class="muted">Hoy y los próximos 6 días</p>
+              <div id="ownerMovements"></div>
+            </section>
+          </section>
           <div id="dashboardOverviewDetails" class="dashboard-overview-details" hidden>
             <section class="card pad" aria-labelledby="dashboardPropertiesTitle">
               <h2 id="dashboardPropertiesTitle">Alojamientos</h2>

@@ -122,6 +122,10 @@ No se usa solo una query “best effort”.
 Cada reserva activa genera locks diarios en `reserva_ocupacion`.
 Si otro usuario intenta reservar la misma unidad en fechas cruzadas, la transacción falla.
 
+### Inicio y Reservas del propietario
+
+Para el perfil Administrador, **Inicio** reúne disponibilidad, entradas y salidas de hoy, reservas pendientes, movimientos de la próxima semana, alojamientos y actividad reciente de su empresa. **Reservas** concentra el calendario y los filtros; admite el enlace directo `dashboard.html#reservas` y mantiene compatibles los enlaces anteriores al calendario.
+
 ### Calendario según el perfil
 
 | Rol | Al abrir el calendario | Otras vistas y acciones |

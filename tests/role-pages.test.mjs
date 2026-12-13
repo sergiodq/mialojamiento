@@ -576,3 +576,51 @@ test('a room can be deactivated once its stays are cancelled or have checked out
     assert.deepEqual(globalThis.__rolePage.writes.map(({path,data})=>[path,data.activa]),[['propiedades/pa/unidades/u1',false]]);
   } finally {dom.window.close();}
 });
+test('owner Inicio summarizes only company stays; Reservas opens the operational calendar', async () => {
+  const actor = {...support,rol:'admin',empresa_id:'a'};
+  const due = {...reservation,id:'pay',cliente:'Huésped pendiente',estado:'pendiente de pago'};
+  const cancelled = {...reservation,id:'cancel',cliente:'Huésped cancelado',estado:'cancelada'};
+  const maintenance = {...reservation,id:'repair',cliente:'Pintura',estado:'mantenimiento'};
+  const other = {...reservation,id:'other',cliente:'Otra empresa',empresa_id:'b',propiedad_id:'pb'};
+  const dom = await openPage('dashboard.html','dashboard.js','',actor,{extraReservations:[due,cancelled,maintenance,other]});
+  try {
+    const {document} = dom.window;
+    const overview=document.querySelector('#dashboardOverview');
+    const calendar=document.querySelector('#regularDashboardSection');
+    const ownerHome=document.querySelector('#ownerOperations');
+    const sidebarReservations=document.querySelector('#sidebar a[href="dashboard.html#reservas"]');
+    assert.ok(sidebarReservations);
+    assert.equal(overview.hidden,false);
+    assert.equal(calendar.hidden,true);
+    assert.equal(ownerHome.hidden,false);
+    assert.equal(document.querySelector('#topbar h2').textContent,'Inicio');
+    assert.equal(document.querySelector('#ownerArrivals').textContent,'2');
+    assert.equal(document.querySelector('#ownerDepartures').textContent,'0');
+    assert.equal(document.querySelector('#ownerPending').textContent,'1');
+    assert.match(document.querySelector('#ownerMovements').textContent,/Huésped pendiente/);
+    assert.doesNotMatch(document.querySelector('#ownerMovements').textContent,/cancelado|Pintura|Otra empresa/i);
+
+    const waitHash = () => new Promise(resolve=>setTimeout(resolve,20));
+    dom.window.location.hash='#reservas'; await waitHash();
+    assert.equal(overview.hidden,true);
+    assert.equal(calendar.hidden,false);
+    assert.equal(sidebarReservations.getAttribute('aria-current'),'page');
+    assert.equal(document.querySelector('#topbar h2').textContent,'Reservas');
+    assert.ok(document.querySelector('#planningBoard [data-reservation-detail=ra]'));
+    dom.window.location.hash='#calendario'; await waitHash();
+    assert.equal(calendar.hidden,false);
+    dom.window.location.hash='#inicio'; await waitHash();
+    assert.equal(overview.hidden,false);
+  } finally {dom.window.close();}
+});
+
+test('owner Inicio keeps its summary and onboarding link even when inventory is empty',async()=>{
+  const actor={...support,rol:'admin',empresa_id:'a'};
+  const dom=await openPage('dashboard.html','dashboard.js','',actor,{emptyInventory:true});
+  try {
+    assert.equal(document.querySelector('#ownerOperations').hidden,false);
+    assert.equal(document.querySelector('#dashboardEmpty').hidden,false);
+    assert.equal(document.querySelector('#ownerPending').textContent,'0');
+    assert.equal(document.querySelector('#dashboardEmptyAction').getAttribute('href'),'propiedades.html');
+  } finally {dom.window.close();}
+});

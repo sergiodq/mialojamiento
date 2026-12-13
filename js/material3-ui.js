@@ -28,9 +28,11 @@ function normalizeLabel(label = '') {
 export function isMobileNavItemActive(item, currentHref = '', currentHash = '') {
   const target = normalizeHref(item?.href || '');
   const current = normalizeHref(currentHref || '');
+  if (item?.label === 'Reservas' && current === 'nueva_reserva.html') return true;
   if (target !== current) return false;
-  if (item?.label === 'Calendario') return ['#planningBoard', '#calendario'].includes(currentHash);
-  if (item?.label === 'Inicio' && current === 'dashboard.html') return !['#planningBoard', '#calendario'].includes(currentHash);
+  const isCalendar = ['#planningBoard', '#calendario', '#reservas'].includes(currentHash);
+  if (['Calendario', 'Reservas'].includes(item?.label)) return isCalendar;
+  if (item?.label === 'Inicio' && current === 'dashboard.html') return !isCalendar;
   return true;
 }
 
@@ -41,6 +43,7 @@ export function buildMobileNavModel(links = [], currentHref = '') {
   }));
   const byLabel = (name) => normalized.find(item => normalizeLabel(item.label) === name);
   const dashboard = byLabel('inicio') || byLabel('dashboard');
+  const reservations = byLabel('reservas');
   const properties = byLabel('alojamientos') || byLabel('propiedades');
   const users = byLabel('usuarios');
   const newReservation = byLabel('nueva reserva');
@@ -49,7 +52,8 @@ export function buildMobileNavModel(links = [], currentHref = '') {
   // En celulares y tablets, Usuarios queda en el extremo izquierdo.
   if (users) primary.push({ label: 'Usuarios', href: users.href, icon: 'group' });
   if (dashboard) primary.push({ label: 'Inicio', href: dashboard.href, icon: 'home' });
-  if (dashboard) primary.push({ label: 'Calendario', href: `${normalizeHref(dashboard.href)}#planningBoard`, icon: 'calendar_month' });
+  if (reservations) primary.push({ label: 'Reservas', href: reservations.href, icon: 'calendar_month' });
+  else if (dashboard) primary.push({ label: 'Calendario', href: `${normalizeHref(dashboard.href)}#planningBoard`, icon: 'calendar_month' });
   if (properties) primary.push({ label: 'Alojamientos', href: properties.href, icon: 'apartment' });
   return {
     primary,
@@ -147,7 +151,7 @@ function renderAdaptiveChrome(session) {
   const iconFor = { 'dashboard.html':'home', 'usuarios.html':'group', 'propiedades.html':'apartment', 'nueva_reserva.html':'add' };
   sidebar.querySelectorAll('.nav-link').forEach(link => {
     const icon = link.querySelector('.nav-icon');
-    if (icon && !icon.querySelector('svg')) icon.replaceChildren(createIcon(iconFor[normalizeHref(link.getAttribute('href'))]));
+    if (icon && !icon.querySelector('svg')) icon.replaceChildren(createIcon(link.getAttribute('href')?.endsWith('#reservas') ? 'calendar_month' : iconFor[normalizeHref(link.getAttribute('href'))]));
     link.setAttribute('aria-label', links.find(item => item.href === link.getAttribute('href'))?.label || 'Navegar');
     if (link.classList.contains('active')) link.setAttribute('aria-current','page');
   });
