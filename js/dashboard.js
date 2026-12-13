@@ -955,6 +955,7 @@ function applyFilters(options) {
 
 let plannerLoadVersion = 0;
 let ownerInventoryPromise = null;
+let ownerInventoryData = null;
 const ownerRangeCache = new Map();
 const OWNER_CACHE_MS = 60_000;
 let ownerFallback = null;
@@ -991,9 +992,7 @@ function withinOwnerWindow(item, range) {
     (range.includeDeparturesOnStart ? item.fecha_fin >= range.startISO : item.fecha_fin > range.startISO);
 }
 
-async function getOwnerReservationWindow(range) {
-  const now = Date.now();
-  const key = `${range.startISO}/${range.endISO}/${range.includeDeparturesOnStart}`;
+function findOwnerReservationWindow(range, now = Date.now()) {
   for (const [id, entry] of ownerRangeCache) {
     if (entry.expires <= now) {
       ownerRangeCache.delete(id);
@@ -1003,8 +1002,15 @@ async function getOwnerReservationWindow(range) {
     const covers = saved.endISO >= range.endISO &&
       (saved.startISO < range.startISO || (saved.startISO === range.startISO &&
         (saved.includeDeparturesOnStart || !range.includeDeparturesOnStart)));
-    if (covers) return (await entry.promise).filter(item => withinOwnerWindow(item, range));
+    if (covers) return entry;
   }
+}
+
+async function getOwnerReservationWindow(range) {
+  const now = Date.now();
+  const cached = findOwnerReservationWindow(range, now);
+  if (cached) return (await cached.promise).filter(item => withinOwnerWindow(item, range));
+  const key = `${range.startISO}/${range.endISO}/${range.includeDeparturesOnStart}`;
 
   // During index build, keep the panel working. Reuse the full result briefly,
   // then retry the optimized query instead of reloading history on each click.
@@ -1024,11 +1030,12 @@ async function getOwnerReservationWindow(range) {
       return (await ownerFallback.promise).filter(item => withinOwnerWindow(item, range));
     }
   })();
-  const entry = {range,promise,expires:now + OWNER_CACHE_MS};
+  const entry = {range,promise,expires:now + OWNER_CACHE_MS,items:null};
   ownerRangeCache.set(key,entry);
   if (ownerRangeCache.size > 6) ownerRangeCache.delete(ownerRangeCache.keys().next().value);
   try {
-    return await promise;
+    entry.items = await promise;
+    return entry.items;
   } catch (error) {
     if (ownerRangeCache.get(key) === entry) ownerRangeCache.delete(key);
     throw error;
@@ -1048,7 +1055,10 @@ async function loadData(version, options) {
     return { items, entries };
   });
   if (owner && !ownerInventoryPromise) {
-    ownerInventoryPromise = inventory().catch(error => {
+    ownerInventoryPromise = inventory().then(data => {
+      ownerInventoryData = data;
+      return data;
+    }).catch(error => {
       ownerInventoryPromise = null;
       throw error;
     });
@@ -1058,6 +1068,12 @@ async function loadData(version, options) {
     owner ? ownerInventoryPromise : inventory()
   ]);
   if (version !== plannerLoadVersion) return;
+  renderDashboardData(allReservations, { items, entries: unitsEntries }, options);
+}
+
+function renderDashboardData(allReservations, { items, entries: unitsEntries }, options) {
+  const globalConsultation = canReadGlobally(currentProfile);
+  const owner = isAdmin(currentProfile);
   properties = items;
   unitsCache.clear();
   unitsEntries.forEach(([propertyId, units]) => unitsCache.set(propertyId, units));
@@ -1083,13 +1099,22 @@ async function refreshPlanner(errorMessage = 'No pudimos cargar las reservas.', 
   const feedback = qs('#plannerLoadFeedback');
   const retry = qs('#plannerRetry');
   if (retry) retry.hidden = true;
-  if (isAdmin(currentProfile)) {
-    dashboardDataReady = false;
-    updateDashboardContent();
-  }
-  if (feedback) feedback.textContent = 'Cargando reservas…';
   try {
-    await loadData(version, options);
+    const owner = isAdmin(currentProfile);
+    const range = owner && ownerReservationWindow();
+    const cached = owner && findOwnerReservationWindow(range);
+    if (cached?.items && ownerInventoryData) {
+      // Render the requested view from fresh local data without hiding it
+      // or showing a loading message between two taps on the menu.
+      renderDashboardData(cached.items.filter(item => withinOwnerWindow(item, range)), ownerInventoryData, options);
+    } else {
+      if (owner) {
+        dashboardDataReady = false;
+        updateDashboardContent();
+      }
+      if (feedback) feedback.textContent = 'Cargando reservas…';
+      await loadData(version, options);
+    }
     if (version !== plannerLoadVersion) return;
     if (feedback) feedback.textContent = '';
   } catch (error) {

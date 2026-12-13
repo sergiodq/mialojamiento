@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve, sep, extname } from 'node:path';
@@ -34,6 +35,38 @@ const helper=(await readFile(resolve(root,'js/app-helpers.js'),'utf8'))
   .replace('export async function requireAuth(', 'async function requireAuthProduction(') +
   '\nexport async function requireAuth({roles,pageKey}={}) { const actor=globalThis.qaActor; if(roles && !roles.includes(actor.rol)){ location.replace("login.html"); return null; } if (document.querySelector("#sidebar")) renderSidebar(actor,pageKey); return actor; }';
 const lodging=[{osm_type:'way',osm_id:900001,place_id:900001,lat:'-31.4254',lon:'-64.4936',category:'tourism',type:'hotel',name:'Posada del Valle y Centro de Convenciones',display_name:'Posada del Valle, Avenida Libertad, Villa Carlos Paz, Córdoba, Argentina',address:{road:'Avenida Libertad',house_number:'125',city:'Villa Carlos Paz',state:'Córdoba'},extratags:{website:'https://example.invalid/alojamiento',phone:'+543510000000'}}];
+async function mobileDashboardNavigation(page, owner) {
+   const menu = page.locator('.m3-bottom-nav');
+   if (!(await menu.isVisible())) return;
+   const calendar = menu.getByRole('link', {name: owner ? 'Reservas' : 'Calendario', exact:true});
+   const home = menu.getByRole('link', {name:'Inicio', exact:true});
+   const agenda = page.locator('#dashboardCalendarContent');
+   const summary = page.locator('#dashboardOverviewDetails');
+   await page.evaluate(() => { window.qaMenuDocument = true; });
+   await calendar.click();
+   await agenda.waitFor();
+   await home.click();
+   await summary.waitFor();
+   assert.equal(await page.evaluate(() => window.qaMenuDocument), true, 'Volver a Inicio no recarga el documento');
+   assert.equal(await home.getAttribute('aria-current'), 'page');
+   await page.evaluate(() => {
+     const target = document.querySelector('#dashboardCalendarContent');
+     window.qaMenuHides = [];
+     new MutationObserver(records => window.qaMenuHides.push(...records.filter(r=>r.oldValue!==null)))
+       .observe(target,{attributes:true,attributeFilter:['hidden'],attributeOldValue:true});
+   });
+   await calendar.click();
+   await agenda.waitFor();
+   assert.equal(await calendar.getAttribute('aria-current'), 'page');
+   assert.equal(await page.evaluate(() => window.qaMenuHides.length), 0, 'Un calendario ya cargado no debe ocultarse al volver');
+   assert.equal(new URL(page.url()).hash, owner ? '#reservas' : '#calendario', 'El enlace no desplaza a un ancla del contenido');
+   await page.goBack();
+   await summary.waitFor();
+   assert.equal(await home.getAttribute('aria-current'), 'page');
+   await page.goForward();
+   await agenda.waitFor();
+   assert.equal(await calendar.getAttribute('aria-current'), 'page');
+}
 const scenarios=[
  ['directorio','/','#destination','superadmin'],
  ['resultados','/','#destination','superadmin',async page=>{
@@ -47,6 +80,8 @@ const scenarios=[
  ['ingreso','/login.html','#login_email','admin'],
  ['activacion','/login.html?mode=register','#register_email','admin'],
  ['recuperar','/login.html?mode=reset','#reset_email','admin'],
+ ['menu-propietario','/dashboard.html#inicio','#dashboardProperties .property-summary-card','admin',page=>mobileDashboardNavigation(page,true)],
+ ['menu-superadmin','/dashboard.html#inicio','#dashboardProperties .property-summary-card','superadmin',page=>mobileDashboardNavigation(page,false)],
  ['inicio','/dashboard.html#inicio','#dashboardProperties .property-summary-card','admin'],
  ['agenda','/dashboard.html#reservas','#planningBoard','admin'],
  ['calendario-global','/dashboard.html#calendario','.planning-global-day-link','superadmin'],

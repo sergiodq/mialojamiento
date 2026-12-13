@@ -43,8 +43,8 @@ test('dashboard reservation target keeps its planning hash distinct from Inicio'
     { label: 'Dashboard', href: 'dashboard.html' },
     { label: 'Nueva reserva', href: 'nueva_reserva.html' }
   ], 'dashboard.html');
-  assert.equal(model.primary.find(item => item.label === 'Inicio').href, 'dashboard.html');
-  assert.equal(model.primary.find(item => item.label === 'Calendario').href, 'dashboard.html#planningBoard');
+  assert.equal(model.primary.find(item => item.label === 'Inicio').href, 'dashboard.html#inicio');
+  assert.equal(model.primary.find(item => item.label === 'Calendario').href, 'dashboard.html#calendario');
 });
 
 test('only one dashboard destination is active at a time', () => {
@@ -62,7 +62,7 @@ test('support can navigate to reservations without gaining a creation action', (
     {label:'Usuarios',href:'usuarios.html'},
     {label:'Propiedades',href:'propiedades.html'}
   ], 'dashboard.html');
-  assert.ok(model.primary.some(item=>item.href==='dashboard.html#planningBoard'));
+  assert.ok(model.primary.some(item=>item.href==='dashboard.html#calendario'));
   assert.equal(model.fab,null);
 });
 

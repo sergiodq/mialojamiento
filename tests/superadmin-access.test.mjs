@@ -64,7 +64,7 @@ test('superadmin can create reservations and support only has global consultatio
   assert.equal(helpers.canReadProperties(support),true);
   assert.equal(helpers.canAccessProperty(support,{id:'pb',empresa_id:'b'}),true);
   assert.equal(helpers.canAccessReservation(support,{propiedad_id:'pb',empresa_id:'b'}),true);
-  assert.deepEqual(helpers.getNavItems(support).map(x=>x.href),['dashboard.html','usuarios.html','propiedades.html']);
+  assert.deepEqual(helpers.getNavItems(support).map(x=>x.href),['dashboard.html#inicio','usuarios.html','propiedades.html']);
 });
 test('admin cannot assign support or edit support accounts',()=>{
   assert.throws(()=>build(admin,null,'soporte'),/superadmin/i);

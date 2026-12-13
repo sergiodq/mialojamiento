@@ -585,7 +585,7 @@ export function canAccessReservation(profile, reserva) {
 
 export function getNavItems(profile) {
   return [
-    { key: 'dashboard', label: 'Inicio', href: isAdmin(profile) ? 'dashboard.html#inicio' : 'dashboard.html', show: true, icon: '⌂' },
+    { key: 'dashboard', label: 'Inicio', href: 'dashboard.html#inicio', show: true, icon: '⌂' },
     { key: 'reservas', label: 'Reservas', href: 'dashboard.html#reservas', show: isAdmin(profile), icon: 'R' },
     { key: 'usuarios', label: 'Usuarios', href: 'usuarios.html', show: canReadUsers(profile), icon: 'U' },
     { key: 'propiedades', label: 'Alojamientos', href: 'propiedades.html', show: canReadProperties(profile), icon: 'P' },
