@@ -286,6 +286,7 @@ function buildRoomRow({ property, unit = null, legacyLabel = '' }, scopedReserva
     unitId: unit?.id || '',
     unitKey: unit?.id || legacyKey,
     label: prettyName || legacyLabel || 'Unidad',
+    displayName: unit?.nombre || legacyLabel || code || 'Habitación',
     code: unit?.codigo || '',
     subtitle: subtitleBits.join(' · ') || 'Sin detalle cargado',
     capacity: Number(unit?.capacidad_max || 0),
@@ -627,7 +628,7 @@ function renderMobileMonth(group, dates) {
 }
 
 
-function renderOwnerMobileDay(group, date) {
+function renderPropertyMobileDay(group, date) {
   const iso = dateToISO(date);
   const filtered = activeFiltersExist();
   const rows = group.rows.map(row => {
@@ -637,10 +638,11 @@ function renderOwnerMobileDay(group, date) {
       row.isManual ? 'Sin ficha de habitación' : 'Libre';
     return `<li class="owner-day-room">
       <div class="owner-day-room-title">
-        <strong>${escapeHtml(row.label)}</strong>
+        <strong>${escapeHtml(row.displayName)}</strong>
         ${availability ? `<span class="owner-day-availability">${availability}</span>` : ''}
       </div>
-      ${stays.map(item => `<button type="button" class="owner-day-booking" data-reservation-detail="${escapeHtml(item.id)}">
+      ${stays.map(item => `<button type="button" class="owner-day-booking" data-reservation-detail="${escapeHtml(item.id)}"
+        aria-label="${escapeHtml(`Ver reserva de ${item.cliente || 'Huésped'}, ${item.estado || 'pendiente'}`)}">
         <span>${escapeHtml(item.cliente || 'Reserva')}</span>${reservationStatusBadge(item.estado)}
       </button>`).join('')}
     </li>`;
@@ -680,6 +682,7 @@ function renderPlannerPropertyNavigation(group) {
       }));
     }
     select.value = group?.property.id || '';
+    select.dispatchEvent(new select.ownerDocument.defaultView.Event('m3:sync'));
   }
   const index = plannerGroups.indexOf(group);
   qs('[data-planner-step="-1"]', host).disabled = index <= 0;
@@ -804,8 +807,8 @@ function renderPlanningBoard({ revealToday = false } = {}) {
   }
 
   const propertyLabel = escapeHtml(group.property.nombre || 'Alojamiento');
-  if (isAdmin(currentProfile) && isSmallMobile() && calendarView === 'day') {
-    container.innerHTML = renderOwnerMobileDay(group, visibleDates[0]);
+  if (isSmallMobile() && calendarView === 'day') {
+    container.innerHTML = renderPropertyMobileDay(group, visibleDates[0]);
     return;
   }
   if (calendarView === 'month' && isSmallMobile() && group.rows.length) {

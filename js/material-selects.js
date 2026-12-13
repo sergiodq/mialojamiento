@@ -34,28 +34,30 @@ function build(select) {
   button.className = 'm3-select-trigger';
   button.setAttribute('aria-haspopup','listbox');
   button.setAttribute('aria-expanded','false');
-  button.setAttribute('aria-controls', idFor(select));
+  const panelId = idFor(select);
+  button.setAttribute('aria-controls', panelId + '-listbox');
   select.tabIndex = -1;
   const description = select.getAttribute('aria-describedby');
-  if (description) button.setAttribute('aria-describedby', description);
-  const label = doc.querySelector('label[for="'+select.id+'"]');
-  button.setAttribute('aria-label', label?.textContent.trim() || select.getAttribute('aria-label') || select.name || 'Seleccionar opción');
+  const label = select.labels?.[0];
+  const labelText = label?.textContent.trim() || select.getAttribute('aria-label') || select.name;
+  button.setAttribute('aria-label', labelText || 'Seleccionar opción');
   const valueSpan = doc.createElement('span');
   valueSpan.className = 'm3-select-value';
+  valueSpan.id = panelId + '-value';
+  button.setAttribute('aria-describedby', [valueSpan.id, description].filter(Boolean).join(' '));
   const chevron = doc.createElement('span');
   chevron.className = 'm3-select-chevron';
   chevron.setAttribute('aria-hidden','true');
-  chevron.textContent = '⌄';
+
   button.append(valueSpan,chevron);
   const panel = doc.createElement('div');
   panel.className = 'm3-select-panel';
   panel.hidden = true;
-  panel.setAttribute('role','listbox');
-  panel.id = button.getAttribute('aria-controls');
+  panel.id = panelId;
   const header = doc.createElement('div');
   header.className = 'm3-select-panel-heading';
   const headingText=doc.createElement('strong');
-  headingText.textContent = label?.textContent.trim() || 'Elegí una opción';
+  headingText.textContent = labelText || 'Elegí una opción';
   const close = doc.createElement('button');
   close.type = 'button';
   close.className = 'm3-select-close';
@@ -64,6 +66,9 @@ function build(select) {
   header.append(headingText,close);
   const options = doc.createElement('div');
   options.className = 'm3-select-options';
+  options.id = panelId + '-listbox';
+  options.setAttribute('role','listbox');
+  options.setAttribute('aria-label', headingText.textContent);
   panel.append(header,options);
   host.append(button);
   // El panel va directo al body para evitar stacking contexts de cards,
@@ -115,10 +120,18 @@ function build(select) {
     if (!state.open) return;
     const rect=button.getBoundingClientRect();
     const viewWidth=doc.defaultView.innerWidth || doc.documentElement.clientWidth;
-    const left=Math.max(8,Math.min(rect.left,viewWidth-rect.width-8));
+    const viewHeight=doc.defaultView.innerHeight || doc.documentElement.clientHeight;
+    const width=Math.max(0,Math.min(Math.max(rect.width,220),viewWidth-16));
+    const left=Math.max(8,Math.min(rect.left,viewWidth-width-8));
+    const below=viewHeight-rect.bottom-15;
+    const above=rect.top-15;
+    const wanted=Math.min(400,viewHeight*.60,header.offsetHeight+options.scrollHeight+2);
+    const showAbove=below<wanted && above>below;
+    const limit=Math.max(0,Math.min(400,viewHeight*.60,showAbove?above:below));
     panel.style.setProperty('--m3-menu-left',left+'px');
-    panel.style.setProperty('--m3-menu-top',Math.max(8,rect.bottom+7)+'px');
-    panel.style.setProperty('--m3-menu-width',Math.min(rect.width,viewWidth-16)+'px');
+    panel.style.setProperty('--m3-menu-width',width+'px');
+    panel.style.setProperty('--m3-menu-max-height',limit+'px');
+    panel.style.setProperty('--m3-menu-top',Math.max(8,showAbove ? rect.top-7-panel.offsetHeight : rect.bottom+7)+'px');
   }
   function closePanel(focus=true) {
     if(!state.open)return;
@@ -173,7 +186,7 @@ function build(select) {
     } else if(event.key==='Escape'){
       event.preventDefault();closePanel();
     } else if(event.key==='Tab'){
-      closePanel(false);
+      closePanel();
     }
   });
   button.addEventListener('keydown',event=>{
@@ -183,6 +196,7 @@ function build(select) {
   });
   select.addEventListener('change',sync);
   select.addEventListener('input',sync);
+  select.addEventListener('m3:sync',sync);
   select.addEventListener('invalid',()=>{
     button.classList.add('is-invalid');
     // El select nativo sigue participando en la validación del formulario.

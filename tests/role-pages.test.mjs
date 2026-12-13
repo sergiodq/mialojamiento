@@ -244,10 +244,10 @@ test('iPhone-sized dashboard shows one property and tappable reservation details
   try{
     const doc=dom.window.document;
     doc.querySelector('#viewByProperty').click();
-    assert.equal(doc.querySelectorAll('.planning-board-table.is-day-view').length,1);
+    assert.equal(doc.querySelectorAll('.owner-day-agenda').length,1);
     assert.equal(doc.querySelector('#plannerPropertyNavigation').hidden,true);
-    assert.equal(doc.querySelectorAll('.planning-unit-row').length,1);
-    const action=doc.querySelector('.planning-booking-open[data-reservation-detail="ra"]');
+    assert.equal(doc.querySelectorAll('.owner-day-room').length,1);
+    const action=doc.querySelector('.owner-day-booking[data-reservation-detail="ra"]');
     assert.ok(action,'reservation should be a tappable detail button on phones');
     assert.equal(action.getAttribute('aria-label').includes('Cliente'),true);
     action.click();
@@ -262,7 +262,7 @@ test('mobile support keeps reservation consultation without cancellation',async(
   try{
     dom.window.document.querySelector('#viewByProperty').click();
     const doc=dom.window.document;
-    const action=doc.querySelector('.planning-booking-open');
+    const action=doc.querySelector('.owner-day-booking');
     assert.ok(action);
     action.click();
     assert.equal(doc.querySelector('#plannerReservationDetail').hidden,false);
@@ -455,7 +455,7 @@ test('phone month offers a seven-column overview, opens the touched day, and exp
   try{
     dom.window.document.querySelector('#viewByProperty').click();
     const doc=dom.window.document;
-    assert.ok(doc.querySelector('.planning-board-table.is-day-view'));
+    assert.ok(doc.querySelector('.owner-day-agenda'));
     doc.querySelector('#viewMonthBtn').click();
     assert.equal(doc.querySelector('.planning-board-table'),null);
     assert.equal(doc.querySelectorAll('.planning-mobile-weekdays span').length,7);
@@ -463,7 +463,7 @@ test('phone month offers a seven-column overview, opens the touched day, and exp
     const booked=doc.querySelector('[data-planner-day="'+isoLocal(today)+'"]');
     assert.match(booked.getAttribute('aria-label'),/1 habitación ocupada/);
     booked.click();
-    assert.ok(doc.querySelector('.planning-board-table.is-day-view'));
+    assert.ok(doc.querySelector('.owner-day-agenda'));
     assert.equal(doc.querySelector('#viewDayBtn').getAttribute('aria-pressed'),'true');
     doc.querySelector('[data-reservation-detail="ra"]').click();
     assert.match(doc.querySelector('[role="dialog"]').textContent,/Cliente/);
@@ -714,4 +714,17 @@ test('owner user list uses concise access columns without company internals', as
     assert.equal(doc.querySelector('th[hidden]'),null);
     assert.doesNotMatch(rows.textContent,/Ámbito|Cuenta activada/);
   } finally {dom.window.close();}
+});
+
+test('superadmin mobile day by property renders clean room cards and opens the same reservation detail',async()=>{
+  const dom=await openPage('dashboard.html','dashboard.js','#calendario',{...support,rol:'superadmin'},{mobile:true});
+  try{
+    const doc=dom.window.document;
+    doc.querySelector('#viewByProperty').click();
+    doc.querySelector('#viewDayBtn').click();
+    assert.equal(doc.querySelector('.planning-board-table'),null);
+    assert.ok(doc.querySelector('.owner-day-room'));
+    doc.querySelector('.owner-day-booking[data-reservation-detail="ra"]').click();
+    assert.match(doc.querySelector('[role=dialog]').textContent,/Cliente/);
+  }finally{dom.window.close();}
 });

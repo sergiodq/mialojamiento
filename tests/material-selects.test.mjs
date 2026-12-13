@@ -132,3 +132,29 @@ test('proper names, acronyms and accents retain their original spelling',()=>{
   assert.equal(formatSelectDisplayLabel('SAP B1'),'SAP B1');
   assert.equal(formatSelectDisplayLabel(''), '');
 });
+
+test('application uses the Material theme and property picker without native popup',async()=>{
+  for(const page of ['dashboard','login','nueva_reserva','nuevo_usuario','propiedades','unidades','usuarios']){
+    const html=await readFile(new URL('../'+page+'.html',import.meta.url),'utf8');
+    assert.match(html,/<body class="[^"]*\bmaterial-app-shell\b/);
+    assert.ok(html.indexOf('css/material-app-shell.css') > html.indexOf('css/controles.css'));
+    if(page==='dashboard') assert.doesNotMatch(html,/<select id="plannerPropertySelect"[^>]*data-native-select/);
+  }
+});
+
+test('programmatic changes sync the Material trigger without dispatching a user change',()=>{
+  const dom=setup('<select id="property" aria-label="Elegir alojamiento"><option value="a">A</option><option value="b">B</option></select>');
+  try{
+    const doc=dom.window.document;
+    const select=doc.querySelector('#property');
+    let changes=0;
+    select.addEventListener('change',()=>changes++);
+    select.value='b';
+    select.dispatchEvent(new dom.window.Event('m3:sync'));
+    assert.equal(doc.querySelector('.m3-select-value').textContent,'B');
+    assert.equal(changes,0);
+    doc.querySelector('.m3-select-trigger').click();
+    assert.match(doc.querySelector('.m3-select-panel-heading').textContent,/Elegir alojamiento/);
+    assert.equal(doc.querySelector('[role=option][aria-selected=true] span').textContent,'B');
+  }finally{dom.window.close();}
+});
