@@ -20,6 +20,9 @@ test('Material select displays modern options and preserves native selected valu
     select.addEventListener('change',()=>changes++);
     const trigger=doc.querySelector('.m3-select-trigger');
     assert.ok(trigger);
+    assert.equal(select.getAttribute('aria-hidden'),'true');
+    doc.querySelector('label').click();
+    assert.equal(doc.activeElement,trigger);
     assert.match(trigger.textContent,/Elegir/);
     trigger.click();
     assert.equal(trigger.getAttribute('aria-expanded'),'true');

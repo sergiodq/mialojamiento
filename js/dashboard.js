@@ -628,22 +628,33 @@ function renderMobileMonth(group, dates) {
 }
 
 
+function guestLabelInList(item, propertyName) {
+  const name = item.cliente || 'Reserva';
+  const demoPrefix = 'DEMO · ';
+  // La carga DEMO concatenó el alojamiento al huésped. Solo se abrevia esa etiqueta en listados.
+  if (!name.startsWith(demoPrefix) || !propertyName?.startsWith(demoPrefix)) return name;
+  const suffix = ' · ' + propertyName.slice(demoPrefix.length);
+  return name.endsWith(suffix) && name.length > demoPrefix.length + suffix.length
+    ? name.slice(0, -suffix.length)
+    : name;
+}
+
 function renderPropertyMobileDay(group, date) {
   const iso = dateToISO(date);
   const filtered = activeFiltersExist();
   const rows = group.rows.map(row => {
     const stays = row.reservations.filter(item => reservationTouchesDay(item, iso));
     const availability = row.isInactive || !group.property.activo ? 'No se puede reservar' :
-      filtered ? '' : stays.some(isActiveReservation) ? 'No disponible' :
-      row.isManual ? 'Sin ficha de habitación' : 'Libre';
+      row.isManual ? 'Sin ficha de habitación' :
+      filtered || stays.some(isActiveReservation) ? '' : 'Libre';
     return `<li class="owner-day-room">
       <div class="owner-day-room-title">
         <strong>${escapeHtml(row.displayName)}</strong>
         ${availability ? `<span class="owner-day-availability">${availability}</span>` : ''}
       </div>
       ${stays.map(item => `<button type="button" class="owner-day-booking" data-reservation-detail="${escapeHtml(item.id)}"
-        aria-label="${escapeHtml(`Ver reserva de ${item.cliente || 'Huésped'}, ${item.estado || 'pendiente'}`)}">
-        <span>${escapeHtml(item.cliente || 'Reserva')}</span>${reservationStatusBadge(item.estado)}
+        aria-label="${escapeHtml(`Ver reserva de ${guestLabelInList(item, group.property.nombre)}, ${item.estado || 'pendiente'}`)}">
+        <span>${escapeHtml(guestLabelInList(item, group.property.nombre))}</span>${reservationStatusBadge(item.estado)}
       </button>`).join('')}
     </li>`;
   }).join('');
@@ -690,8 +701,8 @@ function renderPlannerPropertyNavigation(group) {
 }
 
 function renderGlobalBooking(item) {
-  const client = item.cliente || 'Reserva';
   const property = item.propiedad_nombre || properties.find(prop => prop.id === item.propiedad_id)?.nombre || 'Sin alojamiento identificado';
+  const client = guestLabelInList(item, property);
   const status = item.estado || 'pendiente';
   return `<button type="button" class="planning-global-booking status-${reservationStatusClass(status)}"
       data-reservation-detail="${escapeHtml(item.id)}"
@@ -1163,7 +1174,8 @@ function openPlannerReservationDetail(reservationId) {
   const item = reservations.find(reservation => reservation.id === reservationId);
   const modal = qs('#plannerReservationDetail');
   if (!item || !modal) return;
-  const status = escapeHtml(item.estado || 'pendiente');
+  const status = item.estado || 'pendiente';
+  const statusLabel = escapeHtml(status.charAt(0).toLocaleUpperCase('es-AR') + status.slice(1));
   const client = escapeHtml(item.cliente || 'Reserva');
   const canCancel = canCreateReservations(currentProfile) && item.estado !== 'cancelada';
   const owner = isAdmin(currentProfile);
@@ -1179,17 +1191,15 @@ function openPlannerReservationDetail(reservationId) {
         </div>
         <button type="button" class="planner-reservation-detail-close" data-close-reservation-detail aria-label="Cerrar detalle">×</button>
       </div>
-      <span class="planner-reservation-detail-status status-${reservationStatusClass(item.estado)}">${status}</span>
+      <span class="planner-reservation-detail-status status-${reservationStatusClass(item.estado)}">${statusLabel}</span>
       <dl class="planner-reservation-detail-grid">
         <div><dt>Alojamiento</dt><dd>${escapeHtml(item.propiedad_nombre || properties.find(property => property.id === item.propiedad_id)?.nombre || '—')}</dd></div>
         <div><dt>Habitación</dt><dd>${escapeHtml(item.unidad_nombre || item.unidad || '—')}</dd></div>
         <div><dt>${isAdmin(currentProfile) ? 'Entrada' : 'Check-in'}</dt><dd>${escapeHtml(formatDate(item.fecha_inicio))}</dd></div>
         <div><dt>${isAdmin(currentProfile) ? 'Salida' : 'Check-out'}</dt><dd>${escapeHtml(formatDate(item.fecha_fin))}</dd></div>
         <div><dt>Huéspedes</dt><dd>${Number(item.huespedes || 0)}</dd></div>
-        <div><dt>Estado</dt><dd>${status}</dd></div>
       </dl>
       <div class="planner-reservation-detail-actions">
-        ${owner ? '' : '<button type="button" class="btn-ghost" data-close-reservation-detail>Cerrar</button>'}
         <a class="btn" href="nueva_reserva.html?id=${encodeURIComponent(item.id)}">${owner ? 'Editar reserva' : isSoporte(currentProfile) ? 'Ver / notas' : 'Ver / editar'}</a>
         ${canCancel ? `<button type="button" class="btn-ghost planning-detail-cancel" data-cancel-detail-reservation="${escapeHtml(item.id)}" data-cliente="${client}">Cancelar reserva</button>` : ''}
       </div>

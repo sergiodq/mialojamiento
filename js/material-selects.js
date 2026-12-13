@@ -76,6 +76,12 @@ function build(select) {
   doc.body.appendChild(panel);
   select.insertAdjacentElement('afterend',host);
   select.classList.add('m3-native-select');
+  select.setAttribute('aria-hidden','true');
+  label?.addEventListener('click',event=>{
+    if (event.target.closest('a,button,input,select')) return;
+    event.preventDefault();
+    button.focus();
+  });
   const state={select,host,button,panel,options,valueSpan,close,open:false};
   INSTANCES.set(select,state);
   function sync() {

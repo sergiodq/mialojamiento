@@ -145,11 +145,6 @@ body.material-app-shell #plannerPropertyNavigation {
 }
 body.material-app-shell #plannerPropertyNavigation[hidden] { display: none !important; }
 body.material-app-shell #plannerPropertyNavigation .m3-select-trigger { padding: 7px 10px; }
-body.material-app-shell #plannerPropertyNavigation .m3-select-value {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
 body.material-app-shell #plannerPropertyNavigation > button {
   min-inline-size: 48px;
   padding-inline: 0 !important;
@@ -254,4 +249,33 @@ body.material-app-shell :is(.m3-datetime-close,.planner-reservation-detail-close
 body.material-app-shell .planning-detail-cancel {
   background: var(--dp-mat-error-fill) !important;
   color: var(--dp-mat-error) !important;
+}
+
+/* El selector ya nombra el alojamiento; el título permanece para lectores de pantalla. */
+body.material-app-shell #dashboardCalendarContent .planner-titleblock:has(#plannerPropertyNavigation:not([hidden])) > #plannerPropertyTitle {
+  position: absolute !important;
+  inline-size: 1px !important;
+  block-size: 1px !important;
+  overflow: hidden !important;
+  clip-path: inset(50%);
+  white-space: nowrap !important;
+}
+
+@media (max-width: 839px) {
+  /* Inicio y Calendario ya tienen su lugar en la barra inferior. Actividad sigue arriba. */
+  body.material-app-shell.dashboard-page:has(.m3-bottom-nav > [data-m3-label="Inicio"]):has(.m3-bottom-nav > [data-m3-label="Calendario"])
+    #dashboardViews > :is([data-dashboard-view="inicio"],[data-dashboard-view="calendario"]) {
+    display: none !important;
+  }
+  body.material-app-shell.dashboard-page:has(.m3-bottom-nav > [data-m3-label="Inicio"]):has(.m3-bottom-nav > [data-m3-label="Calendario"])
+    #dashboardViews {
+    width: fit-content;
+    margin-inline-start: auto;
+    margin-block-end: 8px;
+    background: transparent !important;
+  }
+  body.material-app-shell.dashboard-page:has(.m3-bottom-nav > [data-m3-label="Inicio"]):has(.m3-bottom-nav > [data-m3-label="Calendario"])
+    #dashboardViews:not(:has([data-dashboard-view="actividad"]:not([hidden]))) {
+    display: none !important;
+  }
 }

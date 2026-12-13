@@ -728,3 +728,33 @@ test('superadmin mobile day by property renders clean room cards and opens the s
     assert.match(doc.querySelector('[role=dialog]').textContent,/Cliente/);
   }finally{dom.window.close();}
 });
+
+test('day cards omit duplicate DEMO accommodation names without altering full records or occupancy',async()=>{
+  const dom=await openPage('dashboard.html','dashboard.js','#calendario',{...support,rol:'superadmin'},{mobile:true,
+    extraProperties:[{...property,id:'demo',nombre:'DEMO · Cabañas del Bosque'}],
+    extraUnits:{'propiedades/demo/unidades':[{...unit,id:'b1',nombre:'Cabaña 101'},{...unit,id:'b2',nombre:'Cabaña 102'}]},
+    extraReservations:[
+      {...reservation,id:'demo-active',propiedad_id:'demo',unidad_id:'b1',cliente:'DEMO · Ana · Cabañas del Bosque'},
+      {...reservation,id:'demo-cancel',propiedad_id:'demo',unidad_id:'b2',cliente:'Demo Ana · Apellido',estado:'cancelada'},
+    ],
+  });
+  try{
+    const doc=dom.window.document;
+    doc.querySelector('#viewByProperty').click();
+    const picker=doc.querySelector('#plannerPropertySelect');
+    picker.value='demo'; picker.dispatchEvent(new dom.window.Event('change',{bubbles:true}));
+    doc.querySelector('#viewDayBtn').click();
+    const active=doc.querySelector('[data-reservation-detail="demo-active"]');
+    assert.match(active.textContent,/DEMO · Ana/);
+    assert.doesNotMatch(active.textContent,/Cabañas del Bosque/);
+    assert.doesNotMatch(active.closest('.owner-day-room').textContent,/No disponible|Libre/);
+    const cancelled=doc.querySelector('[data-reservation-detail="demo-cancel"]');
+    assert.match(cancelled.textContent,/Demo Ana · Apellido/);
+    assert.match(cancelled.closest('.owner-day-room').textContent,/Libre/);
+    active.click();
+    assert.equal(doc.querySelector('#plannerReservationDetailTitle').textContent,'DEMO · Ana · Cabañas del Bosque');
+    assert.equal(doc.querySelector('#plannerReservationDetail .planner-reservation-detail-status').textContent,'Confirmada');
+    assert.ok(![...doc.querySelectorAll('#plannerReservationDetail dt')].some(label=>label.textContent==='Estado'));
+    assert.equal(globalThis.__rolePage.writes.length,0);
+  }finally{dom.window.close();}
+});
