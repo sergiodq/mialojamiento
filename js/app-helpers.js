@@ -596,6 +596,7 @@ export function getNavItems(profile) {
 export function renderSidebar(profile, currentPage = 'dashboard') {
   const container = qs('#sidebar');
   if (!container) return;
+  document.body.classList.toggle('owner-app', isAdmin(profile));
 
   const activeKey = isAdmin(profile) && currentPage === 'nueva-reserva' ? 'reservas' : currentPage;
   const navItems = getNavItems(profile)

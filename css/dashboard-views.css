@@ -452,3 +452,23 @@
   .owner-summary-metrics article { padding: 9px; }
   .owner-summary-metrics span { font-size: .75rem; }
 }
+
+/* El cuaderno: tareas de hoy, luego el resumen. */
+.owner-notebook .owner-operations { margin-block: 3px 22px; }
+.owner-notebook .owner-summary-heading { align-items: end; margin-bottom: 12px; }
+.owner-notebook .owner-summary-heading h2 { font-size: clamp(1.35rem,3vw,1.8rem); }
+.owner-notebook .owner-daily-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.owner-notebook .owner-daily-actions a { min-height: 44px; }
+.owner-notebook .owner-daily-actions a[hidden], .owner-notebook #ownerUpcoming[hidden] { display: none !important; }
+.owner-notebook .owner-summary-metrics { margin-top: 12px; }
+.owner-notebook .owner-movements-card { margin: 0; }
+.owner-notebook .owner-movements-card summary { cursor: pointer; color: #861b41; min-height: 44px; padding-block: 10px; }
+.owner-notebook :is(#ownerUpcoming,.owner-more-today) { margin-top: 6px; border-top: 1px solid #e8edf5; }
+.owner-notebook .owner-movement-list li span.owner-movement-date {
+  padding: 4px 8px; border-radius: 8px; color: #26314b; background: #edf0f7;
+}
+.owner-notebook .owner-movement-list li span.is-arrival { background: #e1f5ee; color: #135742; }
+@media (max-width: 550px) {
+  .owner-notebook .owner-daily-actions { width: 100%; }
+  .owner-notebook .owner-daily-actions a { flex: 1 1 auto; text-align: center; }
+}

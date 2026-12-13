@@ -10,7 +10,7 @@ const change = (window, control, value) => {
   control.dispatchEvent(new window.Event('change', { bubbles: true }));
 };
 
-test('formulario móvil muestra ocupación antes de guardar y recalcula al cambiar fechas', async () => {
+test('asistente de propietario en PC muestra disponibilidad antes de cargar al huésped', async () => {
   const [html, page, helper, wizard] = await Promise.all([
     read('../nueva_reserva.html'), read('../js/nueva-reserva.js'),
     read('../js/app-helpers.js'), read('../js/reservation-wizard.js')
@@ -18,7 +18,7 @@ test('formulario móvil muestra ocupación antes de guardar y recalcula al cambi
   const dom = new JSDOM(html, {url:'https://example.test/nueva_reserva.html', runScripts:'outside-only'});
   const {window} = dom;
   const {document} = window;
-  window.matchMedia = () => ({matches:true});
+  window.matchMedia = () => ({matches:false});
   const room = id => ({id, codigo:id, nombre:'Habitación ' + id, activa:true, capacidad_max:2});
   const room12 = room('12');
   const room13 = room('13');
@@ -54,6 +54,9 @@ test('formulario móvil muestra ocupación antes de guardar y recalcula al cambi
       .replace(/\ninit\(\);\s*$/, '\nawait init();')));
     window.eval(wizard);
     const get = id => document.getElementById(id);
+    assert.equal(document.querySelector('[data-reservation-step="1"]').hidden,true);
+    assert.equal(document.querySelector('label[for="fecha_inicio"]').textContent,'Entrada');
+    assert.equal(document.querySelector('label[for="fecha_fin"]').textContent,'Salida');
     const flush = () => new Promise(resolve=>setImmediate(resolve));
     change(window,get('fecha_inicio'),'2030-01-02');
     change(window,get('fecha_fin'),'2030-01-03');
@@ -64,6 +67,12 @@ test('formulario móvil muestra ocupación antes de guardar y recalcula al cambi
     assert.equal(occupied.disabled,true);
     assert.match(occupied.textContent,/ocupada/);
     assert.match(get('reservationAvailability').textContent,/1 de 2/);
+    assert.equal(get('cliente').closest('[data-reservation-step]').hidden,true);
+    change(window,get('unidad_id'),'13');
+    get('reservationWizardNext').click();
+    assert.equal(get('cliente').closest('[data-reservation-step]').hidden,false);
+    get('reservationWizardBack').click();
+    assert.equal(get('unidad_id').value,'13');
     assert.equal(document.querySelector('[name="usar_unidad_manual"]').closest('label').hidden,true);
 
     change(window,get('fecha_fin'),'2030-01-04');

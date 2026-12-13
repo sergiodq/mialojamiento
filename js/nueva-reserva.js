@@ -71,6 +71,33 @@ function updateReservationPageChrome() {
   if (submit) submit.textContent = isEditing ? 'Guardar cambios' : 'Guardar reserva';
 }
 
+function setupOwnerBooking() {
+  const form = qs('#reservaForm');
+  const steps = [...form.querySelectorAll('[data-reservation-step]')];
+  document.body.classList.add('owner-booking');
+  form.dataset.ownerWizard = 'true';
+  const names = ['Fechas', 'Habitación', 'Huésped'];
+  for (const [index, heading] of ['¿Dónde y cuándo se aloja?', 'Elegí una habitación libre', '¿A nombre de quién?'].entries()) {
+    steps[index].querySelector('[data-step-heading]').textContent = heading;
+    qs(`[data-step-indicator="${index}"]`).textContent = `${index + 1} · ${names[index]}`;
+  }
+  qs('label[for="fecha_inicio"]').textContent = 'Entrada';
+  qs('label[for="fecha_fin"]').textContent = 'Salida';
+  qs('label[for="unidad_id"]').textContent = 'Habitación';
+  qs('label[for="observaciones"]').textContent = 'Nota (opcional)';
+  qs('label[for="total"]').textContent = 'Importe total (opcional)';
+  const guest = qs('#cliente').closest('.field');
+  steps[2].querySelector('.form-grid').prepend(guest);
+  for (const [step, id] of [[1, 'ownerBookingDates'], [2, 'ownerBookingReview']]) {
+    const summary = document.createElement('p');
+    summary.id = id;
+    summary.className = 'owner-booking-dates';
+    steps[step].querySelector('h4').after(summary);
+  }
+  qs('.reservation-intro').textContent = 'Primero comprobá si hay lugar. Los datos del huésped van al final.';
+  form.dispatchEvent(new window.Event('owner-booking-ready', {bubbles:true}));
+}
+
 function bindCommonActions() {
   qs('#btnLogoutSidebar')?.addEventListener('click', logoutUser);
 }
@@ -120,7 +147,7 @@ function updateManualMode() {
   } else if (manual) {
     hint.textContent = 'Podés conservar la habitación manual original o elegir una del catálogo.';
   } else {
-    hint.textContent = 'Elegí una habitación del catálogo.';
+    hint.textContent = qs('#reservaForm').dataset.ownerWizard === 'true' ? '' : 'Elegí una habitación del catálogo.';
   }
 
   if (manual) {
@@ -154,7 +181,9 @@ function updateCapacityHint() {
   const unit = units.find((item) => item.id === unitId);
   hint.textContent = unit
     ? `Capacidad máxima: ${unit.capacidad_max}. Adultos: ${unit.capacidad_adultos}. Niños: ${unit.capacidad_ninos}.`
-    : 'Seleccioná una unidad para ver su capacidad.';
+    : qs('#reservaForm').dataset.ownerWizard === 'true'
+      ? 'Elegí una habitación para ver cuántas personas entran.'
+      : 'Seleccioná una unidad para ver su capacidad.';
 }
 
 async function loadProperties() {
@@ -193,7 +222,9 @@ async function loadUnits(propertyId, preserveSelection = '') {
     qs('#unidadManualWrap').hidden = true;
     hint.textContent = 'Cargando habitaciones…';
     qs('#capacityHint').textContent = '';
-    if (!isSoporte(currentProfile)) actions.forEach(button => { button.disabled = true; });
+    if (!isSoporte(currentProfile)) {
+      actions.forEach(button => { button.disabled = button.type === 'submit' || qs('#reservaForm').dataset.ownerWizard !== 'true'; });
+    }
   }
 
   try {
@@ -216,7 +247,7 @@ async function loadUnits(propertyId, preserveSelection = '') {
   actions.forEach(button => { button.disabled = savingReservation; });
 
   select.innerHTML = units.length
-    ? `<option value="">Seleccionar unidad...</option>${units
+    ? `<option value="">${qs('#reservaForm').dataset.ownerWizard === 'true' ? 'Elegí una habitación' : 'Seleccionar unidad...'}</option>${units
         .map((unit) => `<option value="${escapeHtml(unit.id)}">${escapeHtml(unit.codigo || unit.nombre)} · ${escapeHtml(unit.nombre)}</option>`)
         .join('')}`
     : '<option value="">Sin unidades activas</option>';
@@ -301,6 +332,14 @@ function renderAvailability() {
   const active = ACTIVE_RESERVATION_STATUSES.has(qs('[name="estado"]').value);
   const manual = qs('[name="usar_unidad_manual"]').checked;
   const input = availabilityInput();
+  const summary = qs('#ownerBookingDates');
+  if (summary) {
+    summary.textContent = input.arrival && input.departure && input.arrival < input.departure
+      ? `Entrada: ${formatDate(input.arrival)} · Salida: ${formatDate(input.departure)}` : '';
+    const roomName = manual ? manualLabel : units.find(unit => unit.id === select.value)?.nombre;
+    qs('#ownerBookingReview').textContent = [roomName, summary.textContent].filter(Boolean).join(' · ');
+    hint.dataset.state = availability.state;
+  }
   const ready = availability.state === 'ready' && active;
   const manualInput = qs('[name="unidad_manual"]');
   const manualLabel = manualInput.value.trim();
@@ -340,7 +379,9 @@ function renderAvailability() {
     hint.textContent = occupiedMessage;
   } else if (ready && units.length) {
     hint.textContent = availableCount === 0 ? 'No hay habitaciones libres para esas fechas.'
-      : `${availableCount} de ${units.length} habitaciones sin cruces para esas fechas.`;
+      : qs('#reservaForm').dataset.ownerWizard === 'true'
+        ? `Habitaciones libres para esas fechas: ${availableCount} de ${units.length}.`
+        : `${availableCount} de ${units.length} habitaciones sin cruces para esas fechas.`;
   } else {
     hint.textContent = '';
   }
@@ -500,6 +541,7 @@ async function init() {
     return;
   }
 
+  if (isAdmin(currentProfile) && !reservationId) setupOwnerBooking();
   updateReservationPageChrome();
 
   bindCommonActions();

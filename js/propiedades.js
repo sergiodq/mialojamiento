@@ -15,6 +15,7 @@ import {
   SUPPORT_FIELDS,
   buildSupportPatch,
   isSuperadmin,
+  isAdmin,
   PROPERTY_TYPES,
   GENERAL_AMENITIES,
   renderTopbar,
@@ -87,19 +88,19 @@ function renderTable(filtered = properties) {
         <td data-label="Propiedad">
           <div class="table-cell-content">
             <strong>${escapeHtml(property.nombre)}</strong>
-            <small class="muted">${escapeHtml(property.id)}</small>
+            <small class="muted" ${isAdmin(currentProfile) ? 'hidden' : ''}>${escapeHtml(property.id)}</small>
           </div>
         </td>
         <td data-label="Código">${escapeHtml(property.codigo || '—')}</td>
         <td data-label="Tipo">${escapeHtml(property.tipo || '—')}</td>
         <td data-label="Ciudad">${escapeHtml(property.ciudad || '—')}</td>
-        <td data-label="Ámbito">${escapeHtml(property.empresa_id || '—')}</td>
+        <td data-label="Ámbito" ${isAdmin(currentProfile) ? 'hidden' : ''}>${escapeHtml(property.empresa_id || '—')}</td>
         <td data-label="Horarios">${escapeHtml(property.check_in || '—')} / ${escapeHtml(property.check_out || '—')}</td>
         <td data-label="Estado">${property.activo ? '<span class="badge green">Activa</span>' : '<span class="badge orange">Inactiva</span>'}</td>
         <td data-label="Acciones">
           <div class="table-actions">
             <button type="button" class="btn-secondary btnEditProperty" data-id="${escapeHtml(property.id)}">${isSoporte(currentProfile) ? 'Ver / contacto' : 'Editar'}</button>
-            <a class="btn-ghost" href="unidades.html?propiedad=${encodeURIComponent(property.id)}">Habitaciones</a>
+            <a class="btn-ghost" href="unidades.html?propiedad=${encodeURIComponent(property.id)}">${isAdmin(currentProfile) ? 'Ver habitaciones' : 'Habitaciones'}</a>
             ${canManageProperties(currentProfile) ? `<button type="button" class="btnPropertyState ${property.activo ? 'management-deactivate' : 'management-reactivate'}" data-id="${escapeHtml(property.id)}">${property.activo ? 'Desactivar' : 'Reactivar'}</button>` : ''}
           </div>
         </td>
@@ -351,10 +352,20 @@ async function init() {
     if (section) section.open = true;
   }, true);
 
+  const owner = isAdmin(currentProfile);
+  if (owner) {
+    document.body.classList.add('owner-setup');
+    qs('#btnNuevaPropiedad').textContent = '+ Agregar alojamiento';
+    qs('#propertyList .management-list-heading p').textContent = 'Agregá tu alojamiento y después cargá sus habitaciones.';
+    qs('#propertyList thead th:nth-child(5)').hidden = true;
+    qs('label[for="prop_nombre"]').textContent = 'Nombre del alojamiento';
+    qs('label[for="check_in"]').textContent = 'Horario de entrada';
+    qs('label[for="check_out"]').textContent = 'Horario de salida';
+  }
   renderTopbar({
     title: 'Alojamientos',
-    subtitle: 'Elegí un alojamiento para editar sus datos, habitaciones o estado.',
-    actionsHtml: `<a class="btn" href="dashboard.html">Ir al dashboard</a>`
+    subtitle: owner ? '' : 'Elegí un alojamiento para editar sus datos, habitaciones o estado.',
+    actionsHtml: `<a class="btn" href="dashboard.html">${owner ? 'Volver a Inicio' : 'Ir al dashboard'}</a>`
   });
 
   bindCommonActions();

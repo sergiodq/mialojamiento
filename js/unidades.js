@@ -11,6 +11,7 @@ import {
   escapeHtml,
   canManageProperties,
   canReadProperties,
+  isAdmin,
   canCreateReservations,
   BED_OPTIONS,
   UNIT_TYPES,
@@ -301,12 +302,24 @@ async function init() {
     return;
   }
 
+  const owner = isAdmin(currentProfile);
+  if (owner) {
+    document.body.classList.add('owner-setup');
+    qs('#btnNuevaUnidad').textContent = '+ Agregar habitación';
+    qs('#unitList .management-list-heading h3').textContent = 'Habitaciones';
+    qs('#unitList .management-list-heading p').textContent = 'Cargá cada habitación, cabaña o departamento que reservás por separado.';
+    qs('label[for="unit_nombre"]').textContent = 'Nombre o número de la habitación';
+    qs('label[for="unit_tipo"]').textContent = 'Tipo de habitación';
+    qs('label[for="capacidad_max"]').textContent = '¿Cuántas personas entran?';
+    qs('label[for="capacidad_adultos"]').textContent = 'Adultos como máximo';
+    qs('label[for="capacidad_ninos"]').textContent = 'Niños como máximo';
+  }
   renderTopbar({
-    title: `Habitaciones · ${escapeHtml(currentProperty.nombre)}`,
-    subtitle: 'Consultá, editá o cambiá el estado de las habitaciones.',
+    title: `Habitaciones · ${owner ? currentProperty.nombre : escapeHtml(currentProperty.nombre)}`,
+    subtitle: owner ? '' : 'Consultá, editá o cambiá el estado de las habitaciones.',
     actionsHtml: `
-      <a class="btn-ghost" href="propiedades.html">Volver a propiedades</a>
-      ${canCreateReservations(currentProfile) ? `<a class="btn-secondary" href="nueva_reserva.html?propiedad=${currentProperty.id}">Reservar en esta propiedad</a>` : ''}
+      <a class="btn-ghost" href="propiedades.html">${owner ? 'Volver a Alojamientos' : 'Volver a propiedades'}</a>
+      ${canCreateReservations(currentProfile) ? `<a class="btn-secondary" href="nueva_reserva.html?propiedad=${encodeURIComponent(currentProperty.id)}">${owner ? 'Anotar una reserva acá' : 'Reservar en esta propiedad'}</a>` : ''}
     `
   });
 

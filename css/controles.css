@@ -270,3 +270,108 @@ body.dashboard-page #dashboardCalendarContent .calendar-property-pager > button 
 .planner-reservation-preview-grid dt, .planner-reservation-preview-hint { font-size: .75rem; color: #65545b; }
 .planner-reservation-preview-grid dd { margin: 2px 0 0; font-size: .875rem; font-weight: 650; }
 .planner-reservation-preview-hint { margin: 11px 0 0; }
+
+/* Mismo recorrido al anotar una reserva de propietario en PC y celular. */
+body.owner-booking .reservation-steps-header {
+  display: flex; align-items: stretch; gap: 8px; margin-block: 16px 8px;
+}
+body.owner-booking .reservation-step-pill {
+  display: grid; place-items: center; flex: 1; min-width: 0;
+  padding: 10px 4px; border-radius: 12px; background: #f0f2f8; color: #4b5771;
+  font-weight: 700;
+}
+body.owner-booking .reservation-step-pill[aria-current="step"] { background: #ffe3ec; color: #861b41; }
+body.owner-booking .reservation-step-pill.is-done { background: #e1f5ee; color: #135742; }
+body.owner-booking .reservation-step { display: block; grid-column: 1 / -1; min-width: 0; }
+body.owner-booking .reservation-step[hidden], body.owner-booking .reservation-form-actions > [hidden] { display: none !important; }
+body.owner-booking .owner-booking-dates { margin-block: 0 14px; color: #4b5771; font-size: .9rem; }
+body.owner-booking :is(.checkbox-chip, .reservation-step .field)[hidden],
+body.owner-setup :is(td, th, small, .field)[hidden] { display: none !important; }
+@media (min-width: 840px) {
+  body.owner-booking .reservation-primary-card { max-width: 780px; }
+}
+
+/* Material 3 para propietarios. La densidad de grilla del mes en PC no cambia. */
+body.owner-app {
+  --dp-control-size: 48px;
+  --dp-control-radius: 14px;
+  --dp-focus: #8b1641;
+  --dp-owner-primary: #af1644;
+  --dp-owner-primary-hover: #941238;
+  --dp-owner-secondary: #ffebf0;
+  --dp-owner-text: #242b42;
+  --dp-owner-muted: #48546d;
+}
+body.owner-app :is(.page-frame, .main, .card, .management-layout, .management-list) { min-inline-size: 0; }
+body.owner-app :is(.management-list-heading p,.management-editor-context,.field small,.reservation-intro,.owner-operations .muted,.planning-role-note) {
+  font-size: .875rem !important;
+  line-height: 1.45;
+  color: var(--dp-owner-muted) !important;
+}
+body.owner-app :is(.field label,.management-list-count) {
+  font-size: .875rem !important;
+  color: var(--dp-owner-text);
+  line-height: 1.4;
+}
+body.owner-app .field :is(input:not([type=checkbox],[type=radio],[type=hidden],.m3-native-datetime),select:not(.m3-native-select),textarea,.m3-select-trigger,.m3-datetime-trigger) {
+  font-size: 1rem !important;
+  line-height: 1.35;
+}
+body.owner-app .field :is(input:not([type=checkbox],[type=radio],[type=hidden],.m3-native-datetime),select:not(.m3-native-select),.m3-select-trigger,.m3-datetime-trigger) {
+  min-block-size: var(--dp-control-size) !important;
+}
+body.owner-app :is(.btn:not(:disabled),.topbar-actions .btn:not(:disabled)) {
+  color: #fff !important;
+  background: var(--dp-owner-primary) !important;
+  border-color: var(--dp-owner-primary) !important;
+}
+body.owner-app :is(.btn:not(:disabled),.topbar-actions .btn:not(:disabled)):hover {
+  background: var(--dp-owner-primary-hover) !important;
+  border-color: var(--dp-owner-primary-hover) !important;
+}
+body.owner-app :is(.btn,.btn-secondary,.btn-ghost,.btn-soft):not([hidden]),
+body.owner-app :is(.m3-select-option,.m3-account-button,.m3-icon-button,.sidebar-close-btn,.checkbox-chip,summary) {
+  min-block-size: var(--dp-control-size) !important;
+}
+body.owner-app :is(.m3-account-button,.m3-icon-button,.sidebar-close-btn) { min-inline-size: var(--dp-control-size) !important; }
+body.owner-app .m3-bottom-nav-item:is(.is-active,[aria-current="page"]) { color: #981a42 !important; }
+body.owner-app :is(button,a,input,select,textarea,summary):focus-visible {
+  outline: 3px solid var(--dp-focus) !important;
+  outline-offset: 2px;
+}
+body.owner-app :is(.table-actions,.management-list-heading,.owner-daily-actions) a { text-decoration-thickness: 2px; }
+body.owner-app .table-wrap { max-inline-size: 100%; }
+@media (max-width: 839px) {
+  body.owner-app.dashboard-page #dashboardCalendarContent .planner-period-controls {
+    grid-template-columns: 48px minmax(0,1fr) 48px minmax(48px,56px) !important;
+  }
+  body.owner-app.dashboard-page #dashboardCalendarContent .calendar-property-pager:not([hidden]) {
+    grid-template-columns: 48px minmax(0,1fr) 48px;
+  }
+  body.owner-app.dashboard-page #dashboardCalendarContent .calendar-property-pager > button {
+    inline-size: 48px !important; min-inline-size: 48px !important; max-inline-size: 48px !important;
+  }
+  body.owner-app #dashboardCalendarContent :is(.planning-booking-open,.planning-mobile-month-day) {
+    min-block-size: 48px;
+  }
+  body.owner-app .m3-bottom-nav-item span:last-child {
+    font-size: clamp(.7rem,3.1vw,.8rem) !important;
+    line-height: 1.2;
+  }
+  body.owner-app .table-actions {
+    gap: 6px !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.owner-app :is(.btn,.m3-bottom-nav-item,.m3-select-panel,.m3-drawer,.planner-reservation-preview) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media (max-width: 839px) {
+  body.owner-app.dashboard-page #topbar .m3-account-button {
+    inline-size: 48px !important;
+    min-inline-size: 48px !important;
+    max-inline-size: 48px !important;
+  }
+}

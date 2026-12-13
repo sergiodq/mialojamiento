@@ -1,4 +1,4 @@
-/* Responsive wizard: only new reservations on narrow screens.
+/* New owner reservations use the wizard on every screen; others only on narrow screens.
    Existing reservations and support consultations retain all visible fields. */
 const form = document.querySelector('#reservaForm');
 const steps = [...document.querySelectorAll('[data-reservation-step]')];
@@ -12,8 +12,11 @@ const compact = window.matchMedia('(max-width: 839px)');
 const editingExisting = new URLSearchParams(window.location.search).has('id');
 let activeStep = 0;
 
+function ownerWizard() {
+  return form?.dataset.ownerWizard === 'true';
+}
 function wizardEnabled() {
-  return Boolean(form && steps.length === 3 && compact.matches && !editingExisting);
+  return Boolean(form && steps.length === 3 && (compact.matches || ownerWizard()) && !editingExisting);
 }
 function showStep() {
   const active = wizardEnabled();
@@ -30,7 +33,10 @@ function showStep() {
   if (status) status.hidden = !active;
   if (status && active) status.textContent = indicators[activeStep]?.textContent.trim() || '';
   if (backButton) backButton.hidden = !active || activeStep === 0;
-  if (nextButton) nextButton.hidden = !active || activeStep === steps.length - 1;
+  if (nextButton) {
+    nextButton.hidden = !active || activeStep === steps.length - 1;
+    if (ownerWizard()) nextButton.textContent = activeStep === 0 ? 'Ver habitaciones' : 'Cargar huésped';
+  }
   if (submitButton) submitButton.hidden = active && activeStep !== steps.length - 1;
   if (cancelLink) cancelLink.hidden = active && activeStep !== 0;
 }
@@ -76,6 +82,14 @@ function validateCurrentStep() {
   }
   if (activeStep === 1) {
     const manual = form.elements.usar_unidad_manual.checked;
+    if (ownerWizard()) {
+      const availability = document.querySelector('#reservationAvailability');
+      const retry = document.querySelector('#retryAvailability:not([hidden]),#retryUnits:not([hidden])');
+      if (retry || availability?.dataset.state === 'loading' || (form.elements.unidad_id.disabled && !manual)) {
+        retry?.focus();
+        return false;
+      }
+    }
     if (manual && !form.elements.unidad_manual.value.trim()) {
       const control = form.elements.unidad_manual;
       control.setCustomValidity('Ingresá una habitación.');
@@ -122,4 +136,5 @@ function moveTo(index) {
 nextButton?.addEventListener('click', () => moveTo(activeStep + 1));
 backButton?.addEventListener('click', () => moveTo(activeStep - 1));
 window.addEventListener('resize', showStep);
+form?.addEventListener('owner-booking-ready', showStep);
 showStep();

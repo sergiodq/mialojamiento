@@ -594,6 +594,11 @@ test('owner Inicio summarizes only company stays; Reservas opens the operational
     assert.equal(overview.hidden,false);
     assert.equal(calendar.hidden,true);
     assert.equal(ownerHome.hidden,false);
+    assert.equal(overview.firstElementChild, ownerHome);
+    assert.equal(document.querySelector('#ownerNewReservation').hidden,false);
+    assert.equal(document.querySelector('#ownerNewReservation').getAttribute('href'),'nueva_reserva.html');
+    assert.match(document.querySelector('#ownerTodayMovements').textContent,/Huésped pendiente/);
+    assert.equal(document.querySelector('#ownerTodayMovements a[href="nueva_reserva.html?id=ra"]').textContent.includes('Cliente'),true);
     assert.equal(document.querySelector('#topbar h2').textContent,'Inicio');
     assert.equal(document.querySelector('#ownerArrivals').textContent,'2');
     assert.equal(document.querySelector('#ownerDepartures').textContent,'0');
@@ -624,4 +629,21 @@ test('owner Inicio keeps its summary and onboarding link even when inventory is 
     assert.equal(document.querySelector('#ownerPending').textContent,'0');
     assert.equal(document.querySelector('#dashboardEmptyAction').getAttribute('href'),'propiedades.html');
   } finally {dom.window.close();}
+});
+
+test('owner can go from alojamientos straight to the rooms and sees plain setup labels', async () => {
+  const actor = {...support,rol:'admin',empresa_id:'a'};
+  const propertiesPage = await openPage('propiedades.html','propiedades.js','',actor);
+  try {
+    const doc = propertiesPage.window.document;
+    assert.equal(doc.querySelector('#btnNuevaPropiedad').textContent,'+ Agregar alojamiento');
+    assert.equal(doc.querySelector('#propiedadesBody a[href="unidades.html?propiedad=pa"]').textContent,'Ver habitaciones');
+    assert.equal(doc.querySelector('#propiedadesBody td[data-label="Ámbito"]').hidden,true);
+  } finally { propertiesPage.window.close(); }
+  const roomsPage = await openPage('unidades.html','unidades.js','?propiedad=pa',actor);
+  try {
+    const doc = roomsPage.window.document;
+    assert.equal(doc.querySelector('#btnNuevaUnidad').textContent,'+ Agregar habitación');
+    assert.equal(doc.querySelector('label[for="capacidad_max"]').textContent,'¿Cuántas personas entran?');
+  } finally { roomsPage.window.close(); }
 });
