@@ -585,7 +585,7 @@ export function canAccessReservation(profile, reserva) {
 
 export function getNavItems(profile) {
   return [
-    { key: 'dashboard', label: 'Inicio', href: 'dashboard.html', show: true, icon: '⌂' },
+    { key: 'dashboard', label: 'Inicio', href: isAdmin(profile) ? 'dashboard.html#inicio' : 'dashboard.html', show: true, icon: '⌂' },
     { key: 'reservas', label: 'Reservas', href: 'dashboard.html#reservas', show: isAdmin(profile), icon: 'R' },
     { key: 'usuarios', label: 'Usuarios', href: 'usuarios.html', show: canReadUsers(profile), icon: 'U' },
     { key: 'propiedades', label: 'Alojamientos', href: 'propiedades.html', show: canReadProperties(profile), icon: 'P' },
@@ -1297,6 +1297,26 @@ export async function listReservationsForAvailability(profile, propertyId) {
   }
   const snap = await getDocs(query(collection(db, 'reservas'), ...filters));
   return snap.docs.map(item => normalizeReservationDoc(item.data(), item.id));
+}
+
+// Owner-only view query. A stay that starts before the window can still overlap it.
+export async function listOwnerReservationsForRange(profile, {
+  startISO, endISO, includeDeparturesOnStart = false
+} = {}) {
+  if (!isAdmin(profile) || !profile.empresa_id) return [];
+  if (!startISO || !endISO || startISO >= endISO) throw new Error('El período de reservas no es válido.');
+  const snapshot = await getDocs(query(
+    collection(db, 'reservas'),
+    where('empresa_id', '==', profile.empresa_id),
+    where('fecha_fin', includeDeparturesOnStart ? '>=' : '>', startISO),
+    where('fecha_inicio', '<', endISO),
+    orderBy('fecha_fin'),
+    orderBy('fecha_inicio')
+  ));
+  return snapshot.docs.map(item => normalizeReservationDoc(item.data(), item.id))
+    .filter(item => item.empresa_id === profile.empresa_id && item.fecha_inicio &&
+      item.fecha_inicio < endISO &&
+      (includeDeparturesOnStart ? item.fecha_fin >= startISO : item.fecha_fin > startISO));
 }
 
 export async function listScopedReservations(profile) {

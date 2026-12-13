@@ -126,6 +126,8 @@ Si otro usuario intenta reservar la misma unidad en fechas cruzadas, la transacc
 
 Para el perfil Administrador, **Inicio** reúne disponibilidad, entradas y salidas de hoy, reservas pendientes, movimientos de la próxima semana, alojamientos y actividad reciente de su empresa. **Reservas** concentra el calendario y los filtros; admite el enlace directo `dashboard.html#reservas` y mantiene compatibles los enlaces anteriores al calendario.
 
+Inicio consulta únicamente reservas que tocan hoy o los próximos seis días (incluye salidas de hoy). El calendario consulta estancias superpuestas con el período visible, incluidas las que empezaron antes. Las vistas reutilizan consultas recientes por un minuto. Para activar la reducción de lecturas en producción, Firestore debe tener listo el índice de `reservas` por `empresa_id`, `fecha_fin` y `fecha_inicio` (ascendentes), declarado en `firestore.indexes.json`. Mientras se construye el índice, el panel conserva el comportamiento anterior como respaldo.
+
 ### Calendario según el perfil
 
 | Rol | Al abrir el calendario | Otras vistas y acciones |

@@ -11,6 +11,7 @@ import {
   isSuperadmin,
   listScopedProperties,
   listScopedReservations,
+  listOwnerReservationsForRange,
   listUnitsByProperty,
   renderTopbar,
   primeSidebarFromCache,
@@ -175,14 +176,15 @@ function configureDashboardMode() {
 function updateDashboardContent() {
   const hasActiveUnits = properties.some(property => property.activo &&
     unitsCache.get(property.id)?.some(unit => unit.activa));
-  const hasCalendarData = reservations.length > 0 || hasActiveUnits;
+  const owner = isAdmin(currentProfile);
+  const hasCalendarData = reservations.length > 0 || hasActiveUnits || (owner && properties.length > 0);
   const showEmpty = dashboardDataReady && (dashboardView === 'inicio' && !hasActiveUnits ||
     dashboardView === 'calendario' && !hasCalendarData);
-  const owner = isAdmin(currentProfile);
   qs('#dashboardOverviewContent').hidden = !dashboardDataReady || (!owner && !hasActiveUnits);
   qs('#ownerOperations').hidden = !dashboardDataReady || !owner;
   if (owner) {
     qs('#dashboardOverviewTitle').textContent = 'Disponibilidad de hoy';
+    qs('#dashboardActivityTitle').textContent = 'Actividad de las reservas de estos 7 días';
     qs('#kpiOcupadasHoy').parentElement.querySelector('.kpi-label').textContent = 'No disponibles hoy';
     qs('#kpiOcupadasHoy').parentElement.querySelector('.kpi-foot').textContent = 'Unidades ocupadas, bloqueadas o en mantenimiento.';
   }
@@ -363,7 +365,9 @@ function renderOverviewDetails() {
   const recent = [...reservations].sort((a, b) => changedAt(b) - changedAt(a) ||
     (b.fecha_inicio || '').localeCompare(a.fecha_inicio || '')).slice(0, 3);
   if (!recent.length) {
-    activity.innerHTML = '<p class="muted">Todavía no hay reservas.</p>';
+    activity.innerHTML = isAdmin(currentProfile)
+      ? '<p class="muted">No hay reservas en el período del resumen.</p>'
+      : '<p class="muted">Todavía no hay reservas.</p>';
     return;
   }
   activity.innerHTML = '<ul class="dashboard-summary-list">' + recent.map(item => {
@@ -857,9 +861,72 @@ function applyFilters(options) {
 }
 
 let plannerLoadVersion = 0;
+let ownerInventoryPromise = null;
+const ownerRangeCache = new Map();
+const OWNER_CACHE_MS = 60_000;
+let ownerFallback = null;
 
-async function loadData(version) {
+function ownerReservationWindow() {
+  if (dashboardView === 'calendario') {
+    const { startISO, endISO } = getVisibleRange();
+    return { startISO, endISO, includeDeparturesOnStart: false };
+  }
+  const startISO = dateToISO(new Date());
+  return { startISO, endISO: addDaysISO(startISO, 7), includeDeparturesOnStart: true };
+}
+
+function withinOwnerWindow(item, range) {
+  return item.fecha_inicio && item.fecha_inicio < range.endISO &&
+    (range.includeDeparturesOnStart ? item.fecha_fin >= range.startISO : item.fecha_fin > range.startISO);
+}
+
+async function getOwnerReservationWindow(range) {
+  const now = Date.now();
+  const key = `${range.startISO}/${range.endISO}/${range.includeDeparturesOnStart}`;
+  for (const [id, entry] of ownerRangeCache) {
+    if (entry.expires <= now) {
+      ownerRangeCache.delete(id);
+      continue;
+    }
+    const saved = entry.range;
+    const covers = saved.endISO >= range.endISO &&
+      (saved.startISO < range.startISO || (saved.startISO === range.startISO &&
+        (saved.includeDeparturesOnStart || !range.includeDeparturesOnStart)));
+    if (covers) return (await entry.promise).filter(item => withinOwnerWindow(item, range));
+  }
+
+  // During index build, keep the panel working. Reuse the full result briefly,
+  // then retry the optimized query instead of reloading history on each click.
+  const promise = (async () => {
+    if (ownerFallback?.expires > now) return (await ownerFallback.promise).filter(item => withinOwnerWindow(item, range));
+    try {
+      return await listOwnerReservationsForRange(currentProfile, range);
+    } catch (error) {
+      if (error?.code !== 'failed-precondition' || !/index/i.test(error?.message || '')) throw error;
+      if (!(ownerFallback?.expires > now)) {
+        const fallback = listScopedReservations(currentProfile).catch(error => {
+          if (ownerFallback?.promise === fallback) ownerFallback = null;
+          throw error;
+        });
+        ownerFallback = {expires:now + OWNER_CACHE_MS,promise:fallback};
+      }
+      return (await ownerFallback.promise).filter(item => withinOwnerWindow(item, range));
+    }
+  })();
+  const entry = {range,promise,expires:now + OWNER_CACHE_MS};
+  ownerRangeCache.set(key,entry);
+  if (ownerRangeCache.size > 6) ownerRangeCache.delete(ownerRangeCache.keys().next().value);
+  try {
+    return await promise;
+  } catch (error) {
+    if (ownerRangeCache.get(key) === entry) ownerRangeCache.delete(key);
+    throw error;
+  }
+}
+
+async function loadData(version, options) {
   const globalConsultation = canReadGlobally(currentProfile);
+  const owner = isAdmin(currentProfile);
   const inventory = async () => {
     const items = (await listScopedProperties(currentProfile, { includeInactive: globalConsultation }))
       .filter(item => canAccessProperty(currentProfile, item) &&
@@ -869,8 +936,15 @@ async function loadData(version) {
     ]));
     return { items, entries };
   };
+  if (owner && !ownerInventoryPromise) {
+    ownerInventoryPromise = inventory().catch(error => {
+      ownerInventoryPromise = null;
+      throw error;
+    });
+  }
   const [allReservations, { items, entries: unitsEntries }] = await Promise.all([
-    listScopedReservations(currentProfile), inventory()
+    owner ? getOwnerReservationWindow(ownerReservationWindow()) : listScopedReservations(currentProfile),
+    owner ? ownerInventoryPromise : inventory()
   ]);
   if (version !== plannerLoadVersion) return;
   properties = items;
@@ -884,21 +958,27 @@ async function loadData(version) {
 
   dashboardDataReady = true;
   updatePropertyFilterOptions();
-  calculateKPIs();
-  renderOverviewDetails();
-  renderOwnerOperations();
-  applyFilters();
+  if (!owner || dashboardView === 'inicio') {
+    calculateKPIs();
+    renderOverviewDetails();
+    renderOwnerOperations();
+  }
+  applyFilters(options);
   configureDashboardMode();
 }
 
-async function refreshPlanner(errorMessage = 'No pudimos cargar el planning.') {
+async function refreshPlanner(errorMessage = 'No pudimos cargar las reservas.', options = {}) {
   const version = ++plannerLoadVersion;
   const feedback = qs('#plannerLoadFeedback');
   const retry = qs('#plannerRetry');
   if (retry) retry.hidden = true;
-  if (feedback) feedback.textContent = 'Cargando planning…';
+  if (isAdmin(currentProfile)) {
+    dashboardDataReady = false;
+    updateDashboardContent();
+  }
+  if (feedback) feedback.textContent = 'Cargando reservas…';
   try {
-    await loadData(version);
+    await loadData(version, options);
     if (version !== plannerLoadVersion) return;
     if (feedback) feedback.textContent = '';
   } catch (error) {
@@ -906,10 +986,23 @@ async function refreshPlanner(errorMessage = 'No pudimos cargar el planning.') {
     console.error('[MiAlojamiento] Error al cargar el planning:', error);
     if (feedback) feedback.textContent = errorMessage;
     if (retry) {
-      retry.onclick = () => refreshPlanner(errorMessage);
+      retry.onclick = () => refreshPlanner(errorMessage, options);
       retry.hidden = false;
     }
   }
+}
+
+function updateCalendarPeriod(options) {
+  if (isAdmin(currentProfile) && dashboardView === 'calendario') {
+    return refreshPlanner(undefined, options);
+  }
+  applyFilters(options);
+}
+
+function handleDashboardNavigation() {
+  const previous = dashboardView;
+  configureDashboardMode();
+  if (isAdmin(currentProfile) && previous !== dashboardView) void refreshPlanner();
 }
 
 async function handleDeleteReservation(reservationId, clientName = '') {
@@ -926,6 +1019,8 @@ async function handleDeleteReservation(reservationId, clientName = '') {
     return;
   }
   showToast('La reserva fue cancelada. Se conserva su historial.', 'success', 'Reserva cancelada');
+  ownerRangeCache.clear();
+  ownerFallback = null;
   await refreshPlanner('La reserva se canceló, pero el planning no se pudo actualizar.');
 }
 
@@ -1108,7 +1203,7 @@ function bindFilters() {
   qs('#filtroPropiedad')?.addEventListener('change', () => { applyFilters(); syncFilterControls(); });
   qs('#calendarToday')?.addEventListener('click', () => {
     currentMonth = new Date();
-    applyFilters({ revealToday: true });
+    void updateCalendarPeriod({ revealToday: true });
   });
 
   qs('#calendarPrev')?.addEventListener('click', () => {
@@ -1117,7 +1212,7 @@ function bindFilters() {
       : calendarView === 'week'
       ? new Date(currentMonth.getFullYear(), currentMonth.getMonth(), currentMonth.getDate() - 7)
       : new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1, 1);
-    applyFilters();
+    void updateCalendarPeriod();
   });
 
   qs('#calendarNext')?.addEventListener('click', () => {
@@ -1126,24 +1221,24 @@ function bindFilters() {
       : calendarView === 'week'
       ? new Date(currentMonth.getFullYear(), currentMonth.getMonth(), currentMonth.getDate() + 7)
       : new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 1);
-    applyFilters();
+    void updateCalendarPeriod();
   });
 
   qs('#viewMonthBtn')?.addEventListener('click', () => {
     plannerViewTouchedByUser = true;
     calendarView = 'month';
-    applyFilters();
+    void updateCalendarPeriod();
   });
 
   qs('#viewWeekBtn')?.addEventListener('click', () => {
     plannerViewTouchedByUser = true;
     calendarView = 'week';
-    applyFilters({ revealToday: true });
+    void updateCalendarPeriod({ revealToday: true });
   });
   qs('#viewDayBtn')?.addEventListener('click', () => {
     plannerViewTouchedByUser = true;
     calendarView = 'day';
-    applyFilters();
+    void updateCalendarPeriod();
   });
 
   qs('#planningBoard')?.addEventListener('click', async (event) => {
@@ -1153,7 +1248,7 @@ function bindFilters() {
       currentMonth = new Date(year, month - 1, day);
       plannerViewTouchedByUser = true;
       calendarView = 'day';
-      applyFilters();
+      void updateCalendarPeriod();
       qs('#viewDayBtn')?.focus();
       return;
     }
@@ -1181,7 +1276,7 @@ async function init() {
   });
 
   configureDashboardMode();
-  window.addEventListener('hashchange', configureDashboardMode);
+  window.addEventListener('hashchange', handleDashboardNavigation);
   bindCommonActions();
   bindFilters();
   bindPlannerReservationDetails();
@@ -1201,7 +1296,7 @@ async function init() {
       wasCompactPlanner = isCompactPlannerNow;
 
       if (crossedCompactBreakpoint || previousView !== calendarView) {
-        applyFilters();
+        void updateCalendarPeriod();
       }
     }, 120);
   });

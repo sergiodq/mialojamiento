@@ -492,6 +492,7 @@ test('company admin starts by accommodation and can summarize only their own act
     assert.equal(doc.querySelector('#plannerPropertyTitle').textContent,'Hotel Dos');
     doc.querySelector('#viewAllProperties').click();
     doc.querySelector('[data-planner-day="'+isoLocal(today)+'"]').click();
+    await new Promise(resolve=>setTimeout(resolve,20));
     assert.equal(doc.querySelectorAll('.planning-global-day [data-reservation-detail]').length,2);
     assert.equal(doc.querySelector('[data-reservation-detail="rx"]'),null);
   }finally{dom.window.close();}

@@ -294,3 +294,22 @@ test('app prevents unit deactivation with upcoming stays and rejects stale new b
   try { await helpers.saveReservationWithLocks(next); } catch (error) { failure = error; }
   if (!/inactiva/.test(failure?.message || '')) throw new Error('Una pantalla de reservas desactualizada no debe permitir reservar esta unidad.');
 });
+
+test('owner date window reads only overlapping company reservations including checkout today for Inicio', async () => {
+  const admin = profile('admin','admin');
+  await env.withSecurityRulesDisabled(async ctx => {
+    const db = ctx.firestore();
+    for (const [id, company, first, last] of [
+      ['cross', 'a', '2030-01-29', '2030-02-03'],
+      ['checkout', 'a', '2030-01-30', '2030-02-01'],
+      ['after', 'a', '2030-02-08', '2030-02-10'],
+      ['before', 'a', '2029-01-01', '2029-01-02'],
+      ['other', 'b', '2030-02-02', '2030-02-03'],
+    ]) await setDoc(doc(db,'reservas',id),{...reservation(company, company==='a'?'pa':'pb'),fecha_inicio:first,fecha_fin:last});
+  });
+  const helpers = await realHelpers(dbFor('admin'),'admin-window');
+  const range = {startISO:'2030-02-01',endISO:'2030-02-08'};
+  const ids = async options => (await helpers.listOwnerReservationsForRange(admin,{...range,...options})).map(r=>r.id).sort();
+  assert.deepEqual(await ids({}),['cross']);
+  assert.deepEqual(await ids({includeDeparturesOnStart:true}),['checkout','cross']);
+});
