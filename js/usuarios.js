@@ -3,6 +3,8 @@ import {
   isAdmin,
   copyUserActivationLink,
   canManageUsers,
+  canAccessProperty,
+  getPropertyById,
   canReadUsers,
   canManageTargetUser,
   escapeHtml,
@@ -19,6 +21,10 @@ import { logoutUser } from './auth.js';
 
 let currentProfile = null;
 let users = [];
+let mobileUserId = null;
+let mobileDetailOrigin = null;
+let propertyRequest = 0;
+const propertyNames = new Map();
 
 function bindCommonActions() {
   qs('#btnLogoutSidebar')?.addEventListener('click', logoutUser);
@@ -48,6 +54,99 @@ function ownerAccessBadge(user) {
   return '<span class="badge orange">Falta activar</span>';
 }
 
+function userActions(user, { mobile = false } = {}) {
+  if (!canManageTargetUser(currentProfile, user)) return '';
+  const owner = isAdmin(currentProfile);
+  const self = user.id === currentProfile?.id || (user.uid && user.uid === currentProfile?.uid);
+  const edit = `<a class="btn-secondary" href="nuevo_usuario.html?id=${encodeURIComponent(user.id)}">Editar</a>`;
+  const copy = owner && user.activo && !user.eliminado && !user.uid && user.estado_registro === 'pendiente_auth'
+    ? '<button type="button" class="btn-ghost owner-copy-activation">Copiar enlace de activación</button>' : '';
+  const id = escapeHtml(user.id);
+  const accountAction = user.rol !== 'superadmin' && !self
+    ? (user.eliminado
+      ? `<button type="button" class="btn btnReactivateUser" data-id="${id}">Reactivar</button>`
+      : `<button type="button" class="btn-danger btnDeleteUser" data-id="${id}">Desactivar</button>`)
+    : '';
+  if (mobile) return `<div class="user-detail-primary">${edit}${copy}</div>${accountAction ? `<div class="user-detail-account">${accountAction}</div>` : ''}`;
+  return edit + copy + (owner && accountAction ? `<details class="owner-row-more"><summary>Más opciones</summary>${accountAction}</details>` : accountAction);
+}
+
+function renderMobileList(filtered, searching) {
+  if (document.body.dataset.usersMobile !== 'ready') return;
+  qs('#mobileUsersList').innerHTML = filtered.map(user => `
+    <li><button type="button" class="mobile-user-row" data-user-detail="${escapeHtml(user.id)}" aria-haspopup="dialog">
+      <span class="mobile-user-identity"><strong>${escapeHtml(user.nombre || '—')}</strong><span>${escapeHtml(roleLabel(user.rol))}</span></span>
+      ${ownerAccessBadge(user)}<span class="mobile-user-chevron" aria-hidden="true">›</span>
+    </button></li>
+  `).join('') || `<li class="mobile-users-empty">${searching ? 'No hay usuarios que coincidan con tu búsqueda.' : 'No hay usuarios para mostrar.'}</li>`;
+}
+
+async function findProperty(id) {
+  if (!propertyNames.has(id)) {
+    const request = getPropertyById(id).catch(() => {
+      propertyNames.delete(id);
+      return null;
+    });
+    propertyNames.set(id, request);
+  }
+  return propertyNames.get(id);
+}
+
+function renderMobileDetail(user) {
+  const requestId = ++propertyRequest;
+  const renderField = (label, value) => `<div><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>`;
+  qs('#mobileUserDetailTitle').textContent = user.nombre || 'Usuario sin nombre';
+  qs('#mobileUserDetailAccess').innerHTML = ownerAccessBadge(user);
+  const ids = [...new Set(user.propiedad_ids || [])];
+  qs('#mobileUserFields').innerHTML =
+    renderField('Correo', user.email || 'Sin correo') +
+    renderField('Rol', roleLabel(user.rol)) +
+    (!isAdmin(currentProfile) && user.empresa_id ? renderField('Empresa', user.empresa_id) : '') +
+    `<div><dt>Alojamientos asignados</dt><dd id="mobileUserProperties">${ids.length ? 'Cargando alojamientos…' : 'Sin asignaciones específicas'}</dd></div>`;
+  qs('#mobileUserActions').innerHTML = userActions(user, {mobile: true});
+  if (!ids.length) return;
+  void Promise.all(ids.map(findProperty)).then(properties => {
+    if (requestId !== propertyRequest || user.id !== mobileUserId) return;
+    const names = properties.map(property => property && canAccessProperty(currentProfile, property) && property.empresa_id === user.empresa_id ? property.nombre : '').filter(Boolean);
+    const missing = ids.length - names.length;
+    qs('#mobileUserProperties').textContent = [names.join(', '), missing ? `${missing} sin nombre disponible` : ''].filter(Boolean).join(' · ');
+  });
+}
+
+function setupMobileUsers() {
+  const detail = qs('#mobileUserDetail');
+  if (typeof detail?.showModal !== 'function') return;
+  document.body.dataset.usersMobile = 'ready';
+  const media = window.matchMedia('(max-width: 839px)');
+  media.addEventListener?.('change', event => {
+    if (!event.matches && detail.open) detail.close();
+  });
+  qs('#mobileUsersList').addEventListener('click', event => {
+    const trigger = event.target.closest('[data-user-detail]');
+    if (!trigger || !media.matches) return;
+    const user = users.find(item => item.id === trigger.dataset.userDetail);
+    if (!user) return;
+    mobileUserId = user.id;
+    mobileDetailOrigin = trigger;
+    qs('#mobileUserFeedback').textContent = '';
+    renderMobileDetail(user);
+    detail.showModal();
+    qs('#mobileUserBack').focus();
+  });
+  qs('#mobileUserBack').addEventListener('click', () => detail.close());
+  detail.addEventListener('close', () => {
+    mobileUserId = null;
+    ++propertyRequest;
+    const focus = mobileDetailOrigin?.isConnected ? mobileDetailOrigin : qs('#filtroUsuario');
+    mobileDetailOrigin = null;
+    focus?.focus({preventScroll: true});
+  });
+  qs('#mobileUserFilters').addEventListener('click', event => {
+    const button = event.currentTarget;
+    button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') !== 'true'));
+  });
+}
+
 function renderTable(filtered = users, searching = false) {
   const tbody = qs('#usuariosBody');
   if (!tbody) return;
@@ -57,7 +156,7 @@ function renderTable(filtered = users, searching = false) {
 
   if (!filtered.length) {
     const emptyText = searching ? 'No hay usuarios que coincidan con tu búsqueda.' : 'No hay usuarios para mostrar.';
-    tbody.innerHTML = `<tr><td colspan="8" class="table-empty">${emptyText}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="${isAdmin(currentProfile) ? 6 : 8}" class="table-empty">${emptyText}</td></tr>`;
     return;
   }
 
@@ -74,15 +173,7 @@ function renderTable(filtered = users, searching = false) {
         <td data-label="Estado">${owner ? ownerAccessBadge(user) : user.eliminado ? '<span class="badge red">Desactivado</span>' : (user.activo ? '<span class="badge green">Activo</span>' : '<span class="badge orange">Inactivo</span>')}</td>
         <td data-label="Acciones">
           <div class="table-actions">
-            ${canManageTargetUser(currentProfile, user) ? `<a class="btn-secondary" href="nuevo_usuario.html?id=${encodeURIComponent(user.id)}">Editar</a>` : ''}
-            ${owner && canManageTargetUser(currentProfile, user) && user.activo && !user.eliminado && !user.uid && user.estado_registro === 'pendiente_auth'
-              ? '<button type="button" class="btn-ghost owner-copy-activation">Copiar enlace de activación</button>' : ''}
-            ${canManageTargetUser(currentProfile, user) && user.rol !== 'superadmin' && (user.eliminado || (user.id !== currentProfile?.id && (!user.uid || user.uid !== currentProfile?.uid))) ?
-              `${owner ? '<details class="owner-row-more"><summary>Más opciones</summary>' : ''}${user.eliminado
-              ? `<button class="btn btnReactivateUser" data-id="${escapeHtml(user.id)}">Reactivar</button>`
-              : ((user.id !== currentProfile?.id && user.uid !== currentProfile?.uid)
-                  ? `<button class="btn-danger btnDeleteUser" data-id="${escapeHtml(user.id)}">Desactivar</button>`
-                  : '')}${owner ? '</details>' : ''}` : ''}
+            ${userActions(user)}
           </div>
         </td>
       </tr>
@@ -94,7 +185,11 @@ function applyFilters() {
   const text = qs('#filtroUsuario')?.value || '';
   const includeDeleted = qs('#verBajas')?.checked || false;
   const filtered = users.filter((item) => userMatchesFilter(item, text) && (includeDeleted ? true : !item.eliminado));
-  renderTable(filtered, Boolean(text.trim()));
+  const searching = Boolean(text.trim());
+  renderTable(filtered, searching);
+  renderMobileList(filtered, searching);
+  const filterButton = qs('#mobileUserFilters');
+  if (filterButton) filterButton.textContent = includeDeleted ? 'Filtros (1)' : 'Filtros';
 }
 
 async function handleDelete(userId) {
@@ -112,9 +207,11 @@ async function handleDelete(userId) {
     await markUserAsDeleted(currentProfile, target);
     showToast('El usuario quedó desactivado.', 'success', 'Usuario actualizado');
     await loadUsers();
+    return true;
   } catch (error) {
     console.error('[MiAlojamiento] No se pudo desactivar el usuario:', error);
     showToast('No pudimos desactivar el usuario. Intentá nuevamente.', 'error', 'No se pudo completar');
+    return false;
   }
 }
 
@@ -128,31 +225,48 @@ async function handleReactivate(userId) {
     await reactivateUser(currentProfile, target);
     showToast('El usuario volvió a estar activo.', 'success', 'Usuario reactivado');
     await loadUsers();
+    return true;
   } catch (error) {
     console.error('[MiAlojamiento] No se pudo reactivar el usuario:', error);
     showToast('No pudimos reactivar el usuario. Intentá nuevamente.', 'error', 'No se pudo completar');
+    return false;
   }
 }
 
-function bindTableActions() {
-  qs('#usuariosBody')?.addEventListener('click', async (event) => {
+function bindUserActions(container) {
+  container?.addEventListener('click', async (event) => {
+    const feedback = container.id === 'mobileUserActions' ? qs('#mobileUserFeedback') : null;
     if (event.target.closest('.owner-copy-activation')) {
-      await copyUserActivationLink();
+      const copied = await copyUserActivationLink({announce: !feedback});
+      if (feedback && copied) feedback.textContent = 'Enlace de activación copiado.';
       return;
     }
     const deleteButton = event.target.closest('.btnDeleteUser');
     if (deleteButton) {
-      await handleDelete(deleteButton.dataset.id);
+      const result = await handleDelete(deleteButton.dataset.id);
+      if (feedback && result !== undefined) {
+        feedback.textContent = result ? 'El usuario quedó desactivado.' : 'No pudimos desactivar el usuario. Intentá nuevamente.';
+        if (result) qs('#mobileUserBack').focus();
+      }
       return;
     }
     const reactivateButton = event.target.closest('.btnReactivateUser');
-    if (reactivateButton) await handleReactivate(reactivateButton.dataset.id);
+    if (reactivateButton) {
+      const result = await handleReactivate(reactivateButton.dataset.id);
+      if (feedback && result !== undefined) {
+        feedback.textContent = result ? 'El usuario volvió a estar activo.' : 'No pudimos reactivar el usuario. Intentá nuevamente.';
+        if (result) qs('#mobileUserBack').focus();
+      }
+    }
   });
 }
 
 async function loadUsers() {
   users = await listScopedUsers(currentProfile, { includeDeleted: true });
   applyFilters();
+  const selected = users.find(user => user.id === mobileUserId);
+  if (selected) renderMobileDetail(selected);
+  else if (mobileUserId) qs('#mobileUserDetail').close();
 }
 
 async function init() {
@@ -172,11 +286,15 @@ async function init() {
   renderTopbar({
     title: 'Usuarios',
     subtitle: canManageUsers(currentProfile) ? 'Administrá los accesos de tu equipo.' : 'Consulta global de usuarios. Los accesos solo pueden modificarse por un administrador autorizado.',
-    actionsHtml: canManageUsers(currentProfile) && !isAdmin(currentProfile) ? `<a class="btn" href="nuevo_usuario.html">Nuevo usuario</a>` : ''
+    actionsHtml: canManageUsers(currentProfile)
+      ? `<a class="btn ${isAdmin(currentProfile) ? 'mobile-user-create' : 'global-user-create'}" href="nuevo_usuario.html"><span class="user-create-plus" aria-hidden="true">+ </span>Nuevo usuario</a>`
+      : ''
   });
 
   bindCommonActions();
-  bindTableActions();
+  setupMobileUsers();
+  bindUserActions(qs('#usuariosBody'));
+  bindUserActions(qs('#mobileUserActions'));
   qs('#filtroUsuario')?.addEventListener('input', applyFilters);
   qs('#verBajas')?.addEventListener('change', applyFilters);
 

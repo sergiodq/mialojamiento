@@ -795,3 +795,29 @@ test('mobile filters preserve the chosen property and apply only when confirmed'
     assert.match(doc.querySelector('#mobilePlannerScopeName').textContent,/Cabañas del Lago/);
   } finally { dom.window.close(); }
 });
+
+test('mobile users list separates scannable rows from the read-only support detail', async () => {
+  const dom = await openPage('usuarios.html', 'usuarios.js', '', support, {mobile:true});
+  try {
+    const doc = dom.window.document;
+    const opener = doc.querySelector('#mobileUsersList button');
+    assert.ok(opener);
+    assert.match(opener.textContent, /Soporte/);
+    assert.doesNotMatch(opener.textContent, /support@example.com|Desactivar/);
+    assert.equal(opener.querySelector('img'), null);
+    opener.click();
+    const dialog = doc.querySelector('#mobileUserDetail');
+    assert.equal(dialog.open, true);
+    assert.match(dialog.textContent, /support@example.com/);
+    assert.equal(dialog.querySelector('a[href],.btnDeleteUser,.btnReactivateUser'), null);
+    doc.querySelector('#mobileUserBack').click();
+    assert.equal(dialog.open, false);
+    assert.equal(doc.activeElement, opener);
+    const filters = doc.querySelector('#mobileUserFilters');
+    filters.click();
+    assert.equal(filters.getAttribute('aria-expanded'), 'true');
+    assert.equal(doc.querySelector('#verBajas').checked, false);
+    filters.click();
+    assert.equal(filters.getAttribute('aria-expanded'), 'false');
+  } finally { dom.window.close(); }
+});
