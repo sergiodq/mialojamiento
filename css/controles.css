@@ -236,3 +236,37 @@ body.dashboard-page #dashboardCalendarContent .calendar-property-pager > button 
     word-break: normal !important;
   }
 }
+
+/* Ficha de calendario fuera de la tabla, sin oscurecer la pantalla. */
+.planner-reservation-preview[hidden] { display: none; }
+.planner-reservation-preview {
+  position: fixed;
+  z-index: 1200;
+  width: min(320px, calc(100vw - 20px));
+  max-height: calc(100vh - 20px);
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 15px;
+  border: 1px solid #f0d8de;
+  border-top: 3px solid var(--accent, #ff385c);
+  border-radius: 16px;
+  background: #fff;
+  color: #23191d;
+  box-shadow: 0 16px 42px rgb(53 19 31 / 24%), 0 2px 8px rgb(53 19 31 / 10%);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.planner-reservation-preview-heading { display: grid; justify-items: start; gap: 5px; }
+.planner-reservation-preview-heading strong { font-size: 1.125rem; }
+.planner-reservation-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px 13px;
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid #f0dfe3;
+}
+.planner-reservation-preview-grid > :first-child { grid-column: 1 / -1; }
+.planner-reservation-preview-grid dt, .planner-reservation-preview-hint { font-size: .75rem; color: #65545b; }
+.planner-reservation-preview-grid dd { margin: 2px 0 0; font-size: .875rem; font-weight: 650; }
+.planner-reservation-preview-hint { margin: 11px 0 0; }

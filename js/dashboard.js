@@ -27,6 +27,7 @@ import {
   escapeHtml
 } from './app-helpers.js';
 import { logoutUser } from './auth.js';
+import { bindReservationPreview } from './reservation-preview.js';
 
 let currentProfile = null;
 let dashboardDataReady = false;
@@ -39,6 +40,7 @@ let currentMonth = new Date();
 let calendarView = 'month';
 let plannerScope = 'property';
 let reservationDetailTrigger = null;
+let dismissReservationPreview = () => {};
 const unitsCache = new Map();
 let plannerViewTouchedByUser = false;
 let activePlannerPropertyId = null;
@@ -156,18 +158,6 @@ function updateViewButtons() {
   }
 }
 
-function buildReservationTooltip(item) {
-  return [
-    `Cliente: ${item.cliente || '—'}`,
-    `Propiedad: ${item.propiedad_nombre || '—'}`,
-    `Unidad: ${item.unidad_nombre || item.unidad || '—'}`,
-    `Ingreso: ${formatDate(item.fecha_inicio)}`,
-    `Salida: ${formatDate(item.fecha_fin)}`,
-    `Huéspedes: ${item.huespedes ?? '—'}`,
-    `Estado: ${item.estado || '—'}`
-  ].join('\n');
-}
-
 function reservationStatusClass(status = '') {
   return normalizeText(status || 'pendiente') || 'pendiente';
 }
@@ -177,6 +167,7 @@ function bindCommonActions() {
 }
 
 function configureDashboardMode() {
+  dismissReservationPreview();
   const hash = window.location.hash;
   const canSeeActivity = isSuperadmin(currentProfile);
   const calendar = hash === '#planningBoard' || hash === '#calendario';
@@ -443,7 +434,6 @@ function buildEmptyCells(dates = []) {
 
 function renderReservationCell(item, span) {
   const statusClass = reservationStatusClass(item.estado);
-  const tooltip = escapeHtml(buildReservationTooltip(item));
   const client = escapeHtml(item.cliente || 'Reserva');
   // El ancho de una celda de un solo día nunca alcanza para una ficha completa.
   // La barra solo indica ocupación; el detalle completo se abre al seleccionarla.
@@ -451,7 +441,7 @@ function renderReservationCell(item, span) {
     <td colspan="${span}" class="planning-reservation-cell status-${statusClass}" data-booking-span="${span}">
       <div class="planning-reservation-bar planning-reservation-compact status-${statusClass}">
         <button type="button" class="planning-booking-open" data-reservation-detail="${escapeHtml(item.id)}"
-          title="${tooltip}" aria-label="Ver reserva de ${client}, ${escapeHtml(item.estado || 'pendiente')}, del ${escapeHtml(formatDate(item.fecha_inicio))} al ${escapeHtml(formatDate(item.fecha_fin))}">
+          aria-label="Ver reserva de ${client}, ${escapeHtml(item.estado || 'pendiente')}, del ${escapeHtml(formatDate(item.fecha_inicio))} al ${escapeHtml(formatDate(item.fecha_fin))}">
           <span class="planning-booking-dot" aria-hidden="true"></span>
           <span class="planning-booking-label">${client}</span>
           ${span > 1 ? `<span class="planning-booking-state">${escapeHtml(item.estado || 'pendiente')}</span>` : ''}
@@ -578,8 +568,7 @@ function renderGlobalBooking(item) {
   const status = item.estado || 'pendiente';
   return `<button type="button" class="planning-global-booking status-${reservationStatusClass(status)}"
       data-reservation-detail="${escapeHtml(item.id)}"
-      aria-label="${escapeHtml(`Ver reserva de ${client} · ${property} · ${status}`)}"
-      title="${escapeHtml(`${client} · ${property} · ${status}`)}">
+      aria-label="${escapeHtml(`Ver reserva de ${client} · ${property} · ${status}`)}">
     <span>${escapeHtml(client)}</span><small>${escapeHtml(property)} · ${escapeHtml(status)}</small>
   </button>`;
 }
@@ -625,6 +614,7 @@ function renderGlobalPlanner(range) {
 }
 
 function renderPlanningBoard({ revealToday = false } = {}) {
+  dismissReservationPreview();
   const container = qs('#planningBoard');
   if (!container) return;
   const group = selectedPlannerGroup();
@@ -938,11 +928,13 @@ function closePlannerReservationDetail() {
     [...document.querySelectorAll('[data-reservation-detail]')]
       .find(button => button.dataset.reservationDetail === triggerId)?.focus();
   }
+  dismissReservationPreview();
   delete modal.dataset.returnTo;
   reservationDetailTrigger = null;
 }
 
 function openPlannerReservationDetail(reservationId) {
+  dismissReservationPreview();
   const item = reservations.find(reservation => reservation.id === reservationId);
   const modal = qs('#plannerReservationDetail');
   if (!item || !modal) return;
@@ -982,9 +974,35 @@ function openPlannerReservationDetail(reservationId) {
   modal.querySelector('.planner-reservation-detail-close')?.focus();
 }
 
+function reservationPreviewMarkup(reservationId) {
+  const item = reservations.find(reservation => reservation.id === reservationId);
+  if (!item || !canAccessReservation(currentProfile, item) || !qs('#plannerReservationDetail')?.hidden) return '';
+  const property = item.propiedad_nombre || properties.find(prop => prop.id === item.propiedad_id)?.nombre || '—';
+  const unit = item.unidad_id ? unitsCache.get(item.propiedad_id)?.find(row => row.id === item.unidad_id) : null;
+  const details = [
+    ['Alojamiento', property],
+    ['Habitación', item.unidad_nombre || item.unidad || unit?.nombre || unit?.codigo || '—'],
+    ['Check-in', formatDate(item.fecha_inicio)],
+    ['Check-out', formatDate(item.fecha_fin)],
+    ['Huéspedes', item.huespedes ?? '—'],
+  ];
+  return `
+    <header class="planner-reservation-preview-heading">
+      <span class="planner-reservation-detail-eyebrow">Vista rápida de reserva</span>
+      <strong>${escapeHtml(item.cliente || 'Reserva')}</strong>
+      <span class="planner-reservation-detail-status status-${reservationStatusClass(item.estado)}">${escapeHtml(item.estado || 'pendiente')}</span>
+    </header>
+    <dl class="planner-reservation-preview-grid">${details.map(([label, value]) =>
+      `<div><dt>${label}</dt><dd>${escapeHtml(String(value))}</dd></div>`).join('')}</dl>
+    <p class="planner-reservation-preview-hint">Seleccioná la reserva para abrir el detalle</p>
+  `;
+}
+
 function bindPlannerReservationDetails() {
   const modal = qs('#plannerReservationDetail');
   const board = qs('#planningBoard');
+  const card = qs('#plannerReservationPreview');
+  if (board && card) dismissReservationPreview = bindReservationPreview({ board, card, render: reservationPreviewMarkup });
   board?.addEventListener('click', event => {
     const openButton = event.target.closest('[data-reservation-detail]');
     if (openButton) {
