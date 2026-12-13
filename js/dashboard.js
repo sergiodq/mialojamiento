@@ -961,6 +961,24 @@ const ownerRangeCache = new Map();
 const OWNER_CACHE_MS = 60_000;
 let ownerFallback = null;
 
+const PLANNER_READ_TIMEOUT_MS = 12_000;
+
+async function withPlannerReadDeadline(read) {
+  let timer;
+  const deadline = new Promise((_, reject) => {
+    timer = window.setTimeout(() => {
+      const error = new Error('La consulta del panel superó el tiempo de espera.');
+      error.code = 'planner-read-timeout';
+      reject(error);
+    }, PLANNER_READ_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([read(), deadline]);
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
 function ownerReservationWindow() {
   if (dashboardView === 'calendario') {
     const { startISO, endISO } = getVisibleRange();
@@ -995,11 +1013,11 @@ async function getOwnerReservationWindow(range) {
   const promise = (async () => {
     if (ownerFallback?.expires > now) return (await ownerFallback.promise).filter(item => withinOwnerWindow(item, range));
     try {
-      return await listOwnerReservationsForRange(currentProfile, range);
+      return await withPlannerReadDeadline(() => listOwnerReservationsForRange(currentProfile, range));
     } catch (error) {
       if (error?.code !== 'failed-precondition' || !/index/i.test(error?.message || '')) throw error;
       if (!(ownerFallback?.expires > now)) {
-        const fallback = listScopedReservations(currentProfile).catch(error => {
+        const fallback = withPlannerReadDeadline(() => listScopedReservations(currentProfile)).catch(error => {
           if (ownerFallback?.promise === fallback) ownerFallback = null;
           throw error;
         });
@@ -1022,7 +1040,7 @@ async function getOwnerReservationWindow(range) {
 async function loadData(version, options) {
   const globalConsultation = canReadGlobally(currentProfile);
   const owner = isAdmin(currentProfile);
-  const inventory = async () => {
+  const inventory = () => withPlannerReadDeadline(async () => {
     const items = (await listScopedProperties(currentProfile, { includeInactive: globalConsultation }))
       .filter(item => canAccessProperty(currentProfile, item) &&
         (globalConsultation || item.empresa_id === currentProfile.empresa_id));
@@ -1030,7 +1048,7 @@ async function loadData(version, options) {
       property.id, await listUnitsByProperty(property.id, { includeInactive: true })
     ]));
     return { items, entries };
-  };
+  });
   if (owner && !ownerInventoryPromise) {
     ownerInventoryPromise = inventory().catch(error => {
       ownerInventoryPromise = null;
@@ -1038,7 +1056,7 @@ async function loadData(version, options) {
     });
   }
   const [allReservations, { items, entries: unitsEntries }] = await Promise.all([
-    owner ? getOwnerReservationWindow(ownerReservationWindow()) : listScopedReservations(currentProfile),
+    owner ? getOwnerReservationWindow(ownerReservationWindow()) : withPlannerReadDeadline(() => listScopedReservations(currentProfile)),
     owner ? ownerInventoryPromise : inventory()
   ]);
   if (version !== plannerLoadVersion) return;
@@ -1079,7 +1097,11 @@ async function refreshPlanner(errorMessage = 'No pudimos cargar las reservas.', 
   } catch (error) {
     if (version !== plannerLoadVersion) return;
     console.error('[MiAlojamiento] Error al cargar el planning:', error);
-    if (feedback) feedback.textContent = errorMessage;
+    const timedOut = error?.code === 'planner-read-timeout';
+    const initialError = errorMessage === 'No pudimos cargar las reservas.';
+    if (feedback) feedback.textContent = timedOut && initialError
+      ? 'Tardó demasiado en cargar las reservas. Probá de nuevo.'
+      : errorMessage;
     if (retry) {
       retry.onclick = () => refreshPlanner(errorMessage, options);
       retry.hidden = false;

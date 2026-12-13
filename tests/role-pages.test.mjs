@@ -14,21 +14,28 @@ const nextDay = new Date(today.getFullYear(), today.getMonth(), today.getDate()+
 const reservation = {id:'ra',cliente:'Cliente',propiedad_id:'pa',empresa_id:'a',fecha_inicio:isoLocal(today),fecha_fin:isoLocal(nextDay),unidad_id:'u1',estado:'confirmada',huespedes:1,total:100,observaciones:'Nota'};
 
 let pageCounter = 0;
-async function openPage(htmlName, scriptName, search='', actor=support, {inactive=false,mobile=false,emptyInventory=false,emptyReservations=false,missingEmailIndex=false,extraReservations=[],extraProperties=[],extraUnits={}}={}) {
+async function openPage(htmlName, scriptName, search='', actor=support, {inactive=false,mobile=false,emptyInventory=false,emptyReservations=false,missingEmailIndex=false,extraReservations=[],extraProperties=[],extraUnits={},stallFirstPath,plannerTimeout}={}) {
   const dom = new JSDOM(await readFile(new URL(`../${htmlName}`,import.meta.url),'utf8'),{url:`https://example.test/${htmlName}${search}`});
   Object.assign(globalThis,{window:dom.window,document:dom.window.document,sessionStorage:dom.window.sessionStorage});
   dom.window.scrollTo=()=>{};
   dom.window.matchMedia=()=>({matches:mobile,addEventListener(){}});
   dom.window.HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','');};
   dom.window.HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');this.dispatchEvent(new dom.window.Event('close'));};
+  if (plannerTimeout) {
+    const set = dom.window.setTimeout.bind(dom.window);
+    dom.window.setTimeout = (fn, delay, ...args) => set(fn, delay === 12000 ? plannerTimeout : delay, ...args);
+  }
   const pageProperty = {...property,activo:!inactive};
   const pageUnit = {...unit,activa:!inactive};
-  globalThis.__rolePage={actor,writes:[],batchCommits:0,get(path){
+  const reads = {};
+  globalThis.__rolePage={actor,writes:[],batchCommits:0,reads,get(path){
     if(path===`usuarios_auth/${actor.uid}`) return {...actor,usuario_id:actor.id};
     if(!missingEmailIndex && path===`email_index/${actor.email}`) return {...actor,usuario_id:actor.id};
     if(path===`usuarios/${actor.id}`) return actor;
     return {'propiedades/pa':pageProperty,'propiedades/pa/unidades/u1':pageUnit,'reservas/ra':reservation}[path];
   },list(path){
+    reads[path] = (reads[path] || 0) + 1;
+    if (path === stallFirstPath && reads[path] === 1) return new Promise(resolve => { this.finishStalledRead = resolve; });
     if (emptyInventory && path !== 'usuarios') return [];
     return {'usuarios':[support],propiedades:[pageProperty,...extraProperties],reservas:emptyReservations ? [] : [reservation,...extraReservations],'propiedades/pa/unidades':[pageUnit],...extraUnits}[path] || [];
   }};
@@ -884,4 +891,30 @@ test('compact lodging list links straight to rooms and keeps editing in the disc
     inactive.dispatchEvent(new dom.window.Event('change'));
     assert.match(list.querySelector('a[href="unidades.html?propiedad=inactive"]').textContent,/Inactiva/);
   } finally {dom.window.close();}
+});
+
+test('a pending dashboard read times out and the retry fetches fresh data for each role', async () => {
+  for (const [role, stallFirstPath] of [['superadmin','reservas'],['admin','propiedades/pa/unidades'],['admin','reservas']]) {
+    const dom = await openPage('dashboard.html','dashboard.js','#inicio',{...support,rol:role,empresa_id:'a'},{
+      mobile:true, stallFirstPath, plannerTimeout:20
+    });
+    try {
+      const doc = dom.window.document;
+      const feedback = doc.querySelector('#plannerLoadFeedback');
+      const retry = doc.querySelector('#plannerRetry');
+      for (let i = 0; retry.hidden && i < 30; i++) await new Promise(resolve=>setTimeout(resolve,10));
+      assert.match(feedback.textContent,/Tardó demasiado/,role + ': ' + stallFirstPath);
+      assert.equal(retry.hidden,false);
+      assert.equal(doc.querySelector('#dashboardOverviewContent').hidden,true);
+      retry.click();
+      await new Promise(resolve=>setTimeout(resolve,40));
+      assert.equal(doc.querySelector('#dashboardOverviewContent').hidden,false);
+      assert.equal(retry.hidden,true);
+      assert.equal(feedback.textContent,'');
+      assert.equal(globalThis.__rolePage.reads[stallFirstPath],2);
+      globalThis.__rolePage.finishStalledRead([]);
+      await new Promise(resolve=>setTimeout(resolve,10));
+      assert.equal(doc.querySelector('#kpiUnidades').textContent,'1');
+    } finally {dom.window.close();}
+  }
 });
