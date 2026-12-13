@@ -6,3 +6,6 @@ node_modules/
 
 # Archivos locales de verificación de fotos del directorio.
 img/investigacion/
+
+# Local browser audit evidence
+/qa-output/

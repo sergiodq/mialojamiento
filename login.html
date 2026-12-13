@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="Ingresá a tu panel DondeParar para gestionar alojamientos, habitaciones y reservas.">
   <meta name="theme-color" content="#ff385c">
   <title>DondeParar · Acceso</title>
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
@@ -12,8 +13,6 @@
   <link rel="stylesheet" href="css/material3.css" data-material3>
   <link rel="stylesheet" href="css/ux-vibrante.css">
   <link rel="stylesheet" href="css/responsive-final.css">
-  <link rel="stylesheet" href="css/material-selects.css">
-  <link rel="stylesheet" href="css/material-datetime.css">
   <link rel="stylesheet" href="css/material-app.css">
   <link rel="stylesheet" href="css/layout-responsive-2026.css">
   <link rel="stylesheet" href="css/mobile-audit.css">
@@ -26,44 +25,60 @@
       <div class="login-cover-photo"></div>
     </div>
 
-    <section class="login-premium-panel-wrap">
+    <main class="login-premium-panel-wrap">
       <div class="login-premium-card">
         <div class="login-card-head">
           <h1 class="login-wordmark">DondeParar</h1>
         </div>
 
         <div class="auth-tabs auth-tabs-premium" role="tablist" aria-label="Tipo de acceso">
-          <button type="button" class="auth-tab active" data-auth-mode="login" role="tab" aria-selected="true">Ingresar</button>
-          <button type="button" class="auth-tab" data-auth-mode="register" role="tab" aria-selected="false">Activar cuenta</button>
+          <button type="button" class="auth-tab active" data-auth-mode="login" id="auth-login-tab" role="tab" aria-controls="auth-login-panel" aria-selected="true">Ingresar</button>
+          <button type="button" class="auth-tab" data-auth-mode="register" id="auth-register-tab" role="tab" aria-controls="auth-register-panel" aria-selected="false" tabindex="-1">Activar cuenta</button>
         </div>
 
         <div class="login-panel-copy">
-          <h2 id="authPaneTitle">Bienvenido</h2>
+          <h2 id="authPaneTitle" tabindex="-1">Bienvenido</h2>
           <p id="authPaneDescription">Ingresá con tu correo y contraseña.</p>
         </div>
 
         <div id="authMessage" role="status" aria-live="polite"></div>
 
-        <div class="auth-pane" data-mode="login">
-          <form id="loginForm" class="grid">
-            <div class="field">
-              <label for="login_email">Correo</label>
-              <input id="login_email" name="login_email" type="email" autocomplete="username" inputmode="email" placeholder="usuario@empresa.com" required>
-            </div>
+        <div id="auth-login-panel" role="tabpanel" aria-labelledby="auth-login-tab">
+          <div class="auth-pane" data-mode="login">
+            <form id="loginForm" class="grid">
+              <div class="field">
+                <label for="login_email">Correo</label>
+                <input id="login_email" name="login_email" type="email" autocomplete="username" inputmode="email" placeholder="usuario@empresa.com" required>
+              </div>
 
-            <div class="field">
-              <label for="login_password">Contraseña</label>
-              <input id="login_password" name="login_password" type="password" autocomplete="current-password" placeholder="••••••••" required>
-              <button type="button" class="auth-text-link auth-forgot" data-auth-mode="reset">¿Olvidaste tu contraseña?</button>
-            </div>
+              <div class="field">
+                <label for="login_password">Contraseña</label>
+                <input id="login_password" name="login_password" type="password" autocomplete="current-password" placeholder="••••••••" required>
+                <button type="button" class="auth-text-link auth-forgot" data-auth-mode="reset">¿Olvidaste tu contraseña?</button>
+              </div>
 
-            <div id="loginFeedback" role="status" aria-live="polite"></div>
+              <div id="loginFeedback" role="status" aria-live="polite"></div>
 
-            <button type="submit" class="btn btn-login-main">Ingresar</button>
-          </form>
+              <button type="submit" class="btn btn-login-main">Ingresar</button>
+            </form>
+          </div>
+
+          <div class="auth-pane" data-mode="reset" hidden>
+            <form id="resetForm" class="grid">
+              <div class="field">
+                <label for="reset_email">Correo</label>
+                <input id="reset_email" name="reset_email" type="email" autocomplete="username" inputmode="email" placeholder="usuario@empresa.com" required>
+              </div>
+
+              <div id="resetFeedback" role="status" aria-live="polite"></div>
+
+              <button type="submit" class="btn btn-login-main">Enviar enlace de recuperación</button>
+              <button type="button" class="auth-text-link" data-auth-mode="login">Volver a ingresar</button>
+            </form>
+          </div>
         </div>
 
-        <div class="auth-pane" data-mode="register" hidden>
+        <div class="auth-pane" data-mode="register" id="auth-register-panel" role="tabpanel" aria-labelledby="auth-register-tab" hidden>
           <form id="registerForm" class="grid">
             <div class="field">
               <label for="register_nombre">Nombre</label>
@@ -94,23 +109,9 @@
           </form>
         </div>
 
-        <div class="auth-pane" data-mode="reset" hidden>
-          <form id="resetForm" class="grid">
-            <div class="field">
-              <label for="reset_email">Correo</label>
-              <input id="reset_email" name="reset_email" type="email" autocomplete="username" inputmode="email" placeholder="usuario@empresa.com" required>
-            </div>
-
-            <div id="resetFeedback" role="status" aria-live="polite"></div>
-
-            <button type="submit" class="btn btn-login-main">Enviar enlace de recuperación</button>
-            <button type="button" class="auth-text-link" data-auth-mode="login">Volver a ingresar</button>
-          </form>
-        </div>
-
         <div id="authFooterHint" class="login-panel-foot"></div>
       </div>
-    </section>
+    </main>
   </div>
 
   <script src="env.js"></script>
@@ -118,7 +119,5 @@
     import { initLoginPage } from './js/auth.js';
     initLoginPage();
   </script>
-  <script type="module" src="js/material-selects.js"></script>
-  <script type="module" src="js/material-datetime.js"></script>
 </body>
 </html>

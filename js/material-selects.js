@@ -40,11 +40,9 @@ function build(select) {
   const description = select.getAttribute('aria-describedby');
   const label = select.labels?.[0];
   const labelText = label?.textContent.trim() || select.getAttribute('aria-label') || select.name;
-  button.setAttribute('aria-label', labelText || 'Seleccionar opción');
   const valueSpan = doc.createElement('span');
   valueSpan.className = 'm3-select-value';
-  valueSpan.id = panelId + '-value';
-  button.setAttribute('aria-describedby', [valueSpan.id, description].filter(Boolean).join(' '));
+  if (description) button.setAttribute('aria-describedby', description);
   const chevron = doc.createElement('span');
   chevron.className = 'm3-select-chevron';
   chevron.setAttribute('aria-hidden','true');
@@ -89,9 +87,9 @@ function build(select) {
     if(valueSpan.textContent !== current) valueSpan.textContent=current;
     const disabled=select.disabled;
     if(button.disabled!==disabled) button.disabled=disabled;
-    button.setAttribute('aria-required',String(select.required));
+    button.setAttribute('aria-label', labelText ? `${labelText}: ${current}${select.required ? ', obligatorio' : ''}` : current + (select.required ? ', obligatorio' : ''));
     button.classList.toggle('is-placeholder', !select.value);
-    if (select.checkValidity()) {
+    if (select.validity.valid) {
       button.classList.remove('is-invalid');
       button.removeAttribute('aria-invalid');
     }
@@ -205,6 +203,7 @@ function build(select) {
   select.addEventListener('m3:sync',sync);
   select.addEventListener('invalid',()=>{
     button.classList.add('is-invalid');
+    button.setAttribute('aria-invalid','true');
     // El select nativo sigue participando en la validación del formulario.
     if(doc.activeElement!==button)button.focus();
   });

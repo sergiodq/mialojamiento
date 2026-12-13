@@ -12,6 +12,17 @@ body.material-app-shell {
   --dp-mat-edge: #e3dbe5;
   --dp-mat-outline: #807384;
   --dp-mat-error: #a62129;
+  --dp-mat-success: #006653;
+  --dp-mat-secondary: #6b4e62;
+  --dp-mat-tertiary: #675683;
+  --dp-mat-space-1: 4px;
+  --dp-mat-space-2: 8px;
+  --dp-mat-space-3: 12px;
+  --dp-mat-space-4: 16px;
+  --dp-mat-radius-card: 20px;
+  --dp-mat-elevation-overlay: 0 12px 36px rgb(36 25 38 / .16);
+  --dp-mat-body: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --dp-mat-duration: 160ms;
   --dp-mat-error-fill: #ffeaec;
   --dp-mat-focus: #851538;
   --dp-mat-button-shape: 999px;
@@ -25,15 +36,17 @@ body.material-app-shell {
   --app-ink: var(--dp-mat-ink);
   --app-muted: var(--dp-mat-variant);
   --m3-primary: var(--dp-mat-primary);
+  --m3-success: var(--dp-mat-success);
   --m3-primary-container: var(--dp-mat-tonal);
   --m3-on-primary-container: var(--dp-mat-on-tonal);
   background: var(--dp-mat-canvas) !important;
   color: var(--dp-mat-ink);
+  font-family: var(--dp-mat-body);
 }
 body.material-app-shell :is(.card,.login-premium-card,.m3-responsive-table,.m3-drawer,.m3-account-menu) {
   background: var(--dp-mat-surface) !important;
   border: 1px solid var(--dp-mat-edge) !important;
-  border-radius: 20px !important;
+  border-radius: var(--dp-mat-radius-card) !important;
   box-shadow: none !important;
 }
 body.material-app-shell :is(.title-block h2,#topbar h2,.login-panel-copy h2,#plannerPropertyTitle) {
@@ -318,11 +331,31 @@ body.material-app-shell #dashboardCalendarContent .planning-booking-open {
   body.material-app-shell #dashboardCalendarContent .planner-titleblock h3 { flex-basis: 100%; }
   body.material-app-shell .m3-select-panel { border-radius: 24px 24px 0 0; }
   body.material-app-shell .m3-select-option { min-block-size: 54px; }
-  body.material-app-shell .m3-bottom-nav-item span:last-child { font-size: .72rem !important; }
+  body.material-app-shell .m3-bottom-nav-item > span:last-child {
+    font-size: clamp(.625rem, 2.8vw, .72rem) !important;
+    overflow: visible !important;
+    text-overflow: initial !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
 }
 
-body.material-app-shell .login-cover-photo {
-  background: url("https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=80") center 56% / cover no-repeat;
+@media (min-width: 840px) {
+  body.material-app-shell .login-cover-photo {
+    background: url("../img/ilustracion-hotel.webp") center 56% / cover no-repeat;
+  }
+}
+@media (max-width: 839px) {
+  body.material-app-shell.login-page .login-premium-hero {
+    display: none !important;
+  }
+  body.material-app-shell.login-page .login-premium-shell {
+    align-content: start;
+  }
+  body.material-app-shell.login-page .login-premium-panel-wrap {
+    padding-block-start: max(var(--dp-mat-space-4), env(safe-area-inset-top,0px)) !important;
+  }
 }
 body.material-app-shell .m3-select-chevron {
   width: .53em;
@@ -1291,4 +1324,43 @@ body.material-app-shell.units-page #unidadesBody .unit-row-actions > button {
   min-block-size: var(--dp-mat-control-height) !important;
   padding-inline: 12px !important;
   white-space: nowrap !important;
+}
+
+/* Semantic color, fixed-navigation reflow and motion preferences for every role. */
+body.material-app-shell.units-page .management-property-context { color: var(--dp-mat-success); }
+body.material-app-shell #dashboardCalendarContent :is(.planning-day-header small,.planning-room-sub) {
+  color: var(--dp-mat-variant) !important;
+}
+body.material-app-shell .planner-reservation-detail-card { box-shadow: var(--dp-mat-elevation-overlay); }
+body.material-app-shell :is(.m3-icon-button,.btn,.btn-secondary,.btn-ghost):focus-visible {
+  outline: 2px solid var(--dp-mat-focus) !important;
+  outline-offset: 2px;
+}
+@media (max-width: 839px) {
+  body.material-app-shell:has(.m3-bottom-nav) :is(main, .main) :is(input, textarea, select, button, a[href], summary):focus-visible {
+    scroll-margin-block-end: calc(var(--m3-bottom-nav-h, 76px) + env(safe-area-inset-bottom, 0px) + var(--dp-mat-space-4));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:has(body.material-app-shell) { scroll-behavior: auto !important; }
+  body.material-app-shell :is(.btn,.btn-ghost,.btn-secondary,.m3-select-panel,.m3-datetime-panel,.m3-drawer,.toast,.planner-reservation-preview) {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+  }
+}
+
+/* Las hojas de fecha no se estiran a todo el ancho en tablets u horizontal. */
+body.material-app-shell .planner-reservation-detail-grid dt,
+body.material-app-shell .m3-calendar-weekday,
+body.material-app-shell .reservation-step-pill:not(.is-active) { color: var(--dp-mat-variant) !important; }
+body.material-app-shell :is(.m3-calendar-day,.m3-calendar-month).is-selected,
+body.material-app-shell .m3-picker-apply {
+  background: var(--dp-mat-primary) !important;
+  color: var(--dp-mat-on-primary) !important;
+}
+@media (min-width: 480px) and (max-width: 839px) {
+  body.material-app-shell .m3-datetime-sheet {
+    width: min(100%, 460px);
+    margin-inline: auto;
+  }
 }

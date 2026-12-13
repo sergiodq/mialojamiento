@@ -14,7 +14,10 @@ const evidence = field('editor-evidence');
 const approved = field('editor-approved');
 const remove = field('editor-remove');
 const photo = field('editor-photo');
+const PREVIEW_TIMEOUT_MS = 12_000;
 let verifiedImage = '';
+let pendingImage = '';
+let previewTimer;
 let loadedId = '';
 let busy = false;
 
@@ -25,7 +28,12 @@ function getId() {
   return extra ? '' : directoryPhotoId(type, id);
 }
 
+function clearPendingPreview() {
+  window.clearTimeout(previewTimer);
+  pendingImage = '';
+}
 function resetPreview() {
+  clearPendingPreview();
   verifiedImage = '';
   photo.hidden = true;
   photo.removeAttribute('src');
@@ -39,6 +47,11 @@ function preview() {
     return;
   }
   status.textContent = 'Cargando vista previa…';
+  pendingImage = url;
+  previewTimer = window.setTimeout(() => {
+    resetPreview();
+    status.textContent = 'La imagen tardó demasiado. Verificá el enlace y volvé a previsualizarla.';
+  }, PREVIEW_TIMEOUT_MS);
   photo.src = url;
 }
 
@@ -62,13 +75,21 @@ if (await requireAuth({ roles: ['superadmin'] })) {
     remove.hidden = true;
     approved.checked = false;
   });
+  for (const control of [image, source, credit, license, evidence]) {
+    const requireFreshApproval = () => { approved.checked = false; };
+    control.addEventListener('input', requireFreshApproval);
+    control.addEventListener('change', requireFreshApproval);
+  }
   image.addEventListener('input', resetPreview);
   photo.addEventListener('load', () => {
-    verifiedImage = photo.src;
+    if (!pendingImage || (photo.currentSrc && photo.currentSrc !== pendingImage)) return;
+    verifiedImage = pendingImage;
+    clearPendingPreview();
     photo.hidden = false;
     status.textContent = 'Foto lista para revisar.';
   });
   photo.addEventListener('error', () => {
+    if (!pendingImage) return;
     resetPreview();
     status.textContent = 'No pudimos mostrar la imagen. Verificá que el enlace abra una foto.';
   });
@@ -120,6 +141,10 @@ if (await requireAuth({ roles: ['superadmin'] })) {
       const sourceUrl = directoryHttpsUrl(source.value);
       if (!imageUrl || !sourceUrl || verifiedImage !== imageUrl || !credit.value.trim() || !evidence.value.trim()) {
         status.textContent = 'Completá la fuente y los créditos, y previsualizá la foto antes de aprobar.';
+        return;
+      }
+      if (!approved.checked) {
+        status.textContent = 'Confirmá que el alojamiento es correcto y que tenés permiso para publicar esta foto.';
         return;
       }
       const batch = writeBatch(db);

@@ -32,7 +32,7 @@ export function isMobileNavItemActive(item, currentHref = '', currentHash = '') 
   if (target !== current) return false;
   const isCalendar = ['#planningBoard', '#calendario', '#reservas'].includes(currentHash);
   if (['Calendario', 'Reservas'].includes(item?.label)) return isCalendar;
-  if (item?.label === 'Inicio' && current === 'dashboard.html') return !isCalendar;
+  if (item?.label === 'Inicio' && current === 'dashboard.html') return !isCalendar && currentHash !== '#actividad';
   return true;
 }
 

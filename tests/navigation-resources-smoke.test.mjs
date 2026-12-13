@@ -27,8 +27,13 @@ test('all app screens retain responsive design, same auth and navigation control
     const html=await readFile(resolve(page),'utf8');
     const doc=new JSDOM(html).window.document;
     assert.ok(doc.querySelector('link[href="css/material-app.css"]'),page+' missing app theme');
-    assert.ok(doc.querySelector('script[src="js/material-selects.js"]'),page+' missing custom selects');
-    assert.ok(doc.querySelector('script[src="js/material-datetime.js"]'),page+' missing custom date/time');
+    for (const resource of ['material-selects','material-datetime']) {
+      const script = doc.querySelector(`script[src="js/${resource}.js"]`);
+      if (page === 'login.html') {
+        assert.equal(script,null,'Login must not request controls it does not use');
+        assert.equal(doc.querySelector(`link[href="css/${resource}.css"]`),null);
+      } else assert.ok(script,page+' missing '+resource);
+    }
   }
   const dashboard=await readFile(resolve('dashboard.html'),'utf8');
   assert.match(dashboard,/id="plannerReservationDetail"/);

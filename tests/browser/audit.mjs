@@ -1,0 +1,196 @@
+import { createServer } from 'node:http';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { resolve, sep, extname } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { makeFixtureSdk } from './fixtures.mjs';
+
+const root = fileURLToPath(new URL('../../', import.meta.url)).replace(/\/$/,'');
+const output = resolve(process.env.QA_OUTPUT || 'qa-output');
+const engines = (process.env.QA_ENGINES || 'chromium').split(',');
+const complete = [
+  [320,568],[360,640],[360,800],[375,667],[375,812],[390,844],[393,852],[412,915],[430,932],
+  [600,960],[768,1024],[820,1180],[1024,1366],
+  [1280,720],[1366,768],[1440,900],[1536,864],[1920,1080],[2560,1440],
+  [812,375],[390,480],[1024,576],[853,480],[640,360]
+];
+const matrix = process.env.QA_QUICK ? [[320,568],[390,844],[768,1024],[1366,768]] : complete;
+const { chromium, firefox, webkit } = await import(process.env.QA_PLAYWRIGHT_ENTRY || 'playwright-core');
+const axeContent = await readFile(process.env.QA_AXE_PATH || resolve(root,'node_modules/axe-core/axe.min.js'),'utf8').catch(()=>null);
+const engineChoices = {chromium,firefox,webkit};
+const mimes={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg'};
+const server = createServer(async(req,res)=>{
+  try{
+    const key=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
+    const path=resolve(root,'.'+(key==='/'?'/index.html':key));
+    if(!path.startsWith(root+sep)) {res.writeHead(404).end();return;}
+    const bytes=await readFile(path);
+    res.writeHead(200,{'Content-Type':mimes[extname(path)]||'application/octet-stream'}).end(bytes);
+  } catch {res.writeHead(404).end();}
+});
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+const base='http://127.0.0.1:'+server.address().port;
+const sdk=makeFixtureSdk(base);
+const helper=(await readFile(resolve(root,'js/app-helpers.js'),'utf8'))
+  .replace('export async function requireAuth(', 'async function requireAuthProduction(') +
+  '\nexport async function requireAuth({roles,pageKey}={}) { const actor=globalThis.qaActor; if(roles && !roles.includes(actor.rol)){ location.replace("login.html"); return null; } if (document.querySelector("#sidebar")) renderSidebar(actor,pageKey); return actor; }';
+const lodging=[{osm_type:'way',osm_id:900001,place_id:900001,lat:'-31.4254',lon:'-64.4936',category:'tourism',type:'hotel',name:'Posada del Valle y Centro de Convenciones',display_name:'Posada del Valle, Avenida Libertad, Villa Carlos Paz, Córdoba, Argentina',address:{road:'Avenida Libertad',house_number:'125',city:'Villa Carlos Paz',state:'Córdoba'},extratags:{website:'https://example.invalid/alojamiento',phone:'+543510000000'}}];
+const scenarios=[
+ ['directorio','/','#destination','superadmin'],
+ ['resultados','/','#destination','superadmin',async page=>{
+   await page.selectOption('#lodging-kind','');await page.fill('#destination','Posada del Valle');await page.click('form.search button[type=submit]');
+   await page.locator('#lodging-results li').first().waitFor();
+ }],
+ ['ficha','/','#destination','superadmin',async page=>{
+   await page.selectOption('#lodging-kind','');await page.fill('#destination','Posada del Valle');await page.click('form.search button[type=submit]');
+   await page.locator('#lodging-results li button').first().click();await page.locator('#lodging-detail[open]').waitFor();
+ }],
+ ['ingreso','/login.html','#login_email','admin'],
+ ['activacion','/login.html?mode=register','#register_email','admin'],
+ ['recuperar','/login.html?mode=reset','#reset_email','admin'],
+ ['inicio','/dashboard.html#inicio','#dashboardProperties .property-summary-card','admin'],
+ ['agenda','/dashboard.html#reservas','#planningBoard','admin'],
+ ['calendario-global','/dashboard.html#calendario','.planning-global-day-link','superadmin'],
+ ['filtros-calendario','/dashboard.html#calendario','.planning-global-day-link','superadmin',async page=>{
+   if(await page.locator('#mobilePlannerOpen').isVisible())await page.locator('#mobilePlannerOpen').click();
+   else await page.locator('#plannerFiltersToggle').click();
+ }],
+ ['detalle-reserva','/dashboard.html#calendario','.planning-global-day-link','superadmin',async page=>{
+   if(!(await page.locator('[data-reservation-detail="qa-stay"]:visible').count()))await page.locator('[aria-current="date"][data-planner-day]').first().click();
+   await page.locator('[data-reservation-detail="qa-stay"]:visible').first().click();
+   await page.locator('#plannerReservationDetail [role=dialog]').waitFor();
+ }],
+ ['actividad','/dashboard.html#actividad','#superadminSummarySection:not([hidden])','superadmin'],
+ ['usuarios','/usuarios.html','#userListStatus','admin'],
+ ['opciones-cuenta','/usuarios.html','#userListStatus','admin',async page=>{
+   const account=page.locator('.m3-account-button');
+   if(await account.isVisible()){await account.click();await page.locator('#m3-options-drawer:not([hidden])').waitFor();}
+ }],
+ ['usuario-alta','/nuevo_usuario.html','#usuarioForm #nombre','admin'],
+ ['usuario-editar','/nuevo_usuario.html?id=pending','#userActivation','superadmin'],
+ ['alojamientos','/propiedades.html','#propertyListCount','admin'],
+ ['opciones-alojamiento','/propiedades.html','#propertyListCount','admin',async page=>{
+   if(await page.locator('#mobilePropertyList').isVisible()){
+    await page.locator('[data-property-options="pa"]').click();
+    await page.locator('#propertyOptionsSheet[open]').waitFor();
+   }
+ }],
+ ['alojamiento-editar','/propiedades.html?editar=pa','#propertyEditor:not([hidden]) #prop_nombre','admin'],
+ ['habitaciones','/unidades.html?propiedad=pa','#unidadesBody tr','admin'],
+ ['habitacion-editar','/unidades.html?propiedad=pa','#unidadesBody .btnEditUnit','admin', async page=>{
+   await page.locator('#unidadesBody .btnEditUnit').first().click();await page.locator('#unitEditor:not([hidden])').waitFor();
+ }],
+ ['reserva-alta','/nueva_reserva.html?propiedad=pa','#reservaForm [data-reservation-step="0"]','admin'],
+ ['picker-fechas','/nueva_reserva.html?propiedad=pa','#reservaForm [data-reservation-step="0"]','admin',async page=>{
+   await page.locator('.m3-datetime-trigger:visible').first().click();
+   await page.locator('.m3-calendar-grid').waitFor();
+ }],
+ ['reserva-editar','/nueva_reserva.html?id=qa-stay','#reservaForm #cliente','admin'],
+ ['fotos-editor','/fotos_directorio.html','#editorial-photo-form:not([hidden])','superadmin'],
+ ['recepcion','/dashboard.html#calendario','#planningBoard','recepcion'],
+ ['soporte','/dashboard.html#inicio','#dashboardOverviewDetails','soporte']
+];
+const chosen=scenarios.filter(row=>!process.env.QA_SCENARIOS||process.env.QA_SCENARIOS.split(',').includes(row[0]));
+const results=[];
+const checkedLinks=[];
+let comparison=null;
+await mkdir(output,{recursive:true});
+function measure(){
+ const candidates=[...document.querySelectorAll('button,a[href],summary,input:not([type=hidden]),select,textarea,[role=button]')];
+ const controls=candidates.filter(e=> {
+  const r=e.getBoundingClientRect(),css=getComputedStyle(e);
+  return r.width>0 && r.height>0 && css.visibility==='visible' && !e.closest('[inert],[aria-hidden=true]') &&
+   !e.matches('.m3-native-select,.m3-native-datetime') && ![...e.closest('details')?.querySelectorAll(':scope > summary')||[]].some(s=>!s.parentElement.open&&!s.contains(e));
+ });
+ const contrast={};
+ const problems=[];
+ for(const e of controls){
+  const r=e.getBoundingClientRect(),s=getComputedStyle(e);
+  const label=(e.getAttribute('aria-label')||e.innerText||e.title||e.id||e.tagName).trim().slice(0,90);
+  const withinPanel=Boolean(e.closest('.table-wrap,.planning-board-scroll,.planning-property-section,.maplibregl-map,.lodging-results,.planning-compact-list'));
+  const selector=e.id?'#'+e.id:e.tagName.toLowerCase()+'.'+(typeof e.className==='string'?e.className.trim().split(/\s+/).slice(0,2).join('.'):'');
+  const w=Math.round(r.width),h=Math.round(r.height);
+  contrast[selector]= (contrast[selector]||0)+1;
+  if(!withinPanel&&(r.right>innerWidth+2||r.left<-2)) problems.push({issue:'outside',selector,label,w,h});
+  if((e.matches('button,summary,[role=button]')||e.matches('.btn,.btn-ghost,.btn-secondary')) && h>85&&!e.matches('.lodging-result')) problems.push({issue:'tall',selector,label,w,h});
+  if(e.matches('button,.btn,.btn-ghost,.btn-secondary,[role=button]') && (w<24||h<24)) problems.push({issue:'under24',selector,label,w,h});
+  if(s.textOverflow==='ellipsis'&&e.scrollWidth>e.clientWidth+2&&e.matches('button,[role=button]')) problems.push({issue:'truncated',selector,label,w,h});
+ }
+ const links=[...new Set([...document.querySelectorAll('a[href]')].map(a=>a.href).filter(h=>h.startsWith(location.origin+'/')))];
+ return {width:innerWidth,documentWidth:document.documentElement.scrollWidth,overflow:document.documentElement.scrollWidth>innerWidth+2,components:contrast,controls:controls.length,problems,links};
+}
+try {
+ for(const kind of engines){
+  const engine=engineChoices[kind];
+  if(!engine) throw new Error('Motor de navegador desconocido: '+kind);
+  let browser;
+  try{
+   browser=await engine.launch({headless:true,...(kind==='chromium'&&process.env.QA_CHROMIUM?{executablePath:process.env.QA_CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage','--no-proxy-server']}:{} )});
+  }catch(error){results.push({engine:kind,unavailable:error.message});continue;}
+  try{
+   const sizes=matrix.filter(([w,h])=>!process.env.QA_SIZES||process.env.QA_SIZES.split(',').includes(w+'x'+h));
+   let cursor=0;
+   await Promise.all(Array.from({length:Math.min(Number(process.env.QA_WORKERS||3),sizes.length)},async()=>{
+    while(cursor<sizes.length){
+     const [width,height]=sizes[cursor++];
+     const ctx=await browser.newContext({viewport:{width,height},timezoneId:'America/Argentina/Buenos_Aires',hasTouch:width<840,reducedMotion:'reduce'});
+     await ctx.route('**/*',route=>{
+      const url=route.request().url();
+      if(url===base+'/js/firebase-config.js')return route.fulfill({contentType:'application/javascript',body:sdk});
+      if(url===base+'/js/app-helpers.js')return route.fulfill({contentType:'application/javascript',body:helper});
+      if(url.startsWith('https://nominatim.openstreetmap.org/search'))return route.fulfill({json:lodging});
+      if(url.startsWith('https://apis.datos.gob.ar/georef/'))return route.fulfill({json:{localidades:[]}});
+      if(!url.startsWith(base+'/'))return route.abort();
+      return route.continue();
+     });
+     for(const [name,path,ready,role,interact] of chosen){
+      const page=await ctx.newPage();page.setDefaultTimeout(6500);
+      const errors=[];
+      page.on('pageerror',error=>errors.push(error.message));
+      try{
+       await page.addInitScript(role=>sessionStorage.setItem('actor',JSON.stringify({rol:role,propiedad_id:'pa',propiedad_ids:['pa']})),role);
+       await page.goto(base+path,{waitUntil:'domcontentloaded'});
+       await page.locator(ready).first().waitFor();
+       if(interact)await interact(page);
+       await page.evaluate(()=>document.fonts.ready);
+       const measured=await page.evaluate(measure);
+       let axe=[];
+       if(axeContent && (width===390||width===1366||process.env.QA_AXE_ALL)){
+        await page.addScriptTag({content:axeContent});
+        axe=await page.evaluate(async()=> (await window.axe.run({runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}})).violations.map(v=>({id:v.id,impact:v.impact,nodes:v.nodes.map(n=>({target:n.target,summary:n.failureSummary}))})));
+       }
+       const screenshot=kind+'-'+width+'x'+height+'-'+name+'.png';
+       await page.screenshot({path:resolve(output,screenshot),animations:'disabled',timeout:12000});
+       results.push({engine:kind,width,height,name,path,role,screenshot,...measured,axe,errors});
+      }catch(error){results.push({engine:kind,width,height,name,path,role,error:error.message.split('\n').slice(0,7).join(' '),errors});}
+      finally{await page.close();}
+     }
+     await ctx.close();
+     console.log(kind,width,height,'revisado');
+    }
+   }));
+  }finally{await browser.close();}
+ }
+ const urls=[...new Set(results.flatMap(r=>r.links||[]).map(h=>new URL(h).pathname))];
+ for(const path of urls){
+  const status=(await fetch(base+path)).status;
+  checkedLinks.push({path,status});
+ }
+ if(process.env.QA_REFERENCE){
+  const baseline=JSON.parse(await readFile(process.env.QA_REFERENCE,'utf8'));
+  const key=r=>[r.engine,r.width,r.height,r.name].join('/');
+  const previous=new Map(baseline.map(r=>[key(r),r]));
+  comparison=results.filter(r=>previous.has(key(r))).map(r=>({
+   key:key(r),before:previous.get(key(r)).screenshot,after:r.screenshot,
+   geometryBefore:previous.get(key(r)).problems||[], geometryAfter:r.problems||[],
+   axeBefore:(previous.get(key(r)).axe||[]).map(v=>v.id),axeAfter:(r.axe||[]).map(v=>v.id)
+  }));
+ }
+}finally{
+ server.close();
+ await writeFile(resolve(output,'results.json'),JSON.stringify(results,null,2));
+ await writeFile(resolve(output,'links.json'),JSON.stringify(checkedLinks,null,2));
+ if(comparison)await writeFile(resolve(output,'compare.json'),JSON.stringify(comparison,null,2));
+}
+const strictFailures=results.filter(r=>r.error||r.unavailable||r.overflow||r.errors?.length||r.problems?.some(p=>['outside','under24'].includes(p.issue))||r.axe?.some(x=>['serious','critical'].includes(x.impact)));
+console.log(JSON.stringify({states:results.length,recorded:results.filter(r=>r.screenshot).length,axe:!!axeContent,strictFailures:strictFailures.length},null,2));
+if(process.env.QA_STRICT==='1' && (strictFailures.length||checkedLinks.some(x=>x.status>=400)))process.exitCode=1;

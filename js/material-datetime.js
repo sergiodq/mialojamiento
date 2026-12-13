@@ -30,26 +30,27 @@ function enhance(input) {
   trigger.append(value,symbol);
   const label=doc.querySelector('label[for="'+input.id+'"]');
   const labelText=label?.textContent.trim() || (type==='date'?'Fecha':'Horario');
-  trigger.setAttribute('aria-label',labelText);
   trigger.setAttribute('aria-haspopup','dialog');
   trigger.setAttribute('aria-expanded','false');
   holder.append(trigger);
   input.after(holder);
   input.classList.add('m3-native-datetime');
   input.tabIndex = -1;
+  input.setAttribute('aria-hidden','true');
+  const description=input.getAttribute('aria-describedby');
+  if(description)trigger.setAttribute('aria-describedby',description);
   const state={input,type,doc,win,holder,trigger,value,labelText,open:false,month:new Date().getMonth(),year:new Date().getFullYear(),view:'days'};
   instances.set(input,state);
   const sync=()=>{
     const text=type==='date'?dateText(input.value):timeText(input.value);
     if(value.textContent!==text)value.textContent=text;
     trigger.disabled=input.disabled || input.readOnly;
-    trigger.setAttribute('aria-label', input.value ? labelText + ': ' + text : labelText);
+    trigger.setAttribute('aria-label', labelText + ': ' + text + (input.required ? ', obligatorio' : ''));
     trigger.classList.toggle('is-empty',!input.value);
-    if(input.checkValidity()) {
+    if(input.validity.valid) {
       trigger.classList.remove('is-invalid');
       trigger.removeAttribute('aria-invalid');
     }
-    trigger.setAttribute('aria-required',String(input.required));
   };
   const close=(restoreFocus=true)=>{
     if(!state.open)return;
@@ -59,6 +60,8 @@ function enhance(input) {
     doc.body.classList.remove('m3-datetime-open');
     state.backdrop?.remove();
     state.sheet?.remove();
+    state.inertSiblings?.forEach(([element, inert])=>{element.inert=inert;});
+    state.inertSiblings=[];
     if(restoreFocus && trigger.isConnected)trigger.focus();
   };
   const commit=val=>{
@@ -90,7 +93,7 @@ function enhance(input) {
     }
     return grid;
   }
-  function renderDate(){
+  function renderDate(focusSelector){
     const body=state.sheet.querySelector('.m3-picker-content');
     body.replaceChildren();
     const navigation=node(doc,'div','m3-calendar-navigation');
@@ -101,10 +104,10 @@ function enhance(input) {
     next.setAttribute('aria-label','Mes siguiente');
     const heading=node(doc,'button','m3-calendar-heading',months[state.month]+' '+state.year);
     heading.type='button';
-    heading.setAttribute('aria-label','Elegir mes y año');
-    prev.addEventListener('click',()=>{const d=new Date(state.year,state.month-1,1);state.year=d.getFullYear();state.month=d.getMonth();renderDate()});
-    next.addEventListener('click',()=>{const d=new Date(state.year,state.month+1,1);state.year=d.getFullYear();state.month=d.getMonth();renderDate()});
-    heading.addEventListener('click',()=>{state.view=state.view==='months'?'days':'months';renderDate()});
+    heading.setAttribute('aria-label',heading.textContent + ', elegir mes y año');
+    prev.addEventListener('click',()=>{const d=new Date(state.year,state.month-1,1);state.year=d.getFullYear();state.month=d.getMonth();renderDate('.m3-calendar-navigation button:first-child')});
+    next.addEventListener('click',()=>{const d=new Date(state.year,state.month+1,1);state.year=d.getFullYear();state.month=d.getMonth();renderDate('.m3-calendar-navigation button:last-child')});
+    heading.addEventListener('click',()=>{state.view=state.view==='months'?'days':'months';renderDate('.m3-calendar-heading')});
     navigation.append(prev,heading,next);
     body.append(navigation);
     if(state.view==='months'){
@@ -115,8 +118,8 @@ function enhance(input) {
       minus.type=plus.type='button';
       minus.setAttribute('aria-label','Año anterior');
       plus.setAttribute('aria-label','Año siguiente');
-      minus.addEventListener('click',()=>{state.year--;renderDate()});
-      plus.addEventListener('click',()=>{state.year++;renderDate()});
+      minus.addEventListener('click',()=>{state.year--;renderDate('.m3-calendar-year-nav button:first-child')});
+      plus.addEventListener('click',()=>{state.year++;renderDate('.m3-calendar-year-nav button:last-child')});
       yearNav.append(minus,year,plus);
       body.append(yearNav);
       const monthGrid=node(doc,'div','m3-calendar-month-grid');
@@ -124,7 +127,7 @@ function enhance(input) {
         const b=node(doc,'button','m3-calendar-month',m.slice(0,3));
         b.type='button';b.setAttribute('aria-label',m+' '+state.year);
         if(index===state.month)b.classList.add('is-selected');
-        b.addEventListener('click',()=>{state.month=index;state.view='days';renderDate()});
+        b.addEventListener('click',()=>{state.month=index;state.view='days';renderDate('.m3-calendar-heading')});
         monthGrid.append(b);
       });
       body.append(monthGrid);
@@ -144,6 +147,7 @@ function enhance(input) {
     const cancel=node(doc,'button','m3-picker-text-button','Cancelar');
     cancel.type='button';cancel.addEventListener('click',()=>close());
     footer.append(today,cancel);body.append(footer);
+    if(focusSelector)body.querySelector(focusSelector)?.focus();
   }
   function renderTime(){
     const body=state.sheet.querySelector('.m3-picker-content');
@@ -217,6 +221,10 @@ function enhance(input) {
     sheet.append(top,node(doc,'div','m3-picker-content'));
     doc.body.append(backdrop,sheet);
     state.backdrop=backdrop;state.sheet=sheet;
+    state.inertSiblings=[...doc.body.children]
+      .filter(el=>el!==sheet && el!==backdrop && !['SCRIPT','STYLE','LINK'].includes(el.tagName))
+      .map(el=>[el,Boolean(el.inert)]);
+    state.inertSiblings.forEach(([el])=>{el.inert=true;});
     state.open=true;holder.classList.add('is-open');doc.body.classList.add('m3-datetime-open');
     trigger.setAttribute('aria-expanded','true');
     backdrop.addEventListener('click',()=>close());
