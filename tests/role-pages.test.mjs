@@ -386,6 +386,9 @@ test('overview shows inventory and recent reservations without duplicating the c
       assert.match(document.querySelector('#dashboardProperties').textContent, /Hotel.*1 unidad activa/);
       assert.match(document.querySelector('#dashboardRecentActivity').textContent, emptyReservations ? /Todavía no hay reservas/ : /Cliente.*Confirmada/);
       assert.equal(document.querySelector('#dashboardOverview a[href="#calendario"]'), null);
+      assert.equal(document.querySelector('#summaryStatusReference').hidden,false);
+      assert.deepEqual([...document.querySelectorAll('#summaryStatusReference .planner-legend-item')].map(a=>a.className),[...document.querySelectorAll('.calendar-reference .planner-legend-item')].map(a=>a.className));
+      if (!emptyReservations) assert.equal(document.querySelector('#dashboardRecentActivity .planner-legend-item.confirmada').textContent,'Confirmada');
     } finally { dom.window.close(); }
   }
 });
@@ -595,6 +598,8 @@ test('owner Inicio summarizes only company stays; Reservas opens the operational
     assert.equal(calendar.hidden,true);
     assert.equal(ownerHome.hidden,false);
     assert.equal(overview.firstElementChild, ownerHome);
+    assert.equal(document.querySelector('#summaryStatusReference').hidden,false);
+    assert.match(document.querySelector('#ownerTodayMovements .planner-legend-item.pendiente').textContent,/Pendiente de pago/i);
     assert.equal(document.querySelector('#ownerNewReservation').hidden,false);
     assert.equal(document.querySelector('#ownerNewReservation').getAttribute('href'),'nueva_reserva.html');
     assert.match(document.querySelector('#ownerTodayMovements').textContent,/Huésped pendiente/);
@@ -638,12 +643,46 @@ test('owner can go from alojamientos straight to the rooms and sees plain setup 
     const doc = propertiesPage.window.document;
     assert.equal(doc.querySelector('#btnNuevaPropiedad').textContent,'+ Agregar alojamiento');
     assert.equal(doc.querySelector('#propiedadesBody a[href="unidades.html?propiedad=pa"]').textContent,'Ver habitaciones');
-    assert.equal(doc.querySelector('#propiedadesBody td[data-label="Ámbito"]').hidden,true);
+    assert.equal(doc.querySelector('#propiedadesBody td[data-label="Ámbito"]'),null);
+    assert.equal(doc.querySelector('#propiedadesBody tr .table-actions a').textContent,'Ver habitaciones');
+    doc.querySelector('#btnNuevaPropiedad').click();
+    assert.equal(doc.querySelector('#prop_codigo').closest('.field').hidden,true);
   } finally { propertiesPage.window.close(); }
   const roomsPage = await openPage('unidades.html','unidades.js','?propiedad=pa',actor);
   try {
     const doc = roomsPage.window.document;
     assert.equal(doc.querySelector('#btnNuevaUnidad').textContent,'+ Agregar habitación');
     assert.equal(doc.querySelector('label[for="capacidad_max"]').textContent,'¿Cuántas personas entran?');
+    doc.querySelector('#btnNuevaUnidad').click();
+    assert.equal(doc.querySelector('#camasContainer').closest('details').open,false);
+    assert.equal(doc.querySelector('#unit_codigo').closest('.field').hidden,true);
   } finally { roomsPage.window.close(); }
+});
+
+test('owner opens the phone day as a room list and can open the booking detail', async () => {
+  const actor = {...support, rol:'admin', empresa_id:'a'};
+  const dom = await openPage('dashboard.html','dashboard.js','#reservas',actor,{
+    mobile:true,
+    extraUnits:{'propiedades/pa/unidades':[unit,{...unit,id:'u2',codigo:'102',nombre:'Habitación libre'}]}
+  });
+  try {
+    const doc = dom.window.document;
+    assert.equal(doc.querySelectorAll('.owner-day-room').length,2);
+    assert.match(doc.querySelector('.owner-day-room:last-child').textContent,/Libre/);
+    doc.querySelector('.owner-day-booking[data-reservation-detail="ra"]').click();
+    assert.equal(doc.querySelector('#plannerReservationDetail').hidden,false);
+    assert.equal(doc.querySelector('.planner-reservation-detail-actions a.btn').textContent,'Editar reserva');
+  } finally {dom.window.close();}
+});
+
+test('owner user list uses concise access columns without company internals', async () => {
+  const actor = {...support, rol:'admin', empresa_id:'a'};
+  const dom = await openPage('usuarios.html','usuarios.js','',actor);
+  try {
+    const doc = dom.window.document;
+    const rows = doc.querySelector('#usuariosBody');
+    assert.equal(doc.querySelector('#ownerUserAdd').hidden,false);
+    assert.equal(doc.querySelector('th[hidden]'),null);
+    assert.doesNotMatch(rows.textContent,/Ámbito|Cuenta activada/);
+  } finally {dom.window.close();}
 });

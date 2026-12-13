@@ -133,6 +133,27 @@ function reservationStatusClass(status = '') {
   return normalizeText(status || 'pendiente') || 'pendiente';
 }
 
+function reservationStatusBadge(status = '') {
+  const labels = {
+    confirmada: ['confirmada','Confirmada'],
+    pendiente: ['pendiente','Pendiente'],
+    'pendiente de pago': ['pendiente','Pendiente de pago'],
+    bloqueada: ['bloqueada','Bloqueada'],
+    mantenimiento: ['bloqueada','Mantenimiento'],
+    cancelada: ['cancelada','Cancelada']
+  };
+  const [tone, label] = Object.hasOwn(labels, status) ? labels[status] : ['', status || 'Sin estado'];
+  return `<span class="planner-legend-item ${tone}">${escapeHtml(label)}</span>`;
+}
+
+function setupSummaryStatusReference() {
+  if (!isAdmin(currentProfile) && !isSuperadmin(currentProfile)) return;
+  const legend = qs('.calendar-reference .planner-legend');
+  if (!legend) return;
+  qs('#summaryStatusItems').replaceChildren(legend.cloneNode(true));
+  qs('#summaryStatusReference').hidden = false;
+}
+
 function bindCommonActions() {
   qs('#btnLogoutSidebar')?.addEventListener('click', logoutUser);
 }
@@ -383,9 +404,13 @@ function renderOverviewDetails() {
     return;
   }
   activity.innerHTML = '<ul class="dashboard-summary-list">' + recent.map(item => {
-    const status = item.estado.charAt(0).toUpperCase() + item.estado.slice(1);
-    const details = [status, item.propiedad_nombre, item.fecha_inicio ? 'Llegada ' + formatDate(item.fecha_inicio) : ''].filter(Boolean);
-    return '<li><strong>' + escapeHtml(item.cliente || 'Reserva') + '</strong><span>' + escapeHtml(details.join(' · ')) + '</span></li>';
+    const namedStatus = isAdmin(currentProfile) || isSuperadmin(currentProfile);
+    const status = item.estado || '';
+    const details = [!namedStatus && status ? status.charAt(0).toUpperCase() + status.slice(1) : '',
+      item.propiedad_nombre, item.fecha_inicio ? 'Llegada ' + formatDate(item.fecha_inicio) : ''].filter(Boolean);
+    return '<li><strong>' + escapeHtml(item.cliente || 'Reserva') + '</strong>' +
+      (namedStatus ? '<div>' + reservationStatusBadge(status) + '</div>' : '') +
+      '<span>' + escapeHtml(details.join(' · ')) + '</span></li>';
   }).join('') + '</ul>';
 }
 
@@ -413,11 +438,12 @@ function renderOwnerOperations() {
   const renderList = moves => `<ul class="dashboard-summary-list owner-movement-list">${moves.map(({item,date,label}) => {
       const property = item.propiedad_nombre || properties.find(property => property.id === item.propiedad_id)?.nombre;
       const unit = item.unidad_nombre || item.unidad;
-      const details = [property, unit, item.estado].filter(Boolean).join(' · ');
+      const details = [property, unit].filter(Boolean).join(' · ');
       return `<li>
         <a href="nueva_reserva.html?id=${encodeURIComponent(item.id)}">
           <strong>${escapeHtml(item.cliente || 'Reserva')}</strong>
           <span>${escapeHtml(details)}</span>
+          <div>${reservationStatusBadge(item.estado)}</div>
         </a>
         <span class="owner-movement-date ${label === 'Entrada' ? 'is-arrival' : 'is-departure'}">${label}${date === today ? '' : ' · ' + escapeHtml(formatDate(date))}</span>
       </li>`;
@@ -584,6 +610,30 @@ function renderMobileMonth(group, dates) {
 }
 
 
+function renderOwnerMobileDay(group, date) {
+  const iso = dateToISO(date);
+  const filtered = activeFiltersExist();
+  const rows = group.rows.map(row => {
+    const stays = row.reservations.filter(item => reservationTouchesDay(item, iso));
+    const availability = row.isInactive || !group.property.activo ? 'No se puede reservar' :
+      filtered ? '' : stays.some(isActiveReservation) ? 'No disponible' :
+      row.isManual ? 'Sin ficha de habitación' : 'Libre';
+    return `<li class="owner-day-room">
+      <div class="owner-day-room-title">
+        <strong>${escapeHtml(row.label)}</strong>
+        ${availability ? `<span class="owner-day-availability">${availability}</span>` : ''}
+      </div>
+      ${stays.map(item => `<button type="button" class="owner-day-booking" data-reservation-detail="${escapeHtml(item.id)}">
+        <span>${escapeHtml(item.cliente || 'Reserva')}</span>${reservationStatusBadge(item.estado)}
+      </button>`).join('')}
+    </li>`;
+  }).join('');
+  return `<section class="owner-day-agenda" aria-label="Habitaciones del día">
+    ${filtered ? '<p class="muted">La lista muestra las reservas que coinciden con los filtros, no la disponibilidad total.</p>' : ''}
+    ${rows ? `<ul>${rows}</ul>` : '<p>No hay habitaciones para mostrar.</p>'}
+  </section>`;
+}
+
 function selectedPlannerGroup() {
   if (!plannerGroups.length) { activePlannerPropertyId = null; return null; }
   if (!plannerGroups.some(group => group.property.id === activePlannerPropertyId)) {
@@ -737,6 +787,10 @@ function renderPlanningBoard({ revealToday = false } = {}) {
   }
 
   const propertyLabel = escapeHtml(group.property.nombre || 'Alojamiento');
+  if (isAdmin(currentProfile) && isSmallMobile() && calendarView === 'day') {
+    container.innerHTML = renderOwnerMobileDay(group, visibleDates[0]);
+    return;
+  }
   if (calendarView === 'month' && isSmallMobile() && group.rows.length) {
     container.innerHTML = `<section class="planning-property-section" aria-label="Disponibilidad de ${propertyLabel}">
       ${renderMobileMonth(group, visibleDates)}
@@ -1091,6 +1145,7 @@ function openPlannerReservationDetail(reservationId) {
   const status = escapeHtml(item.estado || 'pendiente');
   const client = escapeHtml(item.cliente || 'Reserva');
   const canCancel = canCreateReservations(currentProfile) && item.estado !== 'cancelada';
+  const owner = isAdmin(currentProfile);
   modal.dataset.returnTo = reservationId;
   modal.innerHTML = `
     <div class="planner-reservation-detail-backdrop" data-close-reservation-detail></div>
@@ -1113,8 +1168,8 @@ function openPlannerReservationDetail(reservationId) {
         <div><dt>Estado</dt><dd>${status}</dd></div>
       </dl>
       <div class="planner-reservation-detail-actions">
-        <button type="button" class="btn-ghost" data-close-reservation-detail>Cerrar</button>
-        <a class="btn" href="nueva_reserva.html?id=${encodeURIComponent(item.id)}">${isSoporte(currentProfile) ? 'Ver / notas' : 'Ver / editar'}</a>
+        ${owner ? '' : '<button type="button" class="btn-ghost" data-close-reservation-detail>Cerrar</button>'}
+        <a class="btn" href="nueva_reserva.html?id=${encodeURIComponent(item.id)}">${owner ? 'Editar reserva' : isSoporte(currentProfile) ? 'Ver / notas' : 'Ver / editar'}</a>
         ${canCancel ? `<button type="button" class="btn-ghost planning-detail-cancel" data-cancel-detail-reservation="${escapeHtml(item.id)}" data-cliente="${client}">Cancelar reserva</button>` : ''}
       </div>
     </section>
@@ -1282,6 +1337,7 @@ async function init() {
   currentProfile = await requireAuth({ pageKey: 'dashboard' });
   if (!currentProfile) return;
   plannerScope = canReadGlobally(currentProfile) ? 'all' : 'property';
+  setupSummaryStatusReference();
   if (isAdmin(currentProfile)) {
     document.body.classList.add('owner-notebook');
     qs('#dashboardOverview').prepend(qs('#ownerOperations'));

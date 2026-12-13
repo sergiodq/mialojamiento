@@ -472,3 +472,21 @@
   .owner-notebook .owner-daily-actions { width: 100%; }
   .owner-notebook .owner-daily-actions a { flex: 1 1 auto; text-align: center; }
 }
+
+/* El resumen muestra la misma referencia que el calendario sin desplegar nada. */
+.summary-status-reference[hidden] { display: none !important; }
+.summary-status-reference { margin-block: 14px 0; }
+.summary-status-reference h3 { margin: 0 0 8px; font-size: 1rem; }
+.summary-status-reference .planner-legend { margin: 0; gap: 6px; }
+body.dashboard-page :is(.summary-status-reference,.dashboard-summary-list,.owner-day-agenda) .planner-legend-item {
+  min-height: 28px;
+  max-width: 100%;
+  white-space: normal;
+  font-size: .8125rem !important;
+}
+body.dashboard-page :is(.summary-status-reference,.dashboard-summary-list,.owner-day-agenda) .planner-legend-item.bloqueada {
+  color: #56379b !important;
+  background: #eee7ff !important;
+}
+body.dashboard-page .planner-legend-item::before { flex: 0 0 10px; }
+body.owner-notebook .owner-movement-list li span.is-arrival { background: #edf0f7; color: #26314b; }

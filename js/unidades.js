@@ -133,6 +133,7 @@ function startNewUnit() {
 
 function renderUnits() {
   const tbody = qs('#unidadesBody');
+  const owner = isAdmin(currentProfile);
   if (!tbody) return;
 
   if (!units.length) {
@@ -147,8 +148,8 @@ function renderUnits() {
   tbody.innerHTML = units
     .map((unit) => `
       <tr>
-        <td data-label="Código"><strong>${escapeHtml(unit.codigo || '—')}</strong></td>
-        <td data-label="Nombre">${escapeHtml(unit.nombre || '—')}</td>
+        ${owner ? '' : `<td data-label="Código"><strong>${escapeHtml(unit.codigo || '—')}</strong></td>`}
+        <td data-label="Nombre"><strong>${escapeHtml(unit.nombre || '—')}</strong></td>
         <td data-label="Tipo">${escapeHtml(unit.tipo_unidad || '—')}</td>
         <td data-label="Cap. máx">${unit.capacidad_max || 0}</td>
         <td data-label="Adultos">${unit.capacidad_adultos || 0}</td>
@@ -157,9 +158,10 @@ function renderUnits() {
         <td data-label="Acciones">
           <div class="table-actions">
             ${canManageProperties(currentProfile) ? `<button class="btn-secondary btnEditUnit" data-id="${escapeHtml(unit.id)}">Editar</button>
+            ${owner ? '<details class="owner-row-more"><summary>Más opciones</summary>' : ''}
             ${unit.activa
               ? `<button type="button" class="btnDeleteUnit management-deactivate" data-id="${escapeHtml(unit.id)}">Desactivar</button>`
-              : `<button type="button" class="btnReactivateUnit management-reactivate" data-id="${escapeHtml(unit.id)}">Reactivar</button>`}` : 'Solo consulta'}
+              : `<button type="button" class="btnReactivateUnit management-reactivate" data-id="${escapeHtml(unit.id)}">Reactivar</button>`}${owner ? '</details>' : ''}` : 'Solo consulta'}
           </div>
         </td>
       </tr>
@@ -306,6 +308,16 @@ async function init() {
   if (owner) {
     document.body.classList.add('owner-setup');
     qs('#btnNuevaUnidad').textContent = '+ Agregar habitación';
+    qs('#unitList thead th').remove();
+    qs('#unit_codigo').closest('.field').hidden = true;
+    const beds = qs('#camasContainer').closest('.field');
+    const amenities = qs('#comodidadesUnidad').closest('.field');
+    const extra = document.createElement('details');
+    extra.className = 'full owner-optional-fields';
+    const heading = document.createElement('summary');
+    heading.textContent = 'Camas y comodidades (opcional)';
+    beds.before(extra);
+    extra.append(heading, beds, amenities);
     qs('#unitList .management-list-heading h3').textContent = 'Habitaciones';
     qs('#unitList .management-list-heading p').textContent = 'Cargá cada habitación, cabaña o departamento que reservás por separado.';
     qs('label[for="unit_nombre"]').textContent = 'Nombre o número de la habitación';
@@ -318,13 +330,13 @@ async function init() {
     title: `Habitaciones · ${owner ? currentProperty.nombre : escapeHtml(currentProperty.nombre)}`,
     subtitle: owner ? '' : 'Consultá, editá o cambiá el estado de las habitaciones.',
     actionsHtml: `
-      <a class="btn-ghost" href="propiedades.html">${owner ? 'Volver a Alojamientos' : 'Volver a propiedades'}</a>
-      ${canCreateReservations(currentProfile) ? `<a class="btn-secondary" href="nueva_reserva.html?propiedad=${encodeURIComponent(currentProperty.id)}">${owner ? 'Anotar una reserva acá' : 'Reservar en esta propiedad'}</a>` : ''}
+      <a class="btn-ghost ${owner ? 'owner-back-link' : ''}" href="propiedades.html">${owner ? '‹ Alojamientos' : 'Volver a propiedades'}</a>
+      ${canCreateReservations(currentProfile) ? `<a class="btn-secondary ${owner ? 'owner-room-booking-link' : ''}" href="nueva_reserva.html?propiedad=${encodeURIComponent(currentProperty.id)}">${owner ? 'Anotar una reserva acá' : 'Reservar en esta propiedad'}</a>` : ''}
     `
   });
 
   const propertyContext = qs('#unitPropertyContext');
-  if (propertyContext) propertyContext.textContent = `${currentProperty.nombre} · ${currentProperty.ciudad || currentProperty.codigo || 'Alojamiento'}`;
+  if (propertyContext) propertyContext.textContent = `${currentProperty.nombre} · ${currentProperty.ciudad || (owner ? 'Alojamiento' : currentProperty.codigo || 'Alojamiento')}`;
   bindCommonActions();
   fillTypeOptions();
   resetForm();
@@ -346,6 +358,7 @@ async function init() {
 
   try {
     await loadUnits();
+    if (owner && new URLSearchParams(window.location.search).get('agregar') === '1') startNewUnit();
   } catch (error) {
     showToast(error.message || 'No se pudieron cargar las unidades.', 'error', 'Error');
   }

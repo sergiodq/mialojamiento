@@ -61,7 +61,7 @@ function updateReservationPageChrome() {
   renderTopbar({
     title: pageTitle,
     subtitle: pageSubtitle,
-    actionsHtml: `<a class="btn-ghost" href="${backHref}">${owner ? 'Volver a Reservas' : 'Volver'}</a>`
+    actionsHtml: `<a class="btn-ghost ${owner ? 'owner-back-link' : ''}" href="${backHref}">${owner ? '‹ Reservas' : 'Volver'}</a>`
   });
 
   const title = qs('#reservationPageTitle');
@@ -69,6 +69,31 @@ function updateReservationPageChrome() {
 
   const submit = qs('#reservaForm button[type="submit"]');
   if (submit) submit.textContent = isEditing ? 'Guardar cambios' : 'Guardar reserva';
+}
+
+function setupOwnerReservationFields() {
+  const form = qs('#reservaForm');
+  document.body.classList.add('owner-reservation');
+  qs('label[for="fecha_inicio"]').textContent = 'Entrada';
+  qs('label[for="fecha_fin"]').textContent = 'Salida';
+  qs('label[for="unidad_id"]').textContent = 'Habitación';
+  qs('label[for="total"]').textContent = 'Importe total';
+  qs('label[for="observaciones"]').textContent = 'Nota';
+  const amount = qs('#total').closest('.field');
+  const notes = qs('#observaciones').closest('.field');
+  const extra = document.createElement('details');
+  extra.className = 'full owner-optional-fields';
+  const heading = document.createElement('summary');
+  heading.textContent = 'Datos opcionales';
+  const fields = document.createElement('div');
+  fields.className = 'form-grid';
+  amount.before(extra);
+  extra.append(heading, fields);
+  fields.append(amount, notes);
+  form.addEventListener('invalid', event => {
+    const section = event.target.closest('details');
+    if (section) section.open = true;
+  }, true);
 }
 
 function setupOwnerBooking() {
@@ -81,11 +106,14 @@ function setupOwnerBooking() {
     steps[index].querySelector('[data-step-heading]').textContent = heading;
     qs(`[data-step-indicator="${index}"]`).textContent = `${index + 1} · ${names[index]}`;
   }
-  qs('label[for="fecha_inicio"]').textContent = 'Entrada';
-  qs('label[for="fecha_fin"]').textContent = 'Salida';
-  qs('label[for="unidad_id"]').textContent = 'Habitación';
-  qs('label[for="observaciones"]').textContent = 'Nota (opcional)';
-  qs('label[for="total"]').textContent = 'Importe total (opcional)';
+  const reviseDates = document.createElement('button');
+  reviseDates.type = 'button';
+  reviseDates.id = 'ownerReviseDates';
+  reviseDates.className = 'btn-ghost owner-inline-action';
+  reviseDates.hidden = true;
+  reviseDates.textContent = 'Cambiar fechas';
+  qs('#reservationAvailability').after(reviseDates);
+  reviseDates.addEventListener('click', () => qs('#reservationWizardBack').click());
   const guest = qs('#cliente').closest('.field');
   steps[2].querySelector('.form-grid').prepend(guest);
   for (const [step, id] of [[1, 'ownerBookingDates'], [2, 'ownerBookingReview']]) {
@@ -332,6 +360,8 @@ function renderAvailability() {
   const active = ACTIVE_RESERVATION_STATUSES.has(qs('[name="estado"]').value);
   const manual = qs('[name="usar_unidad_manual"]').checked;
   const input = availabilityInput();
+  const manualInput = qs('[name="unidad_manual"]');
+  const manualLabel = manualInput.value.trim();
   const summary = qs('#ownerBookingDates');
   if (summary) {
     summary.textContent = input.arrival && input.departure && input.arrival < input.departure
@@ -341,8 +371,6 @@ function renderAvailability() {
     hint.dataset.state = availability.state;
   }
   const ready = availability.state === 'ready' && active;
-  const manualInput = qs('[name="unidad_manual"]');
-  const manualLabel = manualInput.value.trim();
   const manualOccupied = ready && manual && manualLabel &&
     conflictsForManual(availability.reservations, input, manualLabel, catalogUnits);
   const occupiedMessage = 'La habitación elegida está ocupada. Cambiá la habitación o las fechas.';
@@ -350,6 +378,7 @@ function renderAvailability() {
   retry.hidden = availability.state !== 'error' || !active;
   let availableCount = 0;
   let selectedOccupied = false;
+  const reviseDates = qs('#ownerReviseDates');
   for (const option of select.options) {
     const unit = units.find(item => item.id === option.value);
     if (!unit) continue;
@@ -358,8 +387,19 @@ function renderAvailability() {
     if (occupied && option.value === select.value) selectedOccupied = true;
     // Keep the selected room selected when dates change, so the user sees why it needs attention.
     option.disabled = occupied && option.value !== select.value;
+    option.dataset.occupied = String(Boolean(occupied));
     const label = `${unit.codigo || unit.nombre} · ${unit.nombre}${occupied ? ' (ocupada)' : ''}`;
     if (option.textContent !== label) option.textContent = label;
+  }
+  // The native selector and its Material wrapper reflect the same ordering.
+  if (reviseDates) {
+    reviseDates.hidden = !(ready && (manualOccupied || selectedOccupied || (!manual && units.length && !availableCount)));
+    const ordered = [...select.options].sort((a,b) => Number(a.dataset.occupied === 'true') - Number(b.dataset.occupied === 'true'));
+    const selected = select.value;
+    if (ordered.some((option,index) => option !== select.options[index])) {
+      select.append(...ordered);
+      select.value = selected;
+    }
   }
   manualInput.setCustomValidity(manualOccupied ? occupiedMessage : '');
   select.setCustomValidity(!manual && selectedOccupied ? occupiedMessage : '');
@@ -541,7 +581,10 @@ async function init() {
     return;
   }
 
-  if (isAdmin(currentProfile) && !reservationId) setupOwnerBooking();
+  if (isAdmin(currentProfile)) {
+    setupOwnerReservationFields();
+    if (!reservationId) setupOwnerBooking();
+  }
   updateReservationPageChrome();
 
   bindCommonActions();
@@ -561,6 +604,8 @@ async function init() {
       return;
     }
     await fillEditData();
+    const extra = qs('.owner-optional-fields');
+    if (extra && (editingReservation.total || editingReservation.observaciones)) extra.open = true;
   } else {
     await loadUnits(qs('[name="propiedad_id"]')?.value || '');
   }

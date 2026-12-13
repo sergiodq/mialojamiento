@@ -28,6 +28,10 @@
         <section class="propiedades-stack management-layout">
           <div class="card pad propiedades-list-card management-list" id="propertyList" tabindex="-1">
             <div class="management-list-heading"><div><h3>Alojamientos</h3><p>Consultá los alojamientos y administrá sus habitaciones.</p></div><button id="btnNuevaPropiedad" type="button" class="btn">+ Nuevo alojamiento</button></div>
+            <aside class="owner-first-room" id="ownerFirstRoom" hidden aria-live="polite">
+              <strong id="ownerFirstRoomTitle"></strong>
+              <a class="btn" id="ownerFirstRoomAction" href="unidades.html">Agregar mi primera habitación</a>
+            </aside>
             <p id="propertyListCount" class="management-list-count" role="status"></p>
             <div class="toolbar">
               <div class="field" style="flex:1 1 280px;">

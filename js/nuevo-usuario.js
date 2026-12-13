@@ -11,6 +11,8 @@ import {
   escapeHtml,
   canManageTargetUser,
   isSuperadmin,
+  isAdmin,
+  copyUserActivationLink,
   ROLES,
   REGISTRATION_STATES,
   renderTopbar,
@@ -180,6 +182,7 @@ function renderActivationInstructions() {
   const pending = existingUser?.activo && !existingUser.eliminado && !existingUser.uid &&
     existingUser.estado_registro === REGISTRATION_STATES.PENDIENTE_AUTH;
   qs('#userActivation').hidden = !pending;
+  qs('#userActivationCopy').hidden = !pending || !isAdmin(currentProfile);
   if (pending) qs('#userActivationEmail').textContent = existingUser.email;
 }
 
@@ -326,10 +329,15 @@ async function init() {
   currentProfile = await requireAuth({ roles: ['superadmin', 'admin'], pageKey: 'usuarios' });
   if (!currentProfile || !canManageUsers(currentProfile)) return;
 
+  const owner = isAdmin(currentProfile);
+  if (owner) {
+    qs('label[for="rol"]').textContent = 'Qué puede hacer';
+    qs('#userActivationCopy').addEventListener('click', copyUserActivationLink);
+  }
   renderTopbar({
-    title: 'Nuevo usuario',
-    subtitle: 'Creá perfiles, reactivá correos dados de baja y definí el alcance por empresa y propiedades.',
-    actionsHtml: `<a class="btn-ghost" href="usuarios.html">Volver al listado</a>`
+    title: owner && getUserIdFromUrl() ? 'Editar usuario' : 'Nuevo usuario',
+    subtitle: owner ? 'Definí a qué puede acceder la persona.' : 'Creá perfiles, reactivá correos dados de baja y definí el alcance por empresa y propiedades.',
+    actionsHtml: `<a class="btn-ghost ${owner ? 'owner-back-link' : ''}" href="usuarios.html">${owner ? '‹ Usuarios' : 'Volver al listado'}</a>`
   });
 
   bindCommonActions();

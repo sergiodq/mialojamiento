@@ -1,5 +1,7 @@
 import {
   requireAuth,
+  isAdmin,
+  copyUserActivationLink,
   canManageUsers,
   canReadUsers,
   canManageTargetUser,
@@ -39,6 +41,13 @@ function accessLabel(state = '') {
   }[state] || 'Pendiente';
 }
 
+function ownerAccessBadge(user) {
+  if (user.eliminado || !user.activo) return '<span class="badge red">Desactivado</span>';
+  if (user.estado_registro === 'requiere_reset') return '<span class="badge orange">Cambiar contraseña</span>';
+  if (user.estado_registro === 'activo' && user.uid) return '<span class="badge green">Puede ingresar</span>';
+  return '<span class="badge orange">Falta activar</span>';
+}
+
 function renderTable(filtered = users, searching = false) {
   const tbody = qs('#usuariosBody');
   if (!tbody) return;
@@ -52,24 +61,28 @@ function renderTable(filtered = users, searching = false) {
     return;
   }
 
+  const owner = isAdmin(currentProfile);
   tbody.innerHTML = filtered
     .map((user) => `
       <tr>
         <td data-label="Usuario"><strong>${escapeHtml(user.nombre || '—')}</strong></td>
         <td data-label="Email">${escapeHtml(user.email)}</td>
         <td data-label="Rol">${escapeHtml(roleLabel(user.rol))}</td>
-        <td data-label="Ámbito">${escapeHtml(user.empresa_id || '—')}</td>
+        ${owner ? '' : `<td data-label="Ámbito">${escapeHtml(user.empresa_id || '—')}</td>`}
         <td data-label="Propiedades">${user.propiedad_ids?.length ? `${user.propiedad_ids.length} asignada${user.propiedad_ids.length === 1 ? '' : 's'}` : '—'}</td>
-        <td data-label="Activación">${accessLabel(user.estado_registro)}</td>
-        <td data-label="Estado">${user.eliminado ? '<span class="badge red">Desactivado</span>' : (user.activo ? '<span class="badge green">Activo</span>' : '<span class="badge orange">Inactivo</span>')}</td>
+        ${owner ? '' : `<td data-label="Activación">${accessLabel(user.estado_registro)}</td>`}
+        <td data-label="Estado">${owner ? ownerAccessBadge(user) : user.eliminado ? '<span class="badge red">Desactivado</span>' : (user.activo ? '<span class="badge green">Activo</span>' : '<span class="badge orange">Inactivo</span>')}</td>
         <td data-label="Acciones">
           <div class="table-actions">
             ${canManageTargetUser(currentProfile, user) ? `<a class="btn-secondary" href="nuevo_usuario.html?id=${encodeURIComponent(user.id)}">Editar</a>` : ''}
-            ${canManageTargetUser(currentProfile, user) && user.rol !== 'superadmin' ? (user.eliminado
+            ${owner && canManageTargetUser(currentProfile, user) && user.activo && !user.eliminado && !user.uid && user.estado_registro === 'pendiente_auth'
+              ? '<button type="button" class="btn-ghost owner-copy-activation">Copiar enlace de activación</button>' : ''}
+            ${canManageTargetUser(currentProfile, user) && user.rol !== 'superadmin' && (user.eliminado || (user.id !== currentProfile?.id && (!user.uid || user.uid !== currentProfile?.uid))) ?
+              `${owner ? '<details class="owner-row-more"><summary>Más opciones</summary>' : ''}${user.eliminado
               ? `<button class="btn btnReactivateUser" data-id="${escapeHtml(user.id)}">Reactivar</button>`
               : ((user.id !== currentProfile?.id && user.uid !== currentProfile?.uid)
                   ? `<button class="btn-danger btnDeleteUser" data-id="${escapeHtml(user.id)}">Desactivar</button>`
-                  : '')) : ''}
+                  : '')}${owner ? '</details>' : ''}` : ''}
           </div>
         </td>
       </tr>
@@ -123,6 +136,10 @@ async function handleReactivate(userId) {
 
 function bindTableActions() {
   qs('#usuariosBody')?.addEventListener('click', async (event) => {
+    if (event.target.closest('.owner-copy-activation')) {
+      await copyUserActivationLink();
+      return;
+    }
     const deleteButton = event.target.closest('.btnDeleteUser');
     if (deleteButton) {
       await handleDelete(deleteButton.dataset.id);
@@ -143,10 +160,19 @@ async function init() {
   currentProfile = await requireAuth({ roles: ['superadmin', 'admin', 'soporte'], pageKey: 'usuarios' });
   if (!currentProfile || !canReadUsers(currentProfile)) return;
 
+  if (isAdmin(currentProfile)) {
+    const headers = qs('.table-wrap thead').querySelectorAll('th');
+    headers[2].textContent = 'Qué puede hacer';
+    headers[6].textContent = 'Acceso';
+    headers[5].remove();
+    headers[3].remove();
+    qs('#ownerUserAdd').href = 'nuevo_usuario.html';
+    qs('#ownerUserAdd').hidden = false;
+  }
   renderTopbar({
     title: 'Usuarios',
     subtitle: canManageUsers(currentProfile) ? 'Administrá los accesos de tu equipo.' : 'Consulta global de usuarios. Los accesos solo pueden modificarse por un administrador autorizado.',
-    actionsHtml: canManageUsers(currentProfile) ? `<a class="btn" href="nuevo_usuario.html">Nuevo usuario</a>` : ''
+    actionsHtml: canManageUsers(currentProfile) && !isAdmin(currentProfile) ? `<a class="btn" href="nuevo_usuario.html">Nuevo usuario</a>` : ''
   });
 
   bindCommonActions();

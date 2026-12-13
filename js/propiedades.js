@@ -22,6 +22,7 @@ import {
   primeSidebarFromCache,
   renderCheckboxChips,
   listScopedProperties,
+  listUnitsByProperty,
   propertyMatchesFilter,
   getPropertyById,
   buildPropertyPayloadFromForm,
@@ -36,6 +37,7 @@ import { logoutUser } from './auth.js';
 let currentProfile = null;
 let properties = [];
 let editingProperty = null;
+let propertyRoomCounts = new Map();
 
 function assignGeneratedPropertyCode() {
   const input = qs('[name="codigo"]');
@@ -73,6 +75,7 @@ function renderTable(filtered = properties) {
   const tbody = qs('#propiedadesBody');
   if (!tbody) return;
 
+  const owner = isAdmin(currentProfile);
   if (!filtered.length) {
     tbody.innerHTML = `
       <tr>
@@ -91,17 +94,19 @@ function renderTable(filtered = properties) {
             <small class="muted" ${isAdmin(currentProfile) ? 'hidden' : ''}>${escapeHtml(property.id)}</small>
           </div>
         </td>
-        <td data-label="Código">${escapeHtml(property.codigo || '—')}</td>
+        <td data-label="${owner ? 'Habitaciones' : 'Código'}" ${owner && property.activo ? `data-room-count="${escapeHtml(property.id)}"` : ''}>${owner ? (property.activo ? propertyRoomCounts.get(property.id) ?? '—' : 'No admite reservas') : escapeHtml(property.codigo || '—')}</td>
         <td data-label="Tipo">${escapeHtml(property.tipo || '—')}</td>
         <td data-label="Ciudad">${escapeHtml(property.ciudad || '—')}</td>
-        <td data-label="Ámbito" ${isAdmin(currentProfile) ? 'hidden' : ''}>${escapeHtml(property.empresa_id || '—')}</td>
+        ${owner ? '' : `<td data-label="Ámbito">${escapeHtml(property.empresa_id || '—')}</td>`}
         <td data-label="Horarios">${escapeHtml(property.check_in || '—')} / ${escapeHtml(property.check_out || '—')}</td>
         <td data-label="Estado">${property.activo ? '<span class="badge green">Activa</span>' : '<span class="badge orange">Inactiva</span>'}</td>
         <td data-label="Acciones">
           <div class="table-actions">
+            ${owner ? `<a class="btn-secondary" href="unidades.html?propiedad=${encodeURIComponent(property.id)}">Ver habitaciones</a>` : ''}
             <button type="button" class="btn-secondary btnEditProperty" data-id="${escapeHtml(property.id)}">${isSoporte(currentProfile) ? 'Ver / contacto' : 'Editar'}</button>
-            <a class="btn-ghost" href="unidades.html?propiedad=${encodeURIComponent(property.id)}">${isAdmin(currentProfile) ? 'Ver habitaciones' : 'Habitaciones'}</a>
-            ${canManageProperties(currentProfile) ? `<button type="button" class="btnPropertyState ${property.activo ? 'management-deactivate' : 'management-reactivate'}" data-id="${escapeHtml(property.id)}">${property.activo ? 'Desactivar' : 'Reactivar'}</button>` : ''}
+            ${owner ? '' : `<a class="btn-ghost" href="unidades.html?propiedad=${encodeURIComponent(property.id)}">Habitaciones</a>`}
+            ${canManageProperties(currentProfile) ? `${owner ? '<details class="owner-row-more"><summary>Más opciones</summary>' : ''}
+              <button type="button" class="btnPropertyState ${property.activo ? 'management-deactivate' : 'management-reactivate'}" data-id="${escapeHtml(property.id)}">${property.activo ? 'Desactivar' : 'Reactivar'}</button>${owner ? '</details>' : ''}` : ''}
           </div>
         </td>
       </tr>
@@ -217,6 +222,7 @@ function resetForm() {
 function startNewProperty() {
   if (!canManageProperties(currentProfile)) return;
   resetForm();
+  qs('#ownerFirstRoom').hidden = true;
   setEditorVisible(true);
   qs('[name="nombre"]')?.focus();
 }
@@ -264,6 +270,7 @@ async function saveProperty(event) {
   const feedback = qs('#formFeedback');
   const submit = qs('button[type="submit"]', form);
   setFeedback(feedback, '');
+  let newOwnerProperty = null;
 
   try {
     if (isSoporte(currentProfile)) {
@@ -299,12 +306,20 @@ async function saveProperty(event) {
       });
       showToast('Propiedad actualizada correctamente.', 'success', 'Hecho');
     } else {
-      await addDoc(collection(db, 'propiedades'), payload);
-      showToast('Propiedad creada correctamente.', 'success', 'Hecho');
+      const created = await addDoc(collection(db, 'propiedades'), payload);
+      if (isAdmin(currentProfile) && created?.id) newOwnerProperty = { id: created.id, name: payload.nombre };
+      showToast('Alojamiento creado correctamente.', 'success', 'Hecho');
     }
 
     await loadProperties();
     resetForm();
+    if (newOwnerProperty) {
+      qs('#ownerFirstRoomTitle').textContent = newOwnerProperty.name + ' ya está creado.';
+      const next = qs('#ownerFirstRoomAction');
+      next.href = `unidades.html?propiedad=${encodeURIComponent(newOwnerProperty.id)}&agregar=1`;
+      qs('#ownerFirstRoom').hidden = false;
+      next.focus();
+    }
   } catch (error) {
     setFeedback(feedback, error.message || 'No se pudo guardar la propiedad.', 'error');
   } finally {
@@ -340,6 +355,15 @@ function bindTableActions() {
 async function loadProperties() {
   properties = await listScopedProperties(currentProfile, { includeInactive: true });
   applyFilters();
+  if (isAdmin(currentProfile)) {
+    const active = properties.filter(property => property.activo && !propertyRoomCounts.has(property.id));
+    await Promise.all(active.map(async property => {
+      try { propertyRoomCounts.set(property.id, (await listUnitsByProperty(property.id)).length); } catch { /* unavailable, not zero */ }
+    }));
+    for (const cell of qs('#propiedadesBody').querySelectorAll('[data-room-count]')) {
+      cell.textContent = propertyRoomCounts.get(cell.dataset.roomCount) ?? '—';
+    }
+  }
 }
 
 async function init() {
@@ -357,7 +381,11 @@ async function init() {
     document.body.classList.add('owner-setup');
     qs('#btnNuevaPropiedad').textContent = '+ Agregar alojamiento';
     qs('#propertyList .management-list-heading p').textContent = 'Agregá tu alojamiento y después cargá sus habitaciones.';
-    qs('#propertyList thead th:nth-child(5)').hidden = true;
+    qs('#propertyList thead th:nth-child(2)').textContent = 'Habitaciones';
+    qs('#propertyList thead th:nth-child(5)').remove();
+    qs('#prop_codigo').closest('.field').hidden = true;
+    qs('#filtroPropiedad').placeholder = 'Nombre, ciudad o tipo';
+    for (const id of ['prop_tipo','prop_pais','prop_provincia','prop_telefono','prop_email']) qs('#'+id).required = true;
     qs('label[for="prop_nombre"]').textContent = 'Nombre del alojamiento';
     qs('label[for="check_in"]').textContent = 'Horario de entrada';
     qs('label[for="check_out"]').textContent = 'Horario de salida';
@@ -365,7 +393,7 @@ async function init() {
   renderTopbar({
     title: 'Alojamientos',
     subtitle: owner ? '' : 'Elegí un alojamiento para editar sus datos, habitaciones o estado.',
-    actionsHtml: `<a class="btn" href="dashboard.html">${owner ? 'Volver a Inicio' : 'Ir al dashboard'}</a>`
+    actionsHtml: `<a class="${owner ? 'btn-ghost owner-back-link' : 'btn'}" href="dashboard.html">${owner ? '‹ Inicio' : 'Ir al dashboard'}</a>`
   });
 
   bindCommonActions();

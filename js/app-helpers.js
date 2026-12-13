@@ -720,6 +720,17 @@ function setupResponsiveSidebarControls() {
   }
 }
 
+export async function copyUserActivationLink() {
+  const link = new URL('login.html?mode=register', window.location.href).href;
+  try {
+    if (!window.navigator.clipboard?.writeText) throw new Error('Sin portapapeles');
+    await window.navigator.clipboard.writeText(link);
+    showToast('Enlace copiado. Compartilo con la persona que va a entrar.', 'success', 'Listo');
+  } catch {
+    window.prompt('Copiá este enlace para activar la cuenta:', link);
+  }
+}
+
 export function renderEmptyState(container, title, message) {
   if (!container) return;
   container.innerHTML = `

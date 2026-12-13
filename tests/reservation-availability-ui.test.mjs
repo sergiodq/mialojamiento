@@ -23,9 +23,10 @@ test('asistente de propietario en PC muestra disponibilidad antes de cargar al h
   const room12 = room('12');
   const room13 = room('13');
   let failAvailability = false;
+  let noCatalog = false;
   const getDocs = async ({path}) => {
     if(path==='propiedades') return {docs:[{id:'pa',data:()=>({nombre:'Hotel de prueba',empresa_id:'a',activo:true})}]};
-    if(path==='propiedades/pa/unidades') return {docs:[room12,room13].map(r=>({id:r.id,data:()=>r}))};
+    if(path==='propiedades/pa/unidades') return {docs:(noCatalog ? [] : [room12,room13]).map(r=>({id:r.id,data:()=>r}))};
     if(failAvailability) throw new Error('Sin conexión');
     return {docs:[{id:'r1',data:()=>({
       propiedad_id:'pa', empresa_id:'a', estado:'confirmada',
@@ -91,6 +92,20 @@ test('asistente de propietario en PC muestra disponibilidad antes de cargar al h
     await flush();
     assert.equal(get('retryAvailability').hidden,true);
     assert.match(get('reservationAvailability').textContent,/2 de 2/);
+
+    noCatalog = true;
+    const globalErrors=[];
+    window.addEventListener('error', event=>globalErrors.push(event.message));
+    change(window,get('propiedad_id'),'pa');
+    await flush();
+    assert.equal(get('unidadManualWrap').hidden,false);
+    get('unidad_manual').value='Cabaña nueva';
+    get('unidad_manual').dispatchEvent(new window.Event('input', {bubbles:true}));
+    assert.deepEqual(globalErrors,[]);
+    assert.match(get('reservationAvailability').textContent,/Sin cruces/);
+    get('reservationWizardNext').click();
+    assert.match(get('ownerBookingReview').textContent,/Cabaña nueva/);
+    assert.equal(get('observaciones').closest('details').open,false);
   } finally {
     delete globalThis.window;
     delete globalThis.document;

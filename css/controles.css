@@ -375,3 +375,158 @@ body.owner-app .table-wrap { max-inline-size: 100%; }
     max-inline-size: 48px !important;
   }
 }
+
+/* Propietarios: un encabezado y un pie compacto en las pantallas operativas. */
+body.owner-app :is(.owner-optional-fields, .owner-day-room, .owner-first-room) {
+  border: 1px solid #dce2ee;
+  border-radius: 14px;
+}
+body.owner-app .owner-optional-fields {
+  min-width: 0;
+  grid-column: 1 / -1;
+  padding: 0 12px;
+  background: #f8f9fc;
+}
+body.owner-app .owner-optional-fields > summary,
+body.owner-app .owner-row-more > summary {
+  box-sizing: border-box;
+  padding: 13px 0;
+  color: #861b41;
+  font-weight: 700;
+  cursor: pointer;
+}
+body.owner-app .owner-optional-fields[open] { padding-bottom: 12px; }
+body.owner-app .owner-optional-fields:not([open]) > :not(summary),
+body.owner-app .owner-row-more:not([open]) > :not(summary),
+body.owner-app :is(#ownerFirstRoom,.owner-inline-action,.owner-room-booking-link)[hidden],
+body.owner-app :is(.management-list,.table-wrap,.management-editor,.reservation-steps-header) [hidden],
+body.owner-app :is(.management-list,.management-editor)[hidden],
+body.owner-app.owner-reservation:not(.owner-booking) .reservation-steps-header {
+  display: none !important;
+}
+body.owner-app :is(.table-actions,.table-wrap td) .owner-row-more { align-self: center; }
+body.owner-app .owner-row-more { color: #48546d; }
+body.owner-app .owner-row-more > summary { color: inherit; font-size: .875rem; }
+body.owner-app .table-wrap .table-actions > :is(button,a),
+body.owner-app .table-wrap .table-actions .owner-row-more > button { min-height: 48px !important; font-size: .875rem !important; }
+body.owner-app .owner-first-room:not([hidden]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+  margin: 12px 0;
+  padding: 12px;
+  background: #fff0f5;
+}
+body.owner-app :is(.m3-select-close,.m3-datetime-close,.planner-reservation-detail-close) {
+  box-sizing: border-box;
+  min-width: 48px !important;
+  min-height: 48px !important;
+}
+body.owner-app .owner-day-agenda > ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+body.owner-app .owner-day-room { padding: 10px; background: #fff; }
+body.owner-app .owner-day-room-title, body.owner-app .owner-day-booking {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 8px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+body.owner-app .owner-day-availability { color: #48546d; font-size: .875rem; }
+body.owner-app .owner-day-booking {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 7px;
+  padding: 6px 9px;
+  color: #26314b;
+  font: inherit;
+  border: 1px solid #e3e7f1;
+  background: #f8f9fc;
+  border-radius: 10px;
+  cursor: pointer;
+}
+body.owner-app .planner-reservation-detail-actions .planning-detail-cancel {
+  color: #9b2038 !important;
+  margin-top: 5px;
+  border-color: #f0c4d0 !important;
+}
+@media (max-width: 839px) {
+  body.owner-app :is(#reservaForm,#propiedadForm,#unidadForm,#usuarioForm) > .form-actions {
+    display: grid !important;
+    grid-template-columns: minmax(0,1fr) minmax(0,1.6fr);
+    align-items: center;
+    align-content: center;
+    block-size: auto !important;
+    min-block-size: 0 !important;
+    padding: 6px 0 !important;
+    gap: 8px !important;
+  }
+  body.owner-app :is(#reservaForm,#propiedadForm,#unidadForm,#usuarioForm) > .form-actions > :not([hidden]) {
+    display: inline-flex !important;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    min-height: 48px !important;
+    height: auto !important;
+    font-size: .875rem !important;
+  }
+  body.owner-app #reservaForm > .form-actions > #reservationCancel { display: none !important; }
+  body.owner-app #reservaForm > .form-actions:not(:has(#reservationWizardBack:not([hidden]))) {
+    grid-template-columns: minmax(0,1fr);
+  }
+  body.owner-app #topbar .owner-back-link {
+    min-height: 48px !important;
+    width: fit-content !important;
+    flex: none !important;
+    padding: 0 8px !important;
+    border-color: transparent !important;
+    background: transparent !important;
+    color: #861b41 !important;
+    box-shadow: none !important;
+  }
+  body.owner-app #topbar:has(.owner-back-link) {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 0 8px !important;
+  }
+  body.owner-app #topbar:has(.owner-back-link) .topbar-leading {
+    flex: 1 1 160px !important; width: auto !important; min-width: 0 !important;
+  }
+  body.owner-app #topbar:has(.owner-back-link) .topbar-actions {
+    flex: 0 1 auto !important; width: auto !important; margin: 0 !important;
+  }
+  body.owner-app #topbar:has(.owner-back-link) .m3-account-button {
+    min-width: 48px !important; width: 48px !important; font-size: 0 !important; padding: 0 !important;
+  }
+  body.owner-app #topbar .owner-room-booking-link { display: none !important; }
+  body.owner-app .planner-reservation-detail-actions .planning-detail-cancel { flex: 1 1 100%; }
+}
+body.owner-app :is(.m3-picker-close,.owner-user-add) { min-height: 48px !important; }
+body.owner-app .m3-picker-close { min-width: 48px !important; }
+body.owner-app.users-page .owner-user-add:not([hidden]) {
+  display: inline-flex; align-items: center; justify-content: center; margin-bottom: 12px;
+}
+body.users-page .owner-user-add[hidden] { display: none !important; }
+@media (max-width: 839px) {
+  body.owner-app.users-page #topbar {
+    display: flex !important; justify-content: space-between !important; align-items: center !important;
+  }
+  body.owner-app.users-page #topbar .m3-account-button {
+    min-width: 48px !important; width: 48px !important; font-size: 0 !important; padding: 0 !important;
+  }
+}
+body.owner-app .planner-reservation-detail-actions .planning-detail-cancel {
+  flex: 1 1 100%;
+  max-width: none;
+}
