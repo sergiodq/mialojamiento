@@ -127,7 +127,7 @@ function renderMobileProperties(filtered, searching) {
     const label = [property.ciudad, property.tipo].filter(Boolean).join(' · ');
     const id = escapeHtml(property.id);
     return `<li class="compact-property-item">
-      <a class="compact-property-link" href="unidades.html?propiedad=${encodeURIComponent(property.id)}" aria-label="${escapeHtml('Ver habitaciones de ' + name + (property.activo ? '' : ', alojamiento inactivo'))}">
+      <a class="compact-property-link" href="unidades.html?propiedad=${encodeURIComponent(property.id)}" aria-label="${escapeHtml(['Ver habitaciones de ' + name, label, property.activo ? '' : 'Inactiva'].filter(Boolean).join(' · '))}">
         <span class="compact-property-text"><strong>${escapeHtml(name)}</strong>
           ${label ? `<small>${escapeHtml(label)}</small>` : ''}
           ${property.activo ? '' : '<span class="badge orange">Inactiva</span>'}</span>

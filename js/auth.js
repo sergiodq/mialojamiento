@@ -204,12 +204,15 @@ export async function logoutUser() {
 function activateTab(mode) {
   qsa('[data-auth-mode]').forEach((control) => {
     if (control.classList.contains('auth-tab')) {
-      const active = control.dataset.authMode === mode;
+      const active = control.dataset.authMode === (mode === 'reset' ? 'login' : mode);
       control.classList.toggle('active', active);
       control.setAttribute('aria-selected', String(active));
+      control.tabIndex = active ? 0 : -1;
     }
   });
 
+  const loginPanel = qs('#auth-login-panel');
+  if (loginPanel) loginPanel.hidden = mode === 'register';
   qsa('.auth-pane').forEach((panel) => {
     panel.hidden = panel.dataset.mode !== mode;
   });
@@ -257,7 +260,23 @@ export function initLoginPage() {
   renderServerMessage();
 
   qsa('[data-auth-mode]').forEach((control) => {
-    control.addEventListener('click', () => activateTab(control.dataset.authMode));
+    control.addEventListener('click', () => {
+      activateTab(control.dataset.authMode);
+      if (!control.classList.contains('auth-tab')) qs('#authPaneTitle')?.focus();
+    });
+  });
+
+  const tabs = [...qsa('.auth-tabs [role="tab"]')];
+  tabs.forEach((tab, index) => {
+    tab.addEventListener('keydown', (event) => {
+      const offset = ({ArrowLeft: -1, ArrowRight: 1})[event.key];
+      const target = event.key === 'Home' ? tabs[0] : event.key === 'End' ? tabs.at(-1) :
+        offset ? tabs[(index + offset + tabs.length) % tabs.length] : null;
+      if (!target) return;
+      event.preventDefault();
+      activateTab(target.dataset.authMode);
+      target.focus();
+    });
   });
 
   const loginForm = qs('#loginForm');

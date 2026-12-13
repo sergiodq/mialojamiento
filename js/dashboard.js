@@ -41,11 +41,13 @@ let currentMonth = new Date();
 let calendarView = 'month';
 let plannerScope = 'property';
 let reservationDetailTrigger = null;
+let reservationDetailInert = [];
 let dismissReservationPreview = () => {};
 const unitsCache = new Map();
 let plannerViewTouchedByUser = false;
 let activePlannerPropertyId = null;
 const compactPlannerMedia = window.matchMedia('(max-width: 839px)');
+const compactPropertyMonthMedia = window.matchMedia('(min-width: 840px) and (max-width: 1439px)');
 
 function isSmallMobile() {
   return compactPlannerMedia.matches;
@@ -535,10 +537,6 @@ function renderReservationCell(item, span) {
           <span class="planning-booking-label">${client}</span>
           ${span > 1 ? `<span class="planning-booking-state">${escapeHtml(item.estado || 'pendiente')}</span>` : ''}
         </button>
-        ${canCreateReservations(currentProfile) && item.estado !== 'cancelada' ? `
-          <button type="button" class="planning-booking-quick-cancel btnDeleteReservation" data-id="${escapeHtml(item.id)}"
-            data-cliente="${client}" title="Cancelar reserva" aria-label="Cancelar reserva de ${client}">×</button>
-        ` : ''}
       </div>
     </td>
   `;
@@ -699,7 +697,7 @@ function renderGlobalBooking(item) {
   const status = item.estado || 'pendiente';
   return `<button type="button" class="planning-global-booking status-${reservationStatusClass(status)}"
       data-reservation-detail="${escapeHtml(item.id)}"
-      aria-label="${escapeHtml(`Ver reserva de ${client} · ${property} · ${status}`)}">
+      aria-label="${escapeHtml(`${client} ${property} · ${status}. Ver reserva`)}">
     <span>${escapeHtml(client)}</span><small>${escapeHtml(property)} · ${escapeHtml(status)}</small>
   </button>`;
 }
@@ -727,11 +725,11 @@ function renderGlobalPlanner(range) {
     const summary = `${items.length} ${items.length === 1 ? 'reserva' : 'reservas'}`;
     return `<div class="planning-global-date${items.length ? ' has-bookings' : ''}${iso === today ? ' is-today' : ''}">
       <button type="button" class="planning-global-day-link" data-planner-day="${iso}" ${iso === today ? 'aria-current="date"' : ''}
-        aria-label="${escapeHtml(`${formatLong.format(date)}, ${summary}. Ver día`)}">
-        <strong>${date.getDate()}</strong><small class="planning-global-count-long">${items.length ? summary : '·'}</small><small class="planning-global-count-short">${items.length || ''}</small>
+        aria-label="${escapeHtml([String(date.getDate()), items.length ? summary : '', formatLong.format(date), 'Ver día'].filter(Boolean).join(' '))}">
+        <strong>${date.getDate()}</strong><small class="planning-global-count-long">${items.length ? summary : ''}</small><small class="planning-global-count-short">${items.length || ''}</small>
       </button>
       <div class="planning-global-booking-preview">${items.slice(0, 2).map(renderGlobalBooking).join('')}
-        ${items.length > 2 ? `<button type="button" class="planning-global-more" data-planner-day="${iso}" aria-label="Ver las ${items.length} reservas del ${escapeHtml(formatLong.format(date))}">+${items.length - 2} más</button>` : ''}
+        ${items.length > 2 ? `<button type="button" class="planning-global-more" data-planner-day="${iso}" aria-label="+${items.length - 2} más. Ver las ${items.length} reservas del ${escapeHtml(formatLong.format(date))}">+${items.length - 2} más</button>` : ''}
       </div>
     </div>`;
   }).join('');
@@ -816,7 +814,7 @@ function renderPlanningBoard({ revealToday = false } = {}) {
     container.innerHTML = renderPropertyMobileDay(group, visibleDates[0]);
     return;
   }
-  if (calendarView === 'month' && isSmallMobile() && group.rows.length) {
+  if (calendarView === 'month' && (isSmallMobile() || compactPropertyMonthMedia.matches) && group.rows.length) {
     container.innerHTML = `<section class="planning-property-section" aria-label="Disponibilidad de ${propertyLabel}">
       ${renderMobileMonth(group, visibleDates)}
     </section>`;
@@ -1170,6 +1168,8 @@ function closePlannerReservationDetail() {
   if (!modal || modal.hidden) return;
   modal.hidden = true;
   modal.innerHTML = '';
+  for (const [element, previous] of reservationDetailInert) element.inert = previous;
+  reservationDetailInert = [];
   document.body.classList.remove('planner-reservation-detail-open');
   const triggerId = modal.dataset.returnTo;
   if (reservationDetailTrigger?.isConnected) {
@@ -1187,7 +1187,7 @@ function openPlannerReservationDetail(reservationId) {
   dismissReservationPreview();
   const item = reservations.find(reservation => reservation.id === reservationId);
   const modal = qs('#plannerReservationDetail');
-  if (!item || !modal) return;
+  if (!item || !modal || !modal.hidden) return;
   const status = item.estado || 'pendiente';
   const statusLabel = escapeHtml(status.charAt(0).toLocaleUpperCase('es-AR') + status.slice(1));
   const client = escapeHtml(item.cliente || 'Reserva');
@@ -1220,6 +1220,10 @@ function openPlannerReservationDetail(reservationId) {
     </section>
   `;
   modal.hidden = false;
+  reservationDetailInert = [...document.body.children]
+    .filter(el => el !== modal && !el.matches('script, style, link, #toastWrap'))
+    .map(el => [el, el.inert]);
+  for (const [element] of reservationDetailInert) element.inert = true;
   document.body.classList.add('planner-reservation-detail-open');
   modal.querySelector('.planner-reservation-detail-close')?.focus();
 }
@@ -1519,11 +1523,6 @@ function bindFilters() {
       focus?.focus();
       return;
     }
-    const deleteButton = event.target.closest('.btnDeleteReservation');
-    if (!deleteButton) return;
-    event.preventDefault();
-    event.stopPropagation();
-    await handleDeleteReservation(deleteButton.dataset.id, deleteButton.dataset.cliente);
   });
 }
 
@@ -1558,17 +1557,20 @@ async function init() {
   applyResponsiveDefaultView();
 
   let wasCompactPlanner = isSmallMobile();
+  let wasCompactPropertyMonth = compactPropertyMonthMedia.matches;
   let resizeTimer = null;
   window.addEventListener('resize', () => {
     window.clearTimeout(resizeTimer);
     resizeTimer = window.setTimeout(() => {
       const isCompactPlannerNow = isSmallMobile();
-      const crossedCompactBreakpoint = wasCompactPlanner !== isCompactPlannerNow;
+      const isCompactPropertyMonthNow = compactPropertyMonthMedia.matches;
+      const crossedCompactBreakpoint = wasCompactPlanner !== isCompactPlannerNow || wasCompactPropertyMonth !== isCompactPropertyMonthNow;
       if (!isCompactPlannerNow && qs('#mobilePlannerCriteria')?.open) qs('#mobilePlannerCriteria').close();
       const previousView = calendarView;
 
       applyResponsiveDefaultView();
       wasCompactPlanner = isCompactPlannerNow;
+      wasCompactPropertyMonth = isCompactPropertyMonthNow;
 
       if (crossedCompactBreakpoint || previousView !== calendarView) {
         void updateCalendarPeriod();

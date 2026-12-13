@@ -94,7 +94,7 @@ body { margin: 0; }
 @media (max-width: 760px) {
   .home {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "search" "map" "results";
+    grid-template-areas: "search" "results" "map";
     grid-template-rows: auto;
     min-height: auto;
   }
@@ -111,6 +111,22 @@ body { margin: 0; }
   border-radius: 20px;
 }
 #map-status { color: #59566a; }
+.lodging-map[hidden], .directory-jump[hidden] { display: none; }
+.directory-jump:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-bottom: 8px;
+  padding-inline: 14px;
+  border: 1px solid #eadce1;
+  border-radius: 999px;
+  background: #fff;
+  color: #971239;
+  font-weight: 700;
+  text-decoration: none;
+}
+.directory-jump:hover { background: #fff6f8; }
+@media (min-width: 761px) { .directory-jump:not([hidden]) { display: none; } }
 .lodging-marker {
   width: 48px;
   height: 48px;
@@ -197,7 +213,8 @@ body { margin: 0; }
   width: min(540px, calc(100% - 28px));
   max-height: calc(100dvh - 32px);
   margin: auto;
-  padding: clamp(18px, 4vw, 28px);
+  --detail-padding: clamp(18px, 4vw, 28px);
+  padding: var(--detail-padding);
   border: 1px solid #eadce1;
   border-radius: 28px;
   background: #fff9fa;
@@ -205,11 +222,21 @@ body { margin: 0; }
   box-shadow: 0 22px 64px #35122540;
   overflow: auto;
   overscroll-behavior: contain;
+  overflow-wrap: anywhere;
 }
 .lodging-detail::backdrop { background: #21132375; }
 html { scrollbar-gutter: stable; }
 html:has(.lodging-detail[open]) { overflow: hidden; }
-.lodging-dialog-close { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+.lodging-dialog-close {
+  position: sticky;
+  top: calc(-1 * var(--detail-padding));
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+  margin: calc(-1 * var(--detail-padding)) calc(-1 * var(--detail-padding)) 8px;
+  padding: 10px var(--detail-padding) 5px;
+  background: #fff9fa;
+}
 .lodging-dialog-close button {
   width: 44px;
   height: 44px;
@@ -242,7 +269,16 @@ html:has(.lodging-detail[open]) { overflow: hidden; }
   gap: 18px 24px;
   padding-block-start: 8px;
 }
-.has-results .home-copy > :is(h1, p) { display: none; }
+.has-results .home-copy > h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.has-results .home-copy > p { display: none; }
 .has-results .search {
   display: grid;
   grid-template-columns: minmax(170px, .6fr) minmax(0, 1.4fr);
@@ -268,22 +304,18 @@ html:has(.lodging-detail[open]) { overflow: hidden; }
 @media (max-width: 760px) {
   .home.has-results {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "search" "map" "results";
+    grid-template-areas: "search" "results" "map";
     grid-template-rows: auto;
     gap: 16px;
   }
   .has-results .search { grid-template-columns: minmax(0, 1fr); }
   .has-results .lodging-map { height: clamp(290px, 49svh, 460px); }
   .has-results .lodging-results {
-    grid-auto-flow: column;
-    grid-auto-columns: min(80%, 320px);
     max-height: none;
-    overflow-x: auto;
-    scroll-snap-type: x proximity;
+    overflow: visible;
+    padding: 0;
     scrollbar-gutter: auto;
   }
-  .has-results .lodging-results > li { scroll-snap-align: start; }
-  .has-results .lodging-result { height: 100%; }
 }
 
 .search-destination { position: relative; min-width: 0; }

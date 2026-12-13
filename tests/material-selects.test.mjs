@@ -75,8 +75,8 @@ test('multi-select elements are left native to preserve existing assignment work
     assert.equal(doc.querySelector('#simple').classList.contains('m3-native-select'),true);
   }finally{dom.window.close();}
 });
-test('all pages include the common select control stylesheet and script',async()=>{
-  for(const page of ['dashboard.html','login.html','nueva_reserva.html','nuevo_usuario.html','propiedades.html','unidades.html','usuarios.html']){
+test('pages with select controls include the common select stylesheet and script',async()=>{
+  for(const page of ['dashboard.html','nueva_reserva.html','nuevo_usuario.html','propiedades.html','unidades.html','usuarios.html']){
     const html=await readFile(new URL('../'+page,import.meta.url),'utf8');
     assert.match(html,/css\/material-selects\.css/);
     assert.match(html,/js\/material-selects\.js/);
@@ -160,4 +160,22 @@ test('programmatic changes sync the Material trigger without dispatching a user 
     assert.match(doc.querySelector('.m3-select-panel-heading').textContent,/Elegir alojamiento/);
     assert.equal(doc.querySelector('[role=option][aria-selected=true] span').textContent,'B');
   }finally{dom.window.close();}
+});
+
+test('required select stays natively validated while its trigger names the visible choice',()=>{
+  const dom=setup('<form><label for="role">Rol</label><select id="role" name="role" required><option value="">Elegí un rol</option><option value="admin">Administrador</option></select></form>');
+  try {
+    const {document:doc}=dom.window;
+    const select=doc.querySelector('select'), trigger=doc.querySelector('.m3-select-trigger');
+    assert.equal(doc.activeElement,doc.body,'initial sync must not trigger native invalid events');
+    assert.equal(trigger.hasAttribute('aria-required'),false);
+    assert.equal(trigger.getAttribute('aria-label'),'Rol: Elegí un rol, obligatorio');
+    assert.equal(select.checkValidity(),false);
+    assert.equal(doc.activeElement,trigger);
+    assert.equal(trigger.getAttribute('aria-invalid'),'true');
+    select.value='admin';
+    select.dispatchEvent(new dom.window.Event('change',{bubbles:true}));
+    assert.equal(trigger.getAttribute('aria-label'),'Rol: Administrador, obligatorio');
+    assert.equal(trigger.hasAttribute('aria-invalid'),false);
+  } finally {dom.window.close();}
 });

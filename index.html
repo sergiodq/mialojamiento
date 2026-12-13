@@ -6,9 +6,7 @@
   <meta name="description" content="Buscá alojamiento para tu próximo viaje o ingresá para administrar tu propiedad en DondeParar.">
   <meta name="theme-color" content="#fff8f3">
   <title>DondeParar · Encontrá alojamiento</title>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.css">
   <link rel="stylesheet" href="css/public-home.css">
-  <script defer src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.js"></script>
   <script defer src="env.js"></script>
   <script type="module" src="js/public-home.js"></script>
   <link rel="stylesheet" href="css/controles.css">
@@ -16,7 +14,7 @@
 <body class="public-directory-page">
   <header class="site-header">
     <a class="wordmark" href="/">Donde<span>Parar</span></a>
-    <a class="owner-link" href="login.html">Soy propietario</a>
+    <a class="owner-link" href="login.html">Ingresar al panel</a>
   </header>
 
   <main class="home">
@@ -43,17 +41,19 @@
         </div>
       </form>
     </section>
-    <section class="map-panel" aria-labelledby="map-title">
-      <h2 id="map-title" tabindex="-1">Explorá el mapa</h2>
-      <div id="lodging-map" class="lodging-map" aria-label="Mapa interactivo de alojamientos"></div>
-      <p id="map-status" role="status">Cargando mapa…</p>
-      <a href="https://www.openstreetmap.org/copyright">Datos de OpenStreetMap</a> · <a href="https://www.geonames.org/export/">Localidades de respaldo: GeoNames (CC BY 4.0)</a>
-    </section>
     <section class="results-panel" aria-labelledby="search-results-title">
       <h2 id="search-results-title" tabindex="-1">Resultados de búsqueda</h2>
       <p id="search-status" role="status">Ingresá una localidad y provincia, o buscá por el nombre del alojamiento.</p>
       <p id="search-coverage">Mostramos hasta 15 resultados de OpenStreetMap por búsqueda. No es un padrón completo.</p>
+      <a class="directory-jump" id="results-to-map" href="#map-title" hidden>Ver mapa</a>
       <ul id="lodging-results" class="lodging-results"></ul>
+    </section>
+    <section class="map-panel" aria-labelledby="map-title">
+      <h2 id="map-title" tabindex="-1">Explorá el mapa</h2>
+      <a class="directory-jump" id="map-back-to-results" href="#search-results-title" hidden>Volver al listado</a>
+      <div id="lodging-map" class="lodging-map" role="group" aria-label="Mapa interactivo de alojamientos" hidden></div>
+      <p id="map-status" role="status">Cargando mapa…</p>
+      <a href="https://www.openstreetmap.org/copyright">Datos de OpenStreetMap</a> · <a href="https://www.geonames.org/export/">Localidades de respaldo: GeoNames (CC BY 4.0)</a>
     </section>
   </main>
   <dialog id="lodging-detail" class="lodging-detail" aria-labelledby="lodging-name">
@@ -74,7 +74,7 @@
     <p id="lodging-address"></p>
     <p id="lodging-description" hidden></p>
     <p id="lodging-hours" hidden></p>
-    <p id="lodging-verified-source" hidden><a target="_blank" rel="noopener noreferrer">Datos publicados por el alojamiento</a></p>
+    <p id="lodging-verified-source" hidden></p>
     <ul id="lodging-features" class="lodging-features" aria-label="Características publicadas" hidden></ul>
     <div id="lodging-contact" class="lodging-contact" hidden>
       <a id="lodging-phone" hidden></a>
