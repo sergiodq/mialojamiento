@@ -10,6 +10,8 @@ const submit = form.querySelector('button');
 const home = document.querySelector('.home');
 const mapTitle = document.querySelector('#map-title');
 const mapStatus = document.querySelector('#map-status');
+const mapContainer = document.querySelector('#lodging-map');
+const mapJumpLinks = document.querySelectorAll('.directory-jump');
 const searchStatus = document.querySelector('#search-status');
 const resultsTitle = document.querySelector('#search-results-title');
 const results = document.querySelector('#lodging-results');
@@ -41,7 +43,9 @@ const typeLabels = { hotel: 'Hotel', hostel: 'Hostel', guest_house: 'Posada', mo
 const lodgingTypes = new Set(Object.keys(typeLabels));
 const cache = new Map();
 let map;
+let mapReady = false;
 let markers = [];
+let resultPins = [];
 let lastRequest = 0;
 const localPreview = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
 
@@ -57,23 +61,84 @@ async function reserveSearchWindow() {
   }
 }
 
-try {
-  const { Map: MapView, NavigationControl } = window.maplibregl;
-  map = new MapView({
-    container: 'lodging-map',
-    style: 'https://tiles.openfreemap.org/styles/liberty',
-    center: [-71.6467, -40.7617],
-    zoom: 12,
-    cooperativeGestures: true
-  });
-  map.addControl(new NavigationControl({ showCompass: false }));
-  map.once('load', () => { mapStatus.hidden = true; });
-  map.on('error', () => {
-    if (!map.isStyleLoaded()) mapStatus.textContent = 'El mapa no está disponible. Podés consultar el listado.';
-  });
-} catch {
-  mapStatus.textContent = 'El mapa no está disponible. Podés consultar el listado.';
+function updateMapJumpLinks() {
+  for (const link of mapJumpLinks) link.hidden = !mapReady || !results.childElementCount;
 }
+
+function announceMapUnavailable() {
+  const instance = map;
+  map = null;
+  markers = [];
+  mapReady = false;
+  try { instance?.remove(); } catch { /* A partially initialized map may not cleanly tear down. */ }
+  mapContainer.hidden = true;
+  mapStatus.hidden = false;
+  mapStatus.textContent = 'El mapa no está disponible. Podés consultar el listado.';
+  updateMapJumpLinks();
+}
+
+const mapLibrary = 'https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl';
+const mapTimeout = 6000;
+
+function loadMapAsset(node) {
+  return new Promise((resolve, reject) => {
+    const timer = window.setTimeout(() => finish(false), mapTimeout);
+    function finish(loaded) {
+      window.clearTimeout(timer);
+      node.onload = node.onerror = null;
+      if (loaded) resolve();
+      else {
+        node.remove();
+        reject(new Error('MapLibre no disponible'));
+      }
+    }
+    node.onload = () => finish(true);
+    node.onerror = () => finish(false);
+    // Keep MapLibre's selectors below the directory's own styles in the cascade.
+    document.head.prepend(node);
+  });
+}
+
+async function initPublicMap() {
+  try {
+    if (!window.maplibregl) {
+      const css = document.createElement('link');
+      css.rel = 'stylesheet';
+      css.href = mapLibrary + '.css';
+      const script = document.createElement('script');
+      script.src = mapLibrary + '.js';
+      script.async = true;
+      await Promise.all([loadMapAsset(css), loadMapAsset(script)]);
+    }
+
+    const { Map: MapView, NavigationControl } = window.maplibregl;
+    const instance = new MapView({
+      container: 'lodging-map',
+      style: 'https://tiles.openfreemap.org/styles/liberty',
+      center: [-71.6467, -40.7617],
+      zoom: 12,
+      cooperativeGestures: true
+    });
+    map = instance;
+    const timer = window.setTimeout(() => {
+      if (map === instance) announceMapUnavailable();
+    }, mapTimeout);
+    instance.once('load', () => {
+      if (map !== instance) return;
+      window.clearTimeout(timer);
+      mapReady = true;
+      mapContainer.hidden = false;
+      mapStatus.hidden = true;
+      refreshResultPins();
+    });
+    instance.addControl(new NavigationControl({ showCompass: false }));
+  } catch {
+    announceMapUnavailable();
+  }
+}
+
+// Download the optional map only after an opportunity to paint the search controls.
+window.requestAnimationFrame(() => window.requestAnimationFrame(initPublicMap));
 
 function formatPlaceAddress(place, name) {
   const address = place.address || {};
@@ -209,7 +274,7 @@ function showLodgingIllustration(type) {
   photoLicense.hidden = true;
   photoNote.textContent = 'Imagen ilustrativa · no corresponde a este alojamiento';
   photoNote.hidden = false;
-  photoImage.src = type === 'chalet' ? 'img/ilustracion-cabana.jpg' : 'img/ilustracion-hotel.jpg';
+  photoImage.src = type === 'chalet' ? 'img/ilustracion-cabana.webp' : 'img/ilustracion-hotel.webp';
 }
 
 async function loadPlacePhoto(place, name) {
@@ -270,9 +335,35 @@ detail.addEventListener('click', event => {
   }
 });
 
+function refreshResultPins() {
+  updateMapJumpLinks();
+  if (!mapReady || !map) return;
+  try {
+    markers.forEach(marker => marker.remove());
+    markers = [];
+    map.resize();
+    if (!resultPins.length) return;
+    const { Marker, LngLatBounds } = window.maplibregl;
+    const bounds = new LngLatBounds();
+    for (const {coordinates, index, name, selectPlace} of resultPins) {
+      const marker = document.createElement('button');
+      marker.type = 'button';
+      marker.className = 'lodging-marker';
+      marker.textContent = String(index + 1);
+      marker.setAttribute('aria-label', 'Ver resultado: ' + name);
+      marker.setAttribute('aria-haspopup', 'dialog');
+      marker.addEventListener('click', selectPlace);
+      markers.push(new Marker({ element: marker }).setLngLat(coordinates).addTo(map));
+      bounds.extend(coordinates);
+    }
+    map.fitBounds(bounds, { padding: 45, maxZoom: 15, duration: 450 });
+  } catch {
+    announceMapUnavailable();
+  }
+}
+
 function renderResults(places) {
-  markers.forEach(marker => marker.remove());
-  markers = [];
+  resultPins = [];
   results.replaceChildren();
   if (detail.open) detail.close();
   commonsRequest?.abort();
@@ -336,10 +427,17 @@ function renderResults(places) {
       updateContact(listingContact);
       detailHours.textContent = verified?.hours || '';
       detailHours.hidden = !verified?.hours;
-      verifiedSource.hidden = !verified?.source;
-      const sourceLink = verifiedSource.querySelector('a');
-      if (verified?.source) sourceLink.href = verified.source;
-      else sourceLink.removeAttribute('href');
+      const verifiedUrl = directoryHttpsUrl(verified?.source);
+      verifiedSource.replaceChildren();
+      verifiedSource.hidden = !verifiedUrl;
+      if (verifiedUrl) {
+        const link = document.createElement('a');
+        link.href = verifiedUrl;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = 'Datos publicados por el alojamiento';
+        verifiedSource.append(link);
+      }
       const description = (tags['description:es'] || tags.description || '').trim();
       detailDescription.textContent = description;
       detailDescription.hidden = !description;
@@ -356,24 +454,10 @@ function renderResults(places) {
 
     button.addEventListener('click', selectPlace);
 
-    if (map) {
-      const marker = document.createElement('button');
-      marker.type = 'button';
-      marker.className = 'lodging-marker';
-      marker.textContent = String(index + 1);
-      marker.setAttribute('aria-label', 'Ver resultado: ' + name);
-      marker.setAttribute('aria-haspopup', 'dialog');
-      marker.addEventListener('click', selectPlace);
-      markers.push(new window.maplibregl.Marker({ element: marker }).setLngLat(coordinates).addTo(map));
-    }
+    resultPins.push({coordinates, index, name, selectPlace});
   }
 
-  map?.resize();
-  if (map && places.length) {
-    const bounds = new window.maplibregl.LngLatBounds();
-    places.forEach(place => bounds.extend([Number(place.lon), Number(place.lat)]));
-    map.fitBounds(bounds, { padding: 45, maxZoom: 15, duration: 450 });
-  }
+  refreshResultPins();
 }
 
 const localityCache = new Map();

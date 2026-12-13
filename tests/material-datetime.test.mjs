@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { readFile } from 'node:fs/promises';
 import { initMaterialDateTime } from '../js/material-datetime.js';
-const pages=['login.html','dashboard.html','nueva_reserva.html','propiedades.html','unidades.html','usuarios.html','nuevo_usuario.html'];
+const pages=['dashboard.html','nueva_reserva.html','propiedades.html','unidades.html','usuarios.html','nuevo_usuario.html'];
 function setup(html){
   const dom=new JSDOM('<!doctype html><html><body>'+html+'</body></html>',{url:'https://example.test/nueva_reserva.html',pretendToBeVisual:true});
   initMaterialDateTime(dom.window.document);
@@ -105,4 +105,40 @@ test('tab stays in the date dialog and Escape returns focus to the field', () =>
     close.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true, cancelable:true}));
     assert.equal(document.activeElement, trigger);
   } finally { dom.window.close(); }
+});
+
+test('required date trigger names its visible value without invalid aria-required',()=>{
+  const dom=setup('<form><label for="entrada">Entrada</label><input type="date" id="entrada" required aria-describedby="ayuda"><small id="ayuda">Elegí tu fecha de llegada</small></form>');
+  try {
+    const {document:doc}=dom.window;
+    const input=doc.querySelector('input'), trigger=doc.querySelector('.m3-datetime-trigger');
+    assert.equal(doc.activeElement,doc.body,'initial sync must not trigger native invalid events');
+    assert.equal(trigger.hasAttribute('aria-required'),false);
+    assert.equal(trigger.getAttribute('aria-label'),'Entrada: Elegir fecha, obligatorio');
+    assert.equal(trigger.getAttribute('aria-describedby'),'ayuda');
+    assert.equal(input.getAttribute('aria-hidden'),'true');
+    assert.equal(input.checkValidity(),false);
+    assert.equal(doc.activeElement,trigger);
+    assert.equal(trigger.getAttribute('aria-invalid'),'true');
+    input.value='2026-12-23';
+    input.dispatchEvent(new dom.window.Event('change',{bubbles:true}));
+    assert.ok(trigger.getAttribute('aria-label').includes(trigger.textContent.slice(0,-1)));
+    assert.equal(trigger.hasAttribute('aria-invalid'),false);
+  } finally {dom.window.close();}
+});
+
+test('date dialog keeps background inert and retains keyboard focus when changing month',()=>{
+  const dom=setup('<main><input type="date" id="date" value="2026-12-13"></main>');
+  try {
+    const {document:doc}=dom.window;
+    const main=doc.querySelector('main'), trigger=doc.querySelector('.m3-datetime-trigger');
+    trigger.click();
+    assert.equal(main.inert,true);
+    doc.querySelector('[aria-label="Mes siguiente"]').click();
+    assert.equal(doc.activeElement.getAttribute('aria-label'),'Mes siguiente');
+    assert.match(doc.querySelector('.m3-calendar-heading').getAttribute('aria-label'),/enero 2027/);
+    doc.querySelector('.m3-picker-close').click();
+    assert.equal(main.inert,false);
+    assert.equal(doc.activeElement,trigger);
+  } finally {dom.window.close();}
 });

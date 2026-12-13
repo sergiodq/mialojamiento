@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { JSDOM } from 'jsdom';
 
 const sdk = [
   'export const auth = {}, db = {};',
@@ -22,14 +23,14 @@ const helpers = [
   'export const upsertUserSupportDocs = async (...args) => { globalThis.__authMock.support.push(args); };',
   'export const getEmailIndex = async () => null, getUserById = async () => null;',
   'export const showToast = () => {}, setFeedback = () => {}, setButtonLoading = () => {};',
-  'export const qs = () => null, qsa = () => [], clearCachedChromeProfile = () => {};'
+  'export const qs = (selector, root = globalThis.document) => root?.querySelector(selector), qsa = selector => [...(globalThis.document?.querySelectorAll(selector) || [])], clearCachedChromeProfile = () => {};'
 ].join('\n');
 
 const asDataUri = source => 'data:text/javascript;base64,' + Buffer.from(source).toString('base64');
 const source = readFileSync(new URL('../js/auth.js', import.meta.url), 'utf8')
   .replace("'./firebase-config.js'", JSON.stringify(asDataUri(sdk)))
   .replace("'./app-helpers.js'", JSON.stringify(asDataUri(helpers)));
-const { loginUser, sendReset } = await import(asDataUri(source));
+const { loginUser, sendReset, initLoginPage } = await import(asDataUri(source));
 
 function resetMock(override = {}) {
   globalThis.__authMock = {
@@ -81,4 +82,33 @@ test('valid login can resolve a profile while an extra token refresh would stall
   const result = await loginUser('user@example.com', 'test-password');
   assert.equal(result.profile.id, 'p1');
   assert.equal(globalThis.__authMock.signedOut, 0);
+});
+
+test('login tabs expose panels, move selection with arrow keys, and preserve recovery focus',()=>{
+  const dom = new JSDOM(readFileSync(new URL('../login.html', import.meta.url), 'utf8'), {url:'https://example.test/login.html'});
+  const {document:doc}=dom.window;
+  const previous = {document:globalThis.document,window:globalThis.window};
+  Object.assign(globalThis,{document:doc,window:dom.window});
+  try {
+    initLoginPage();
+    const login=doc.querySelector('#auth-login-tab'), register=doc.querySelector('#auth-register-tab');
+    const panel=tab=>doc.getElementById(tab.getAttribute('aria-controls'));
+    assert.ok(doc.querySelector('main'));
+    login.focus();
+    login.dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));
+    assert.equal(doc.activeElement,register);
+    assert.equal(register.getAttribute('aria-selected'),'true');
+    assert.equal(login.tabIndex,-1);
+    assert.equal(panel(login).hidden,true);
+    assert.equal(panel(register).hidden,false);
+    register.dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:'Home',bubbles:true,cancelable:true}));
+    doc.querySelector('[data-auth-mode="reset"]').click();
+    assert.equal(login.getAttribute('aria-selected'),'true');
+    assert.equal(panel(login).hidden,false);
+    assert.equal(doc.querySelector('[data-mode="reset"]').hidden,false);
+    assert.equal(doc.activeElement,doc.querySelector('#authPaneTitle'));
+  } finally {
+    Object.assign(globalThis,previous);
+    dom.window.close();
+  }
 });

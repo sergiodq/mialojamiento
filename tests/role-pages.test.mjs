@@ -138,7 +138,10 @@ test('superadmin dashboard includes the planner and reservation creation',async(
     assert.equal(filters.hidden, true);
     assert.equal(document.querySelector('.calendar-reference').open, false);
     document.querySelector('#viewByProperty').click();
-    assert.ok(document.querySelector('.btnDeleteReservation'));
+    const roomBooking = document.querySelector('.planning-booking-open');
+    assert.ok(roomBooking);
+    roomBooking.click();
+    assert.ok(document.querySelector('[data-cancel-detail-reservation]'));
   } finally {dom.window.close();}
 });
 test('global support consultation includes reservations from inactive inventory',async()=>{

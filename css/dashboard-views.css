@@ -93,7 +93,6 @@
 
 #dashboardCalendarContent .planner-titleblock { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 #dashboardCalendarContent .planner-titleblock .planner-filter-heading { margin: 0 !important; }
-#dashboardCalendarContent .planning-booking-quick-cancel { display: none; }
 
 #dashboardCalendarContent #calendarMonthLabel {
   display: grid !important;
@@ -191,7 +190,6 @@
     gap: 3px !important;
     padding-inline: 3px !important;
   }
-  #dashboardCalendarContent .planning-board-table.is-month-view .planning-booking-quick-cancel,
   #dashboardCalendarContent .planning-board-table.is-month-view [data-booking-span="1"] .planning-booking-label {
     display: none !important;
   }

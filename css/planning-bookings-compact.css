@@ -46,19 +46,6 @@
     overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;
     font-size:.6rem!important;font-weight:750!important;
   }
-  body.dashboard-page .planning-booking-quick-cancel {
-    display:grid!important;place-items:center!important;flex:0 0 22px!important;
-    height:26px!important;width:22px!important;min-height:26px!important;min-width:22px!important;
-    padding:0!important;margin:0!important;border:0!important;border-radius:7px!important;
-    font-size:1rem!important;font-weight:800!important;line-height:1!important;
-    color:#ad2944!important;background:#ffffffb3!important;cursor:pointer!important;
-    opacity:0;transition:opacity .12s ease!important;
-  }
-  body.dashboard-page .planning-reservation-compact:hover .planning-booking-quick-cancel,
-  body.dashboard-page .planning-booking-quick-cancel:focus-visible {opacity:1!important;}
-  @media (hover:none) {
-    body.dashboard-page .planning-booking-quick-cancel {opacity:1!important}
-  }
   body.dashboard-page .planning-property-section .planning-board-table.is-month-view .planning-booking-state,
   body.dashboard-page .planning-property-section .planning-board-table[data-day-count="1"] .planning-booking-state,
   body.dashboard-page .planning-property-section .planning-board-table td[data-booking-span="1"] .planning-booking-state {
