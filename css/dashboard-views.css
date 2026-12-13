@@ -473,18 +473,51 @@
   .owner-notebook .owner-daily-actions a { flex: 1 1 auto; text-align: center; }
 }
 
-/* El resumen muestra la misma referencia que el calendario sin desplegar nada. */
-.summary-status-reference[hidden] { display: none !important; }
-.summary-status-reference { margin-block: 14px 0; }
-.summary-status-reference h3 { margin: 0 0 8px; font-size: 1rem; }
-.summary-status-reference .planner-legend { margin: 0; gap: 6px; }
-body.dashboard-page :is(.summary-status-reference,.dashboard-summary-list,.owner-day-agenda) .planner-legend-item {
+/* La disponibilidad se lee en cada tarjeta, sin consultar una leyenda. */
+.dashboard-summary-list.property-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 10px;
+}
+.dashboard-summary-list > .property-summary-card {
+  --property-surface: #f0f3f8;
+  --property-ink: #414b60;
+  --property-accent: #748097;
+  min-width: 0;
+  gap: 4px;
+  align-content: start;
+  padding: 12px 14px;
+  border: 1px solid var(--property-accent);
+  border-inline-start-width: 4px;
+  border-radius: 14px;
+  background: var(--property-surface);
+  color: var(--property-ink);
+}
+.property-summary-card[data-availability="available"] {
+  --property-surface: #e7f7ed;
+  --property-ink: #124b32;
+  --property-accent: #409468;
+}
+.property-summary-card[data-availability="partial"] {
+  --property-surface: #fff2d9;
+  --property-ink: #653c04;
+  --property-accent: #aa730e;
+}
+.property-summary-card[data-availability="full"] {
+  --property-surface: #ffeaed;
+  --property-ink: #71263a;
+  --property-accent: #b8586d;
+}
+.property-summary-status { font-size: .9rem; font-weight: 700; }
+.property-summary-card p { font-size: .875rem; }
+
+body.dashboard-page :is(.dashboard-summary-list,.owner-day-agenda) .planner-legend-item {
   min-height: 28px;
   max-width: 100%;
   white-space: normal;
   font-size: .8125rem !important;
 }
-body.dashboard-page :is(.summary-status-reference,.dashboard-summary-list,.owner-day-agenda) .planner-legend-item.bloqueada {
+body.dashboard-page :is(.dashboard-summary-list,.owner-day-agenda) .planner-legend-item.bloqueada {
   color: #56379b !important;
   background: #eee7ff !important;
 }

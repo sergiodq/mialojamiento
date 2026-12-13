@@ -383,14 +383,43 @@ test('overview shows inventory and recent reservations without duplicating the c
     try {
       const {document} = dom.window;
       assert.equal(document.querySelector('#dashboardOverviewDetails').hidden, false);
-      assert.match(document.querySelector('#dashboardProperties').textContent, /Hotel.*1 unidad activa/);
+      assert.equal(document.querySelector('#dashboardProperties .property-summary-card').dataset.availability, emptyReservations ? 'available' : 'full');
       assert.match(document.querySelector('#dashboardRecentActivity').textContent, emptyReservations ? /Todavía no hay reservas/ : /Cliente.*Confirmada/);
       assert.equal(document.querySelector('#dashboardOverview a[href="#calendario"]'), null);
-      assert.equal(document.querySelector('#summaryStatusReference').hidden,false);
-      assert.deepEqual([...document.querySelectorAll('#summaryStatusReference .planner-legend-item')].map(a=>a.className),[...document.querySelectorAll('.calendar-reference .planner-legend-item')].map(a=>a.className));
+      assert.equal(document.querySelector('#summaryStatusReference'),null);
+      assert.equal(document.querySelectorAll('.calendar-reference .planner-legend-item').length,4);
       if (!emptyReservations) assert.equal(document.querySelector('#dashboardRecentActivity .planner-legend-item.confirmada').textContent,'Confirmada');
     } finally { dom.window.close(); }
   }
+});
+
+test('property cards show nightly availability without counting cancellations, checkouts or inactive rooms', async () => {
+  const dom = await openPage('dashboard.html','dashboard.js','',{...support,rol:'admin',empresa_id:'a'},{
+    extraProperties:[
+      {...property,id:'p2',nombre:'Cabañas del Lago'},
+      {...property,id:'p3',nombre:'Posada sin habitaciones'},
+      {...property,id:'p4',nombre:'Alojamiento ajeno',empresa_id:'b'},
+    ],
+    extraUnits:{
+      'propiedades/pa/unidades':[unit,{...unit,id:'u2'},{...unit,id:'u3',activa:false}],
+      'propiedades/p2/unidades':[{...unit,id:'u4'}],
+    },
+    extraReservations:[
+      {...reservation,id:'blocked',propiedad_id:'p2',unidad_id:'u4',estado:'mantenimiento'},
+      {...reservation,id:'cancelled',unidad_id:'u2',estado:'cancelada'},
+      {...reservation,id:'leaving',unidad_id:'u2',fecha_inicio:isoLocal(new Date(today.getFullYear(),today.getMonth(),today.getDate()-1)),fecha_fin:isoLocal(today)},
+    ],
+  });
+  try {
+    const list = document.querySelector('#dashboardProperties');
+    assert.deepEqual([...list.querySelectorAll('.property-summary-card')].map(card=>card.dataset.availability),['partial','full','no-rooms']);
+    assert.match(list.querySelector('[data-availability=partial]').textContent,/1 de 2 habitaciones libres/);
+    assert.match(list.querySelector('[data-availability=full]').textContent,/Sin disponibilidad/);
+    assert.match(list.querySelector('[data-availability=no-rooms]').textContent,/Sin habitaciones activas/);
+    assert.doesNotMatch(list.textContent,/Alojamiento ajeno/);
+    assert.equal(list.querySelector('img'),null);
+    assert.equal(document.querySelector('#kpiDisponiblesHoy').textContent,'1');
+  } finally { dom.window.close(); }
 });
 
 test('dashboard verifies an active linked profile without rewriting healthy identity records', async () => {
@@ -598,7 +627,7 @@ test('owner Inicio summarizes only company stays; Reservas opens the operational
     assert.equal(calendar.hidden,true);
     assert.equal(ownerHome.hidden,false);
     assert.equal(overview.firstElementChild, ownerHome);
-    assert.equal(document.querySelector('#summaryStatusReference').hidden,false);
+    assert.equal(document.querySelector('#summaryStatusReference'),null);
     assert.match(document.querySelector('#ownerTodayMovements .planner-legend-item.pendiente').textContent,/Pendiente de pago/i);
     assert.equal(document.querySelector('#ownerNewReservation').hidden,false);
     assert.equal(document.querySelector('#ownerNewReservation').getAttribute('href'),'nueva_reserva.html');

@@ -146,14 +146,6 @@ function reservationStatusBadge(status = '') {
   return `<span class="planner-legend-item ${tone}">${escapeHtml(label)}</span>`;
 }
 
-function setupSummaryStatusReference() {
-  if (!isAdmin(currentProfile) && !isSuperadmin(currentProfile)) return;
-  const legend = qs('.calendar-reference .planner-legend');
-  if (!legend) return;
-  qs('#summaryStatusItems').replaceChildren(legend.cloneNode(true));
-  qs('#summaryStatusReference').hidden = false;
-}
-
 function bindCommonActions() {
   qs('#btnLogoutSidebar')?.addEventListener('click', logoutUser);
 }
@@ -368,28 +360,53 @@ function updatePropertyFilterOptions() {
   select.value = properties.some((item) => item.id === selected) ? selected : '';
 }
 
-function calculateKPIs() {
+function summarizeProperties() {
   const today = dateToISO(new Date());
-  const activeReservations = reservations.filter(item => isActiveReservation(item) && reservationTouchesDay(item, today));
-  let total = 0;
-  let occupied = 0;
-  for (const property of properties.filter(item => item.activo)) {
-    const units = (unitsCache.get(property.id) || []).filter(unit => unit.activa);
-    const stays = activeReservations.filter(item => item.propiedad_id === property.id);
-    total += units.length;
-    occupied += units.filter(unit => buildRoomRow({ property, unit }, stays).reservations.length).length;
+  const staysByProperty = new Map();
+  for (const item of reservations) {
+    if (!isActiveReservation(item) || !reservationTouchesDay(item, today)) continue;
+    if (!staysByProperty.has(item.propiedad_id)) staysByProperty.set(item.propiedad_id, []);
+    staysByProperty.get(item.propiedad_id).push(item);
   }
+  return properties.filter(property => property.activo).map(property => {
+    const units = (unitsCache.get(property.id) || []).filter(unit => unit.activa);
+    const stays = staysByProperty.get(property.id) || [];
+    const occupied = units.filter(unit => buildRoomRow({ property, unit }, stays).reservations.length).length;
+    return { property, total: units.length, occupied };
+  });
+}
+
+function calculateKPIs(summary) {
+  const total = summary.reduce((sum, item) => sum + item.total, 0);
+  const occupied = summary.reduce((sum, item) => sum + item.occupied, 0);
   qs('#kpiUnidades').textContent = String(total);
   qs('#kpiOcupadasHoy').textContent = String(occupied);
   qs('#kpiDisponiblesHoy').textContent = String(total - occupied);
 }
 
-function renderOverviewDetails() {
+function propertySummaryCard({property, total, occupied}) {
+  const free = total - occupied;
+  const [tone, status] = !total ? ['no-rooms', 'Sin habitaciones activas']
+    : !free ? ['full', 'Sin disponibilidad']
+    : occupied ? ['partial', 'Disponibilidad parcial']
+    : ['available', 'Todo disponible'];
+  const rooms = total === 1 ? 'habitación libre' : 'habitaciones libres';
+  return `<li class="property-summary-card" data-availability="${tone}">
+    <strong>${escapeHtml(property.nombre || 'Alojamiento')}</strong>
+    <div class="property-summary-status">${status}</div>
+    ${total ? `<p>${free} de ${total} ${rooms}</p>` : ''}
+  </li>`;
+}
+
+function renderOverviewDetails(summary) {
   const propertyList = qs('#dashboardProperties');
   const activity = qs('#dashboardRecentActivity');
-  const activeProperties = properties.filter(property => property.activo);
-  propertyList.innerHTML = activeProperties.length ? activeProperties.map(property => {
-    const total = (unitsCache.get(property.id) || []).filter(unit => unit.activa).length;
+  const showCards = isAdmin(currentProfile) || isSuperadmin(currentProfile);
+  if (showCards) qs('#dashboardPropertiesTitle').textContent = 'Alojamientos para esta noche';
+  propertyList.classList.toggle('property-summary-grid', showCards && summary.length > 0);
+  propertyList.innerHTML = summary.length ? summary.map(item => {
+    if (showCards) return propertySummaryCard(item);
+    const {property, total} = item;
     const unitLabel = total === 1 ? '1 unidad activa' : total + ' unidades activas';
     return '<li><strong>' + escapeHtml(property.nombre) + '</strong><span>' + escapeHtml(unitLabel) + '</span></li>';
   }).join('') : '<li>No hay alojamientos activos.</li>';
@@ -1030,8 +1047,9 @@ async function loadData(version, options) {
   dashboardDataReady = true;
   updatePropertyFilterOptions();
   if (!owner || dashboardView === 'inicio') {
-    calculateKPIs();
-    renderOverviewDetails();
+    const summary = summarizeProperties();
+    calculateKPIs(summary);
+    renderOverviewDetails(summary);
     renderOwnerOperations();
   }
   applyFilters(options);
@@ -1337,7 +1355,6 @@ async function init() {
   currentProfile = await requireAuth({ pageKey: 'dashboard' });
   if (!currentProfile) return;
   plannerScope = canReadGlobally(currentProfile) ? 'all' : 'property';
-  setupSummaryStatusReference();
   if (isAdmin(currentProfile)) {
     document.body.classList.add('owner-notebook');
     qs('#dashboardOverview').prepend(qs('#ownerOperations'));
