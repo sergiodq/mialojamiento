@@ -17,7 +17,7 @@ test('dashboard uses compact operational layout while retaining existing IDs and
     ]);
     assert.ok(doc.querySelector('.dashboard-workspace-card'));
     assert.ok(doc.querySelector('#quickNuevaReservaPlanning[hidden]'));
-    for(const id of ['viewDayBtn','viewWeekBtn','viewMonthBtn','calendarMonthLabel','calendarPrev','calendarNext','calendarToday','filtroTexto','filtroPropiedad','filtroEstado','plannerFilters','plannerResume','planningBoard']){
+    for(const id of ['viewDayBtn','viewWeekBtn','viewMonthBtn','calendarMonthLabel','calendarPrev','calendarNext','calendarToday','filtroTexto','filtroEstado','mobilePlannerOpen','plannerFilters','plannerResume','planningBoard']){
       assert.ok(doc.getElementById(id),'missing '+id);
     }
     assert.equal(doc.querySelectorAll('.dashboard-view-switch button').length,3);

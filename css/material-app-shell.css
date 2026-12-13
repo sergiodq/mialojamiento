@@ -279,3 +279,188 @@ body.material-app-shell #dashboardCalendarContent .planner-titleblock:has(#plann
     display: none !important;
   }
 }
+
+/* En el celular, calendario y criterios son pantallas distintas. */
+#mobilePlannerOpen, .mobile-planner-current, #mobilePlannerCriteria:not([open]) { display: none !important; }
+
+@media (max-width: 839px) {
+  body.material-app-shell.dashboard-page #dashboardCalendarContent[data-mobile-flow="ready"]
+    :is(#plannerPropertyTitle,#plannerPropertyNavigation,#plannerRoleNote,#plannerScope,.planner-filter-heading,.dashboard-view-switch,#plannerFilters) {
+    display: none !important;
+  }
+  body.material-app-shell.dashboard-page #dashboardCalendarContent[data-mobile-flow="ready"] .planner-titleblock {
+    display: flex !important;
+    justify-content: space-between;
+    gap: 3px 6px !important;
+  }
+  body.material-app-shell.dashboard-page #dashboardCalendarContent[data-mobile-flow="ready"] #mobilePlannerOpen {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    flex: 0 1 auto !important;
+    inline-size: auto !important;
+    max-inline-size: 100%;
+    padding: 8px 12px !important;
+  }
+  body.material-app-shell.dashboard-page #dashboardCalendarContent[data-mobile-flow="ready"] .mobile-planner-current:not([hidden]) {
+    display: block !important;
+    order: 2;
+    flex: 1 0 100%;
+    min-inline-size: 0;
+    margin: 3px 0 0;
+    padding-inline: 3px;
+    color: var(--dp-mat-variant);
+    font-size: .8125rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  body.material-app-shell.dashboard-page #dashboardCalendarContent[data-mobile-flow="ready"] .mobile-planner-scope-link:not([hidden]) {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 8px;
+    flex-wrap: wrap;
+    min-block-size: 48px;
+    padding: 4px 6px;
+    border: 0;
+    border-radius: 10px;
+    text-align: start;
+    background: transparent;
+    cursor: pointer;
+  }
+  .mobile-planner-scope-link strong { color: var(--dp-mat-primary); font-size: .78rem; }
+  body.material-app-shell.dashboard-page #dashboardCalendarContent[data-mobile-flow="ready"] .planner-toolbar {
+    margin-block: 0 !important;
+  }
+
+  #mobilePlannerCriteria {
+    position: fixed;
+    inset: 0;
+    box-sizing: border-box;
+    inline-size: 100%;
+    max-inline-size: none;
+    block-size: 100%;
+    max-block-size: none;
+    min-block-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: var(--dp-mat-canvas);
+    color: var(--dp-mat-ink);
+    overflow: hidden;
+  }
+  #mobilePlannerCriteria::backdrop { background: var(--dp-mat-canvas); }
+  #mobilePlannerForm {
+    display: grid;
+    grid-template-rows: auto minmax(0,1fr) auto;
+    block-size: 100%;
+    margin: 0;
+  }
+  #mobilePlannerCriteria :is(.mobile-planner-dialog-header,.mobile-planner-dialog-footer) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-inline: max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right));
+    background: var(--dp-mat-surface);
+  }
+  #mobilePlannerCriteria .mobile-planner-dialog-header {
+    justify-content: space-between;
+    padding-block: max(10px,env(safe-area-inset-top, 0px)) 10px;
+    border-bottom: 1px solid var(--dp-mat-edge);
+  }
+  #mobilePlannerTitle { margin: 0; font-size: clamp(1.2rem,4.8vw,1.5rem); }
+  #mobilePlannerCriteria .mobile-planner-dialog-footer {
+    justify-content: flex-end;
+    padding-block: 10px max(10px,env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--dp-mat-edge);
+  }
+  #mobilePlannerCriteria .mobile-planner-dialog-footer .btn {
+    background: var(--dp-mat-primary) !important;
+    color: var(--dp-mat-on-primary) !important;
+    box-shadow: none !important;
+  }
+  #mobilePlannerCriteria [hidden] { display: none !important; }
+  #mobilePlannerCriteria .mobile-planner-dialog-content {
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 16px max(16px,env(safe-area-inset-right)) 18px max(16px,env(safe-area-inset-left));
+  }
+  #mobilePlannerCriteria :is(.mobile-planner-dialog-content > section,.mobile-planner-choicegroup) {
+    max-inline-size: 34rem;
+    margin-inline: auto;
+  }
+  .mobile-planner-context {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid var(--dp-mat-edge);
+    border-radius: 16px;
+    background: var(--dp-mat-surface);
+  }
+  .mobile-planner-context > div { display: grid; gap: 3px; min-inline-size: 0; overflow-wrap: anywhere; }
+  .mobile-planner-context small { color: var(--dp-mat-variant); }
+  .mobile-planner-context .btn-ghost { font-size: .84rem; }
+  #mobilePlannerCriteria .mobile-planner-choicegroup {
+    min-inline-size: 0;
+    border: 0;
+    padding: 0;
+    margin-block: 16px;
+  }
+  #mobilePlannerCriteria legend { padding: 0; margin-block-end: 8px; font-weight: 700; }
+  #mobilePlannerCriteria :is(.mobile-planner-period,.mobile-planner-statuses,.mobile-planner-properties) {
+    display: grid;
+    gap: 6px;
+  }
+  .mobile-planner-period { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .mobile-planner-statuses { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #mobilePlannerCriteria :is(.mobile-planner-period,.mobile-planner-properties,.mobile-planner-statuses) label {
+    position: relative;
+    display: grid;
+    place-items: stretch;
+    min-inline-size: 0;
+    cursor: pointer;
+  }
+  #mobilePlannerCriteria .mobile-planner-choicegroup input[type="radio"] {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    opacity: 0;
+  }
+  #mobilePlannerCriteria .mobile-planner-choicegroup label span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-block-size: 48px;
+    padding: 7px 10px;
+    border: 1px solid var(--dp-mat-outline);
+    border-radius: 14px;
+    color: var(--dp-mat-variant);
+    background: var(--dp-mat-surface);
+    line-height: 1.2;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  #mobilePlannerCriteria .mobile-planner-properties label span { justify-content: start; text-align: start; }
+  #mobilePlannerCriteria .mobile-planner-choicegroup input:checked + span {
+    border-color: var(--dp-mat-primary);
+    background: var(--dp-mat-tonal);
+    color: var(--dp-mat-on-tonal);
+    font-weight: 750;
+  }
+  #mobilePlannerCriteria .mobile-planner-choicegroup input:focus-visible + span {
+    outline: 2px solid var(--dp-mat-focus);
+    outline-offset: 2px;
+  }
+  .mobile-planner-filter-options {
+    padding-inline: 12px;
+    border: 1px solid var(--dp-mat-edge);
+    border-radius: 16px;
+    background: var(--dp-mat-surface);
+  }
+  .mobile-planner-filter-options summary { min-block-size: 48px; padding-block: 12px; cursor: pointer; }
+  .mobile-planner-filter-options[open] { padding-block-end: 12px; }
+}

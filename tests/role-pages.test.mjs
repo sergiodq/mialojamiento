@@ -19,6 +19,8 @@ async function openPage(htmlName, scriptName, search='', actor=support, {inactiv
   Object.assign(globalThis,{window:dom.window,document:dom.window.document,sessionStorage:dom.window.sessionStorage});
   dom.window.scrollTo=()=>{};
   dom.window.matchMedia=()=>({matches:mobile,addEventListener(){}});
+  dom.window.HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','');};
+  dom.window.HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');this.dispatchEvent(new dom.window.Event('close'));};
   const pageProperty = {...property,activo:!inactive};
   const pageUnit = {...unit,activa:!inactive};
   globalThis.__rolePage={actor,writes:[],batchCommits:0,get(path){
@@ -541,7 +543,7 @@ test('reception starts on Today and only receives assigned accommodations and th
     assert.ok(doc.querySelector('.planning-board-table.is-day-view'));
     assert.equal(doc.querySelector('#plannerScope').hidden,true);
     assert.deepEqual([...doc.querySelector('#plannerPropertySelect').options].map(item=>item.value),['pa']);
-    assert.equal(doc.querySelector('#filtroPropiedad option[value="pb"]'),null);
+    assert.equal(doc.querySelector('#filtroPropiedad'),null);
     assert.doesNotMatch(doc.querySelector('#planningBoard').textContent,/No asignada/);
   }finally{dom.window.close();}
 });
@@ -757,4 +759,39 @@ test('day cards omit duplicate DEMO accommodation names without altering full re
     assert.ok(![...doc.querySelectorAll('#plannerReservationDetail dt')].some(label=>label.textContent==='Estado'));
     assert.equal(globalThis.__rolePage.writes.length,0);
   }finally{dom.window.close();}
+});
+
+test('mobile filters preserve the chosen property and apply only when confirmed', async()=>{
+  const actor={...support,rol:'superadmin'};
+  const dom=await openPage('dashboard.html','dashboard.js','#calendario',actor,{mobile:true,
+    extraProperties:[{...property,id:'pb',nombre:'Cabañas del Lago'}],
+    extraUnits:{'propiedades/pb/unidades':[unit]},
+    extraReservations:[{...reservation,id:'pb-stay',propiedad_id:'pb',cliente:'Nombre de prueba'}],
+  });
+  try {
+    const doc=dom.window.document;
+    const dialog=doc.querySelector('#mobilePlannerCriteria');
+    assert.equal(doc.querySelector('#dashboardCalendarContent').dataset.mobileFlow,'ready');
+    assert.ok(doc.querySelector('.planning-global-calendar'));
+    doc.querySelector('#mobilePlannerChangeProperty').click();
+    doc.querySelector('input[name="mobilePlannerProperty"][value="pb"]').click();
+    doc.querySelector('#mobilePlannerNext').click();
+    assert.equal(dialog.open,false);
+    assert.equal(doc.querySelector('#filtroPropiedad'),null);
+    doc.querySelector('#mobilePlannerOpen').click();
+    assert.equal(dialog.open,true);
+    assert.equal(doc.querySelector('#mobilePlannerPropertyStep').hidden,true);
+    doc.querySelector('input[name="mobilePlannerPeriod"][value="day"]').click();
+    doc.querySelector('#mobilePlannerCancel').click();
+    assert.equal(dialog.open,false);
+    assert.ok(doc.querySelector('.planning-mobile-month'));
+    doc.querySelector('#mobilePlannerOpen').click();
+    doc.querySelector('input[name="mobilePlannerPeriod"][value="day"]').click();
+    doc.querySelector('#mobilePlannerSearch').value='Nombre de prueba';
+    doc.querySelector('#mobilePlannerApply').click();
+    assert.equal(dialog.open,false);
+    assert.ok(doc.querySelector('.owner-day-booking[data-reservation-detail="pb-stay"]'));
+    assert.equal(doc.querySelector('.owner-day-booking[data-reservation-detail="ra"]'),null);
+    assert.match(doc.querySelector('#mobilePlannerScopeName').textContent,/Cabañas del Lago/);
+  } finally { dom.window.close(); }
 });

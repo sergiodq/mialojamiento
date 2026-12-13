@@ -238,12 +238,8 @@ function renderQuickActions() {
   qs('#quickNuevaReservaPlanning')?.toggleAttribute('hidden', !canBook);
 }
 
-function getSelectedPropertyId() {
-  return qs('#filtroPropiedad')?.value || '';
-}
-
 function activeFiltersExist() {
-  return Boolean((qs('#filtroTexto')?.value || '').trim() || qs('#filtroEstado')?.value || getSelectedPropertyId());
+  return Boolean((qs('#filtroTexto')?.value || '').trim() || qs('#filtroEstado')?.value);
 }
 
 function sortUnits(left, right) {
@@ -348,17 +344,6 @@ function buildPlannerGroups() {
   });
 
   plannerGroups = groups;
-}
-
-function updatePropertyFilterOptions() {
-  const select = qs('#filtroPropiedad');
-  if (!select) return;
-  const selected = select.value;
-  select.innerHTML = `
-    <option value="">Todas</option>
-    ${properties.map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.nombre)}</option>`).join('')}
-  `;
-  select.value = properties.some((item) => item.id === selected) ? selected : '';
 }
 
 function summarizeProperties() {
@@ -665,7 +650,10 @@ function renderPropertyMobileDay(group, date) {
 }
 
 function selectedPlannerGroup() {
-  if (!plannerGroups.length) { activePlannerPropertyId = null; return null; }
+  if (plannerScope === 'property' && activePlannerPropertyId && properties.some(property=>property.id === activePlannerPropertyId)) {
+    return plannerGroups.find(group => group.property.id === activePlannerPropertyId) || null;
+  }
+  if (!plannerGroups.length) return null;
   if (!plannerGroups.some(group => group.property.id === activePlannerPropertyId)) {
     activePlannerPropertyId = plannerGroups[0].property.id;
   }
@@ -675,12 +663,14 @@ function selectedPlannerGroup() {
 function renderPlannerPropertyNavigation(group) {
   const host = qs('#plannerPropertyNavigation');
   const title = qs('#plannerPropertyTitle');
-  if (title) title.textContent = group?.property.nombre || 'Calendario de reservas';
+  const active = group?.property || properties.find(property => property.id === activePlannerPropertyId);
+  if (title) title.textContent = active?.nombre || 'Calendario de reservas';
   if (!host) return;
-  host.hidden = plannerGroups.length < 2;
+  const available = selectablePlannerProperties();
+  host.hidden = available.length < 2;
   const select = qs('#plannerPropertySelect', host);
   if (select) {
-    const options = plannerGroups.map(({property}) => ({
+    const options = available.map(property => ({
       id: property.id, label: property.nombre || 'Alojamiento'
     }));
     if (select.options.length !== options.length || options.some(({id,label}, index) =>
@@ -692,12 +682,12 @@ function renderPlannerPropertyNavigation(group) {
         return option;
       }));
     }
-    select.value = group?.property.id || '';
+    select.value = active?.id || '';
     select.dispatchEvent(new select.ownerDocument.defaultView.Event('m3:sync'));
   }
-  const index = plannerGroups.indexOf(group);
+  const index = available.findIndex(property => property.id === active?.id);
   qs('[data-planner-step="-1"]', host).disabled = index <= 0;
-  qs('[data-planner-step="1"]', host).disabled = index >= plannerGroups.length - 1;
+  qs('[data-planner-step="1"]', host).disabled = index >= available.length - 1;
 }
 
 function renderGlobalBooking(item) {
@@ -808,6 +798,7 @@ function renderPlanningBoard({ revealToday = false } = {}) {
   }
 
   updateViewButtons();
+  syncMobilePlannerCurrent(global);
   if (global) {
     container.innerHTML = renderGlobalPlanner(range);
     return;
@@ -926,18 +917,19 @@ function bindPlannerPropertyNavigation() {
   const nav = qs('#plannerPropertyNavigation');
   if (!nav) return;
   qs('#plannerPropertySelect', nav)?.addEventListener('change', event => {
-    const group = plannerGroups.find(item => item.property.id === event.target.value);
-    if (!group || showsGlobalPlanner()) return;
-    activePlannerPropertyId = group.property.id;
+    const property = selectablePlannerProperties().find(item => item.id === event.target.value);
+    if (!property || showsGlobalPlanner()) return;
+    activePlannerPropertyId = property.id;
     renderPlanningBoard();
   });
   nav.addEventListener('click', event => {
     const stepButton = event.target.closest('[data-planner-step]');
     if (!stepButton || stepButton.disabled) return;
-    const currentIndex = plannerGroups.findIndex(group => group.property.id === activePlannerPropertyId);
-    const next = plannerGroups[currentIndex + Number(stepButton.dataset.plannerStep)];
+    const available = selectablePlannerProperties();
+    const currentIndex = available.findIndex(property => property.id === activePlannerPropertyId);
+    const next = available[currentIndex + Number(stepButton.dataset.plannerStep)];
     if (!next) return;
-    activePlannerPropertyId = next.property.id;
+    activePlannerPropertyId = next.id;
     renderPlanningBoard();
   });
 }
@@ -945,10 +937,8 @@ function bindPlannerPropertyNavigation() {
 function applyFilters(options) {
   const text = qs('#filtroTexto')?.value || '';
   const status = qs('#filtroEstado')?.value || '';
-  const propertyId = getSelectedPropertyId();
 
   filteredReservations = reservations.filter((reservation) => {
-    if (propertyId && reservation.propiedad_id !== propertyId) return false;
     return reservationMatchesFilters(reservation, text, status);
   });
 
@@ -1059,7 +1049,6 @@ async function loadData(version, options) {
     canAccessReservation(currentProfile, item) && visiblePropertyIds.has(item.propiedad_id));
 
   dashboardDataReady = true;
-  updatePropertyFilterOptions();
   if (!owner || dashboardView === 'inicio') {
     const summary = summarizeProperties();
     calculateKPIs(summary);
@@ -1146,7 +1135,6 @@ function setupPlannerFilterControls() {
   qs('#plannerFiltersReset')?.addEventListener('click', () => {
     if (qs('#filtroTexto')) qs('#filtroTexto').value = '';
     if (qs('#filtroEstado')) qs('#filtroEstado').value = '';
-    if (qs('#filtroPropiedad')) qs('#filtroPropiedad').value = '';
     applyFilters();
     syncFilterControls();
   });
@@ -1287,6 +1275,147 @@ function bindPlannerReservationDetails() {
   });
 }
 
+const PLANNER_PERIOD_NAMES = {month:'Mes',week:'Semana',day:'Día'};
+
+function selectablePlannerProperties() {
+  // Los filtros de huéspedes/estados no pueden sacar alojamientos activos del selector.
+  return properties.filter(property => property.activo || property.id === activePlannerPropertyId ||
+    plannerGroups.some(group => group.property.id === property.id));
+}
+
+function mobilePlannerEnabled() {
+  return isSmallMobile() && qs('#dashboardCalendarContent')?.dataset.mobileFlow === 'ready';
+}
+
+function plannerScopeName(global, id = activePlannerPropertyId) {
+  if (global) return isAdmin(currentProfile) ? 'Mis alojamientos' : 'Todos los alojamientos';
+  return properties.find(property => property.id === id)?.nombre || 'Por alojamiento';
+}
+
+function syncMobilePlannerCurrent(global) {
+  const change = qs('#mobilePlannerChangeProperty');
+  const summary = qs('#mobilePlannerCurrent');
+  const scope = qs('#mobilePlannerScopeName');
+  const parts = [plannerScopeName(global), PLANNER_PERIOD_NAMES[calendarView],
+    activeFiltersExist() ? 'Filtros activos' : ''].filter(Boolean);
+  const canChange = selectablePlannerProperties().length + Number(canUsePlannerOverview()) >= 2;
+  change.hidden = !canChange;
+  summary.hidden = canChange;
+  summary.textContent = parts.join(' · ');
+  scope.textContent = summary.textContent;
+}
+
+function mobilePlannerChoice(name, value, label, checked) {
+  return `<label><input type="radio" name="${name}" value="${escapeHtml(value)}"${checked ? ' checked' : ''}><span>${escapeHtml(label)}</span></label>`;
+}
+
+function bindMobilePlannerCriteria() {
+  const calendar = qs('#dashboardCalendarContent');
+  const dialog = qs('#mobilePlannerCriteria');
+  if (typeof dialog?.showModal !== 'function') return;
+  calendar.dataset.mobileFlow = 'ready';
+  const trigger = qs('#mobilePlannerOpen');
+  const options = qs('#mobilePlannerOptions');
+  const propertyStep = qs('#mobilePlannerPropertyStep');
+  const title = qs('#mobilePlannerTitle');
+  const propertyList = qs('#mobilePlannerProperties');
+  const statusList = qs('#mobilePlannerStatuses');
+  const search = qs('#mobilePlannerSearch');
+  const change = qs('#mobilePlannerChangeProperty');
+  let draftProperty = '';
+  let draftGlobal = false;
+
+  const checked = name => qs(`input[name="${name}"]:checked`, dialog);
+  const showStep = (changingProperty, focus = true) => {
+    options.hidden = changingProperty;
+    propertyStep.hidden = !changingProperty;
+    qs('#mobilePlannerNext').hidden = !changingProperty;
+    qs('#mobilePlannerApply').hidden = changingProperty;
+    title.textContent = changingProperty ? 'Cambiar alojamiento' : 'Vista y filtros';
+    if (focus) {
+      qs('.mobile-planner-dialog-content', dialog).scrollTop = 0;
+      title.focus();
+    }
+  };
+  const renderSelection = () => {
+    qs('#mobilePlannerDraftName').textContent = plannerScopeName(draftGlobal,draftProperty);
+  };
+  const openDialog = (changingProperty) => {
+    if (!mobilePlannerEnabled() || dialog.open) return;
+    dismissReservationPreview();
+    const available = selectablePlannerProperties();
+    draftGlobal = showsGlobalPlanner();
+    draftProperty = activePlannerPropertyId || available[0]?.id || '';
+
+    if (changingProperty) {
+      const name = 'mobilePlannerProperty';
+      propertyList.innerHTML = (canUsePlannerOverview() ? mobilePlannerChoice(name,'',plannerScopeName(true),draftGlobal) : '') +
+        available.map(property => mobilePlannerChoice(name,property.id,property.nombre || 'Alojamiento',
+          !draftGlobal && property.id === draftProperty)).join('');
+    } else {
+      renderSelection();
+      for (const radio of dialog.querySelectorAll('[name="mobilePlannerPeriod"]')) radio.checked = radio.value === calendarView;
+      const status = qs('#filtroEstado');
+      statusList.innerHTML = [...status.options].map(option => {
+        const label = option.textContent.trim();
+        return mobilePlannerChoice('mobilePlannerStatus',option.value,
+          label.charAt(0).toLocaleUpperCase('es-AR') + label.slice(1),option.value === status.value);
+      }).join('');
+      search.value = qs('#filtroTexto').value;
+      qs('#mobilePlannerFilterOptions').open = activeFiltersExist();
+    }
+    showStep(changingProperty,false);
+    dialog.showModal();
+    qs('.mobile-planner-dialog-content', dialog).scrollTop = 0;
+    title.focus();
+  };
+  trigger.addEventListener('click', () => openDialog(false));
+  change.addEventListener('click', () => openDialog(true));
+  qs('#mobilePlannerNext').addEventListener('click', () => {
+    const choice = checked('mobilePlannerProperty');
+    if (!choice) return;
+    plannerScope = !choice.value && canUsePlannerOverview() ? 'all' : 'property';
+    if (choice.value && properties.some(property => property.id === choice.value)) activePlannerPropertyId = choice.value;
+    dialog.close();
+    applyFilters();
+  });
+  qs('#mobilePlannerCancel').addEventListener('click', () => dialog.close());
+  qs('#mobilePlannerClear').addEventListener('click', () => {
+    search.value = '';
+    const all = qs('[name="mobilePlannerStatus"][value=""]',dialog);
+    if (all) all.checked = true;
+    qs('#mobilePlannerFilterOptions').open = false;
+    qs('#mobilePlannerFilterOptions summary').focus();
+  });
+  qs('#mobilePlannerForm').addEventListener('submit', event => {
+    event.preventDefault();
+    if (!dialog.open || !propertyStep.hidden) return;
+    const period = checked('mobilePlannerPeriod')?.value;
+    if (!Object.hasOwn(PLANNER_PERIOD_NAMES, period)) return;
+    const periodChanged = period !== calendarView;
+    plannerViewTouchedByUser = true;
+    calendarView = period;
+    qs('#filtroTexto').value = search.value.trim();
+    const status = qs('#filtroEstado');
+    status.value = checked('mobilePlannerStatus')?.value || '';
+    status.dispatchEvent(new status.ownerDocument.defaultView.Event('m3:sync'));
+    syncFilterControls();
+    dialog.close();
+    if (periodChanged) {
+      Promise.resolve(updateCalendarPeriod({revealToday:period === 'week'})).then(() => {
+        if (mobilePlannerEnabled() && document.activeElement === document.body) trigger.focus();
+      });
+    } else {
+      applyFilters();
+      trigger.focus();
+    }
+  });
+  dialog.addEventListener('close', () => {
+    const restore = !propertyStep.hidden && !change.hidden ? change : trigger;
+    if (mobilePlannerEnabled() && !dialog.open) restore.focus({preventScroll:true});
+  });
+}
+
 function bindFilters() {
   setupPlannerFilterControls();
   const setPlannerScope = next => {
@@ -1303,7 +1432,6 @@ function bindFilters() {
     searchTimer = window.setTimeout(() => { applyFilters(); syncFilterControls(); }, 150);
   });
   qs('#filtroEstado')?.addEventListener('change', () => { applyFilters(); syncFilterControls(); });
-  qs('#filtroPropiedad')?.addEventListener('change', () => { applyFilters(); syncFilterControls(); });
   qs('#calendarToday')?.addEventListener('click', () => {
     currentMonth = new Date();
     void updateCalendarPeriod({ revealToday: true });
@@ -1352,7 +1480,8 @@ function bindFilters() {
       plannerViewTouchedByUser = true;
       calendarView = 'day';
       void updateCalendarPeriod();
-      qs('#viewDayBtn')?.focus();
+      const focus = mobilePlannerEnabled() ? qs('#mobilePlannerOpen') : qs('#viewDayBtn');
+      focus?.focus();
       return;
     }
     const deleteButton = event.target.closest('.btnDeleteReservation');
@@ -1371,7 +1500,6 @@ async function init() {
   if (isAdmin(currentProfile)) {
     document.body.classList.add('owner-notebook');
     qs('#dashboardOverview').prepend(qs('#ownerOperations'));
-    qs('label[for="filtroPropiedad"]').textContent = 'Alojamiento';
     qs('label[for="filtroTexto"]').textContent = 'Buscar por huésped o habitación';
     qs('#filtroTexto').placeholder = 'Ej.: Pérez o Habitación 2';
   }
@@ -1389,6 +1517,7 @@ async function init() {
   window.addEventListener('hashchange', handleDashboardNavigation);
   bindCommonActions();
   bindFilters();
+  bindMobilePlannerCriteria();
   bindPlannerReservationDetails();
   bindPlannerPropertyNavigation();
   applyResponsiveDefaultView();
@@ -1400,6 +1529,7 @@ async function init() {
     resizeTimer = window.setTimeout(() => {
       const isCompactPlannerNow = isSmallMobile();
       const crossedCompactBreakpoint = wasCompactPlanner !== isCompactPlannerNow;
+      if (!isCompactPlannerNow && qs('#mobilePlannerCriteria')?.open) qs('#mobilePlannerCriteria').close();
       const previousView = calendarView;
 
       applyResponsiveDefaultView();

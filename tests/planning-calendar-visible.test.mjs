@@ -80,7 +80,7 @@ test('planning shows only the selected accommodation, with arrows only for multi
   assert.match(source,/let activePlannerPropertyId = null/);
   assert.match(source,/function selectedPlannerGroup\(\)/);
   assert.match(source,/function renderPlannerPropertyNavigation\(group\)/);
-  assert.match(source,/host.hidden = plannerGroups.length < 2/);
+  assert.match(source,/host.hidden = available.length < 2/);
   assert.match(source,/data-planner-step/);
   assert.match(source,/bindPlannerPropertyNavigation\(\)/);
   assert.match(source,/const group = selectedPlannerGroup\(\)/);

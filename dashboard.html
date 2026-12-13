@@ -113,6 +113,14 @@
           <div id="dashboardCalendarContent" hidden class="card pad dashboard-calendar-card dashboard-calendar-card-fit planner-card-fit dashboard-workspace-card">
             <div class="dashboard-calendar-header compact planner-header">
               <div class="dashboard-calendar-titleblock planner-titleblock">
+                <button id="mobilePlannerOpen" class="btn-secondary" type="button" aria-haspopup="dialog" aria-controls="mobilePlannerCriteria">
+                  Vista y filtros
+                </button>
+                <p id="mobilePlannerCurrent" class="mobile-planner-current" aria-live="polite"></p>
+                <button id="mobilePlannerChangeProperty" class="mobile-planner-current mobile-planner-scope-link" type="button"
+                  aria-haspopup="dialog" aria-controls="mobilePlannerCriteria" hidden>
+                  <span id="mobilePlannerScopeName"></span><strong>Cambiar alojamiento ›</strong>
+                </button>
                 <h3 id="plannerPropertyTitle">Calendario de reservas</h3>
                 <nav id="plannerPropertyNavigation" class="calendar-property-pager" aria-label="Cambiar de alojamiento" hidden>
                   <button type="button" class="btn-ghost btn-compact" data-planner-step="-1" aria-label="Alojamiento anterior">‹</button>
@@ -147,16 +155,9 @@
             </div>
 
             <div id="plannerFilters" hidden class="is-collapsed dashboard-inline-tools planner-inline-tools">
-              <div class="field dashboard-inline-field planner-inline-field">
-                <label for="filtroPropiedad">Propiedad</label>
-                <select id="filtroPropiedad">
-                  <option value="">Todas</option>
-                </select>
-              </div>
-
               <div class="field dashboard-inline-field planner-inline-field planner-inline-search">
                 <label for="filtroTexto">Buscar</label>
-                <input id="filtroTexto" type="text" placeholder="Cliente, unidad o propiedad">
+                <input id="filtroTexto" type="text" placeholder="Huésped o habitación">
               </div>
 
               <div class="field dashboard-inline-field planner-inline-field">
@@ -213,6 +214,52 @@
     <span class="fab-dashboard-icon">＋</span>
     <span class="fab-dashboard-label">Nueva reserva</span>
   </a>
+
+  <dialog id="mobilePlannerCriteria" class="mobile-planner-criteria" aria-labelledby="mobilePlannerTitle" closedby="closerequest">
+    <form id="mobilePlannerForm">
+      <header class="mobile-planner-dialog-header">
+        <h2 id="mobilePlannerTitle" tabindex="-1">Vista y filtros</h2>
+        <button id="mobilePlannerCancel" type="button" class="m3-icon-button" aria-label="Cerrar sin aplicar">×</button>
+      </header>
+      <div class="mobile-planner-dialog-content">
+        <section id="mobilePlannerOptions">
+          <div class="mobile-planner-context">
+            <div><small>Alojamiento</small><strong id="mobilePlannerDraftName"></strong></div>
+          </div>
+          <fieldset class="mobile-planner-choicegroup">
+            <legend>¿Qué período querés ver?</legend>
+            <div class="mobile-planner-period">
+              <label><input type="radio" name="mobilePlannerPeriod" value="month"><span>Mes</span></label>
+              <label><input type="radio" name="mobilePlannerPeriod" value="week"><span>Semana</span></label>
+              <label><input type="radio" name="mobilePlannerPeriod" value="day"><span>Día</span></label>
+            </div>
+          </fieldset>
+          <details id="mobilePlannerFilterOptions" class="mobile-planner-filter-options">
+            <summary>Filtrar por huésped o estado</summary>
+            <div class="field">
+              <label for="mobilePlannerSearch">Buscar huésped o habitación</label>
+              <input id="mobilePlannerSearch" type="search" placeholder="Ej.: Pérez o Habitación 2" maxlength="120">
+            </div>
+            <fieldset class="mobile-planner-choicegroup">
+              <legend>Estado de la reserva</legend>
+              <div id="mobilePlannerStatuses" class="mobile-planner-statuses"></div>
+            </fieldset>
+            <button id="mobilePlannerClear" type="button" class="btn-ghost">Quitar filtros</button>
+          </details>
+        </section>
+        <section id="mobilePlannerPropertyStep" hidden>
+          <fieldset class="mobile-planner-choicegroup">
+            <legend>Elegí dónde mirar las reservas</legend>
+            <div id="mobilePlannerProperties" class="mobile-planner-properties"></div>
+          </fieldset>
+        </section>
+      </div>
+      <footer class="mobile-planner-dialog-footer">
+        <button id="mobilePlannerNext" type="button" class="btn" hidden>Ver calendario</button>
+        <button id="mobilePlannerApply" type="submit" class="btn">Ver calendario</button>
+      </footer>
+    </form>
+  </dialog>
 
   <script src="env.js"></script>
   <script type="module" src="js/dashboard.js"></script>

@@ -258,7 +258,7 @@ body.dashboard-page .planner-period-controls #calendarToday {
 body.dashboard-page .planner-filter-heading {display:none!important;}
 body.dashboard-page #plannerFilters {
   display:grid!important;
-  grid-template-columns:minmax(130px,175px) minmax(180px,300px) minmax(125px,170px)!important;
+  grid-template-columns:minmax(180px,300px) minmax(125px,190px)!important;
   gap:10px!important;
   justify-content:start!important;
   align-items:end!important;
