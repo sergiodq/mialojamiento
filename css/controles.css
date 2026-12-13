@@ -56,7 +56,7 @@ body :is(.form-actions,.topbar-actions,.management-list-heading) > [hidden] {
 }
 
 @media (max-width: 839px) {
-  body :is(#reservaForm,#usuarioForm,#propiedadForm,#unidadForm) > .form-actions {
+  body:not(.material-app-shell) :is(#reservaForm,#usuarioForm,#propiedadForm,#unidadForm) > .form-actions {
     display: flex !important;
     flex-wrap: wrap !important;
     box-sizing: border-box !important;
@@ -65,7 +65,7 @@ body :is(.form-actions,.topbar-actions,.management-list-heading) > [hidden] {
     max-inline-size: 100% !important;
     padding-inline: 0 !important;
   }
-  body :is(#reservaForm,#usuarioForm,#propiedadForm,#unidadForm) > .form-actions > :not([hidden]) {
+  body:not(.material-app-shell) :is(#reservaForm,#usuarioForm,#propiedadForm,#unidadForm) > .form-actions > :not([hidden]) {
     flex: 1 1 124px !important;
     inline-size: auto !important;
     min-inline-size: 0 !important;
@@ -460,7 +460,7 @@ body.owner-app .planner-reservation-detail-actions .planning-detail-cancel {
   border-color: #f0c4d0 !important;
 }
 @media (max-width: 839px) {
-  body.owner-app :is(#reservaForm,#propiedadForm,#unidadForm,#usuarioForm) > .form-actions {
+  body.owner-app:not(.material-app-shell) :is(#reservaForm,#propiedadForm,#unidadForm,#usuarioForm) > .form-actions {
     display: grid !important;
     grid-template-columns: minmax(0,1fr) minmax(0,1.6fr);
     align-items: center;
@@ -470,7 +470,7 @@ body.owner-app .planner-reservation-detail-actions .planning-detail-cancel {
     padding: 6px 0 !important;
     gap: 8px !important;
   }
-  body.owner-app :is(#reservaForm,#propiedadForm,#unidadForm,#usuarioForm) > .form-actions > :not([hidden]) {
+  body.owner-app:not(.material-app-shell) :is(#reservaForm,#propiedadForm,#unidadForm,#usuarioForm) > .form-actions > :not([hidden]) {
     display: inline-flex !important;
     justify-content: center;
     align-items: center;
@@ -480,7 +480,7 @@ body.owner-app .planner-reservation-detail-actions .planning-detail-cancel {
     font-size: .875rem !important;
   }
   body.owner-app #reservaForm > .form-actions > #reservationCancel { display: none !important; }
-  body.owner-app #reservaForm > .form-actions:not(:has(#reservationWizardBack:not([hidden]))) {
+  body.owner-app:not(.material-app-shell) #reservaForm > .form-actions:not(:has(#reservationWizardBack:not([hidden]))) {
     grid-template-columns: minmax(0,1fr);
   }
   body.owner-app #topbar .owner-back-link {

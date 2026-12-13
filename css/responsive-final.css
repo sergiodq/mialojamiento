@@ -95,7 +95,7 @@ body.reservation-page .reservation-step input[type=date] {min-width:0;max-width:
   body.reservation-page #reservaForm {gap:12px}
   body.reservation-page .reservation-steps-header {flex-wrap:nowrap!important;gap:5px!important}
   body.reservation-page .reservation-step-pill {font-size:clamp(.65rem,2.1vw,.78rem)!important;padding:10px 4px!important;white-space:nowrap}
-  body.reservation-page .reservation-form-actions {position:sticky!important;bottom:calc(var(--m3-bottom-nav-h) + env(safe-area-inset-bottom) + 8px)!important;z-index:16!important;background:#fff!important;display:flex!important;flex-wrap:wrap!important;padding:10px 0!important;gap:8px!important}
+  body.reservation-page:not(.material-app-shell) .reservation-form-actions {position:sticky!important;bottom:calc(var(--m3-bottom-nav-h) + env(safe-area-inset-bottom) + 8px)!important;z-index:16!important;background:#fff!important;display:flex!important;flex-wrap:wrap!important;padding:10px 0!important;gap:8px!important}
   body.reservation-page .reservation-form-actions>* {min-width:0;flex:1 1 0!important;padding-inline:12px!important}
   body:not(.login-page) .table-wrap:has(> table:not(.planning-board-table)) {max-width:100%}
 }
