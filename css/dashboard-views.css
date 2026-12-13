@@ -518,3 +518,31 @@ body.dashboard-page :is(.dashboard-summary-list,.owner-day-agenda) .planner-lege
 }
 body.dashboard-page .planner-legend-item::before { flex: 0 0 10px; }
 body.owner-notebook .owner-movement-list li span.is-arrival { background: #edf0f7; color: #26314b; }
+
+/* En el teléfono, el mes general usa el alto disponible sin cambiar Semana ni Día.
+   La cuadrícula incluye los espacios iniciales: 28, 29–35 y 36–42 celdas. */
+@media (max-width: 839px) {
+  #dashboardCalendarContent:has(.planning-global-days > :nth-child(28)) {
+    padding-inline: 5px !important;
+  }
+  #dashboardCalendarContent .planning-global-calendar:has(.planning-global-days > :nth-child(28)) {
+    padding-inline: 3px;
+  }
+  #dashboardCalendarContent .planning-global-days:has(> :nth-child(28)) {
+    --calendar-week-rows: 4;
+    --calendar-mobile-height: calc(100svh - 340px - env(safe-area-inset-bottom, 0px));
+    gap: 3px;
+  }
+  #dashboardCalendarContent .planning-global-weekdays:has(+ .planning-global-days > :nth-child(28)) {
+    gap: 3px;
+  }
+  #dashboardCalendarContent .planning-global-days:has(> :nth-child(29)) {
+    --calendar-week-rows: 5;
+  }
+  #dashboardCalendarContent .planning-global-days:has(> :nth-child(36)) {
+    --calendar-week-rows: 6;
+  }
+  #dashboardCalendarContent .planning-global-days:has(> :nth-child(28)) .planning-global-day-link {
+    min-block-size: clamp(46px, calc(var(--calendar-mobile-height) / var(--calendar-week-rows) - 3px), 92px);
+  }
+}
