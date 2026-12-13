@@ -278,16 +278,6 @@
   outline: 2px solid #a90d3c;
   outline-offset: 3px;
 }
-@media (max-width: 599px) {
-  #propiedadForm > .form-actions,
-  #unidadForm > .form-actions,
-  #usuarioForm > .form-actions {
-    position: sticky;
-    bottom: calc(var(--m3-bottom-nav-h) + env(safe-area-inset-bottom));
-    z-index: 3;
-    background: var(--m3-surface, #fff);
-  }
-}
 
 .reservation-wizard-status.sr-only {
   position: absolute;

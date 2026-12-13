@@ -26,10 +26,10 @@ body:not(.login-page) .title-block h2 {color:var(--ux-ink)!important;font-weight
 body:not(.login-page) .title-block p {font-size:.84rem!important}
 body:not(.login-page) .card {background:#fff!important;border:1px solid #edf0f6!important;border-radius:22px!important;box-shadow:var(--m3-elevation-2)!important}
 body:not(.login-page) .card.pad {padding:clamp(16px,2vw,26px)!important}
-body:not(.login-page) .btn,
-body:not(.login-page) button[type=submit].btn,
-body:not(.login-page) .m3-fab,
-body.dashboard-page .fab-dashboard {background:linear-gradient(120deg,#c81246,#b8391c)!important;color:#fff!important;border:0!important;box-shadow:0 7px 20px #ff385c30!important;font-weight:750!important}
+body:not(.login-page,.material-app-shell) .btn,
+body:not(.login-page,.material-app-shell) button[type=submit].btn,
+body:not(.login-page,.material-app-shell) .m3-fab,
+body.dashboard-page:not(.material-app-shell) .fab-dashboard {background:linear-gradient(120deg,#c81246,#b8391c)!important;color:#fff!important;border:0!important;box-shadow:0 7px 20px #ff385c30!important;font-weight:750!important}
 body:not(.login-page) .btn:hover,
 body:not(.login-page) button[type=submit].btn:hover {filter:brightness(1.03);transform:translateY(-1px)}
 body:not(.login-page) .btn-ghost,
@@ -146,7 +146,7 @@ body.login-page .auth-tab.active {color:#c9284b!important}
   body.reservation-page .reservation-step-pill.is-done {background:#d9f7ef;color:#007d6e}
   body.reservation-page .reservation-step-title {margin:14px 0 14px;color:#29304c;font-size:1rem}
   body.reservation-page .reservation-step .form-grid {display:grid}
-  body.reservation-page .reservation-form-actions {position:sticky;bottom:calc(var(--m3-bottom-nav-h) + env(safe-area-inset-bottom) + 6px);z-index:15;display:flex!important;gap:8px!important;padding:10px 0;box-shadow:0 -8px 18px #fff!important}
+  body.reservation-page:not(.material-app-shell) .reservation-form-actions {position:sticky;bottom:calc(var(--m3-bottom-nav-h) + env(safe-area-inset-bottom) + 6px);z-index:15;display:flex!important;gap:8px!important;padding:10px 0;box-shadow:0 -8px 18px #fff!important}
   body.reservation-page .reservation-form-actions > * {flex:1 1 0;min-width:0!important}
   body.reservation-page .reservation-form-actions .btn {white-space:normal}
   body.reservation-page #reservationWizardBack[hidden],

@@ -14,6 +14,10 @@ body.material-app-shell {
   --dp-mat-error: #a62129;
   --dp-mat-error-fill: #ffeaec;
   --dp-mat-focus: #851538;
+  --dp-mat-button-shape: 999px;
+  --dp-mat-control-height: 48px;
+  --dp-mat-disabled-fill: #ece7ed;
+  --dp-mat-disabled-ink: #635966;
   --dp-focus: var(--dp-mat-focus);
   --dp-control-size: 48px;
   --dp-control-radius: 14px;
@@ -65,7 +69,7 @@ body.material-app-shell :is(.btn,.btn-secondary,.btn-ghost,.btn-soft,.btn-login-
   box-shadow: none !important;
   font-weight: 700;
 }
-body.material-app-shell :is(.btn,.btn-login-main):not(.btn-ghost,.btn-soft,.btn-secondary,.btn-danger) {
+body.material-app-shell :is(.btn,.btn-login-main,.m3-fab,.fab-dashboard):not(.btn-ghost,.btn-soft,.btn-secondary,.btn-danger) {
   background: var(--dp-mat-primary) !important;
   color: var(--dp-mat-on-primary) !important;
   border: 1px solid transparent !important;
@@ -107,6 +111,118 @@ body.material-app-shell :is(button,a,input,textarea,summary):focus-visible {
   outline-offset: 2px;
 }
 body.material-app-shell :is(.is-invalid,[aria-invalid="true"]) { border-color: var(--dp-mat-error) !important; }
+/* Acciones de formulario: el alto lo define el control, nunca un flex-basis vertical.
+   Una sola distribución para todos los roles; no se superponen a los campos. */
+body.material-app-shell :is(#propiedadForm,#unidadForm,#usuarioForm,#reservaForm) > .form-actions:not([hidden]) {
+  display: flex !important;
+  position: static !important;
+  inset: auto !important;
+  align-items: start !important;
+  justify-content: flex-end !important;
+  flex-flow: row wrap !important;
+  align-content: start !important;
+  gap: 8px !important;
+  height: auto !important;
+  block-size: auto !important;
+  min-block-size: 0 !important;
+  inline-size: 100% !important;
+  margin: 4px 0 0 !important;
+  padding: 12px 0 2px !important;
+  border-block-start: 1px solid var(--dp-mat-edge);
+  background: transparent !important;
+  box-shadow: none !important;
+}
+body.material-app-shell :is(#propiedadForm,#unidadForm,#usuarioForm,#reservaForm) > .form-actions > :is(button,a):not([hidden]) {
+  appearance: none;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 auto !important;
+  box-sizing: border-box;
+  width: auto !important;
+  inline-size: auto !important;
+  min-inline-size: 0 !important;
+  height: auto !important;
+  min-block-size: var(--dp-mat-control-height) !important;
+  margin: 0 !important;
+  padding: 8px 14px !important;
+  border-radius: var(--dp-mat-button-shape) !important;
+  background-image: none !important;
+  white-space: normal !important;
+  text-align: center;
+  font-size: .875rem !important;
+  font-weight: 700;
+  line-height: 1.25;
+  transform: none !important;
+  scroll-margin-block-end: calc(var(--m3-bottom-nav-h, 72px) + env(safe-area-inset-bottom, 0px) + 12px);
+}
+@media (max-width: 839px) {
+  body.material-app-shell :is(#propiedadForm,#unidadForm,#usuarioForm,#reservaForm) > .form-actions:not([hidden]) {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 112px), 1fr));
+  }
+  body.material-app-shell :is(#propiedadForm,#unidadForm,#usuarioForm,#reservaForm) > .form-actions > :is(button,a):not([hidden]) {
+    width: 100% !important;
+    inline-size: 100% !important;
+    padding-inline: 8px !important;
+  }
+}
+body.material-app-shell :is(.btn,.btn-ghost,.btn-secondary,.btn-soft,.btn-login-main,.m3-fab,.fab-dashboard):disabled,
+body.material-app-shell :is(#propiedadForm,#unidadForm,#usuarioForm,#reservaForm) > .form-actions > button:disabled {
+  background: var(--dp-mat-disabled-fill) !important;
+  color: var(--dp-mat-disabled-ink) !important;
+  border-color: transparent !important;
+  opacity: 1 !important;
+  box-shadow: none !important;
+  cursor: not-allowed;
+}
+body.material-app-shell :is(.management-deactivate,.management-reactivate,.btn-danger):not(.property-sheet-action) {
+  appearance: none;
+  border: 1px solid transparent !important;
+  min-block-size: var(--dp-mat-control-height) !important;
+  padding: 6px 12px;
+  border-radius: var(--dp-mat-button-shape) !important;
+  box-shadow: none !important;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+}
+body.material-app-shell :is(.management-deactivate,.btn-danger):not(.property-sheet-action) {
+  background: var(--dp-mat-error-fill) !important;
+  color: var(--dp-mat-error) !important;
+}
+body.material-app-shell .management-reactivate:not(.property-sheet-action) {
+  background: var(--dp-mat-tonal) !important;
+  color: var(--dp-mat-on-tonal) !important;
+}
+
+/* El indicador nativo de apertura no debe variar por navegador o fuente de emojis. */
+body.material-app-shell details:not(.compact-property-options) > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+  min-block-size: var(--dp-mat-control-height);
+  cursor: pointer;
+}
+body.material-app-shell details:not(.compact-property-options) > summary::marker { content: ''; }
+body.material-app-shell details:not(.compact-property-options) > summary::-webkit-details-marker { display: none; }
+body.material-app-shell details:not(.compact-property-options) > summary::after {
+  content: '';
+  display: block;
+  inline-size: 8px;
+  block-size: 8px;
+  border-inline-end: 2px solid currentColor;
+  border-block-end: 2px solid currentColor;
+  margin-inline-start: auto;
+  margin-inline-end: 4px;
+  align-self: center;
+  flex: 0 0 8px;
+  transform: translateY(-2px) rotate(45deg);
+}
+body.material-app-shell details[open]:not(.compact-property-options) > summary::after {
+  transform: translateY(2px) rotate(225deg);
+}
 body.material-app-shell .m3-select-panel {
   background: var(--dp-mat-container);
   border: 1px solid var(--dp-mat-edge);
@@ -921,8 +1037,6 @@ body.material-app-shell #dashboardCalendarContent .planner-titleblock:has(#plann
     border-radius: 999px;
     color: var(--dp-mat-primary);
   }
-  body.material-app-shell .inventory-row-more summary::after { content: '▾'; }
-  body.material-app-shell .inventory-row-more[open] summary::after { content: '▴'; }
 
   body.material-app-shell:is(.reservation-page,.user-form-page) .page-frame > .section {
     margin-block-start: 2px !important;

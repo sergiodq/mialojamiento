@@ -15,3 +15,14 @@ test('las nueve pantallas cargan los controles y la app agrega su tema final', a
     }finally{dom.window.close();}
   }
 });
+
+test('the shared Material form actions override the old vertically expanding sticky bars', async () => {
+  const shell = await file('css/material-app-shell.css');
+  const target = ':is(#propiedadForm,#unidadForm,#usuarioForm,#reservaForm) > .form-actions';
+  assert.ok(shell.includes(target));
+  const rules = shell.split(target).slice(1).map(part=>part.slice(0,part.indexOf('}')));
+  assert.ok(rules.some(rule=>/position:\s*static\s*!important/.test(rule) && /flex-flow:\s*row wrap/.test(rule)));
+  assert.ok(rules.some(rule=>/min-block-size:\s*var\(--dp-mat-control-height\)/.test(rule) && /background-image:\s*none/.test(rule)));
+  assert.match(await file('css/controles.css'), /body:not\(\.material-app-shell\) :is\(#reservaForm,#usuarioForm,#propiedadForm,#unidadForm\) > \.form-actions/);
+  assert.doesNotMatch(await file('css/mobile-audit.css'), /#propiedadForm > \.form-actions,[\s\S]*?\{\s*position:\s*sticky/);
+});
