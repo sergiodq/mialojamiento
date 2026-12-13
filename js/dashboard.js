@@ -169,9 +169,12 @@ function configureDashboardMode() {
     if (link.dataset.dashboardView === dashboardView) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
+  const title = qs('#topbar .title-block h2');
+  if (title) title.textContent = calendar ? (owner ? 'Reservas' : 'Calendario') : dashboardView === 'actividad' ? 'Actividad' : 'Inicio';
+  const activityShortcut = qs('#mobileDashboardActivity');
+  if (dashboardView === 'actividad') activityShortcut?.setAttribute('aria-current', 'page');
+  else activityShortcut?.removeAttribute('aria-current');
   if (owner) {
-    const title = qs('#topbar .title-block h2');
-    if (title) title.textContent = calendar ? 'Reservas' : 'Inicio';
     const sidebarKey = calendar ? 'reservas' : 'dashboard';
     for (const link of document.querySelectorAll('#sidebar :is([data-nav-key="dashboard"], [data-nav-key="reservas"])')) {
       const active = link.dataset.navKey === sidebarKey;
@@ -598,7 +601,7 @@ function renderMobileMonth(group, dates) {
       data-planner-day="${iso}" ${iso === today ? 'aria-current="date"' : ''}
       aria-label="${escapeHtml(longDate.format(date))}, ${countLabel}. Ver día">
       <span aria-hidden="true">${date.getDate()}</span>
-      <small aria-hidden="true">${count ? count + ' ocup.' : '·'}</small>
+      <small aria-hidden="true">${count || ''}</small>
     </button>`;
   }).join('');
   return `<div class="planning-mobile-month">
@@ -722,10 +725,10 @@ function renderGlobalPlanner(range) {
     const iso = dateToISO(date);
     const items = perDay(date);
     const summary = `${items.length} ${items.length === 1 ? 'reserva' : 'reservas'}`;
-    return `<div class="planning-global-date${iso === today ? ' is-today' : ''}">
+    return `<div class="planning-global-date${items.length ? ' has-bookings' : ''}${iso === today ? ' is-today' : ''}">
       <button type="button" class="planning-global-day-link" data-planner-day="${iso}" ${iso === today ? 'aria-current="date"' : ''}
         aria-label="${escapeHtml(`${formatLong.format(date)}, ${summary}. Ver día`)}">
-        <strong>${date.getDate()}</strong><small class="planning-global-count-long">${items.length ? summary : '·'}</small><small class="planning-global-count-short">${items.length || '·'}</small>
+        <strong>${date.getDate()}</strong><small class="planning-global-count-long">${items.length ? summary : '·'}</small><small class="planning-global-count-short">${items.length || ''}</small>
       </button>
       <div class="planning-global-booking-preview">${items.slice(0, 2).map(renderGlobalBooking).join('')}
         ${items.length > 2 ? `<button type="button" class="planning-global-more" data-planner-day="${iso}" aria-label="Ver las ${items.length} reservas del ${escapeHtml(formatLong.format(date))}">+${items.length - 2} más</button>` : ''}
@@ -733,7 +736,7 @@ function renderGlobalPlanner(range) {
     </div>`;
   }).join('');
   return `<section class="planning-global-calendar" aria-label="${plannerOverviewTitle()}">
-    <p class="planning-global-hint"><strong>${visible.length} ${visible.length === 1 ? 'reserva en el período' : 'reservas en el período'}</strong> · Elegí una fecha para verlas todas.</p>
+    <p class="planning-global-hint"><strong>${visible.length} ${visible.length === 1 ? 'reserva en el período' : 'reservas en el período'}</strong> <span>· Tocá un día para ver sus reservas.</span></p>
     <div class="planning-global-weekdays" aria-hidden="true">
       ${['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map(day => `<span>${day}</span>`).join('')}
     </div>
@@ -1508,7 +1511,7 @@ async function init() {
     title: 'Panel de reservas',
     subtitle: '',
     actionsHtml: `
-      ${isSuperadmin(currentProfile) ? '<a class="btn-ghost" href="fotos_directorio.html">Fotos del directorio</a>' : ''}
+      ${isSuperadmin(currentProfile) ? '<a class="btn-ghost dashboard-directory-photos" href="fotos_directorio.html">Fotos del directorio</a><a id="mobileDashboardActivity" class="btn-ghost" href="#actividad">Actividad</a>' : ''}
       <a id="quickNuevaReserva" hidden class="btn btn-compact topbar-dashboard-cta" href="nueva_reserva.html">Nueva reserva</a>
     `
   });

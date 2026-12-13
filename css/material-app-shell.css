@@ -662,3 +662,287 @@ body.material-app-shell #dashboardCalendarContent .planner-titleblock:has(#plann
 .user-detail-account { margin-block-start: 16px; padding-block-start: 12px; border-block-start: 1px solid var(--dp-mat-edge); }
 #mobileUserActions :is(button,a) { min-block-size: 48px !important; }
 #mobileUserFeedback { margin: 8px 0 0; font-size: .9rem; }
+
+/* Panel móvil: una cabecera, un dato por fila y acciones secundarias aparte. */
+:is(.mobile-inventory-meta,.mobile-unit-readonly,#mobilePropertyFilters,#mobileDashboardActivity) {
+  display: none !important;
+}
+@media (max-width: 839px) {
+  body.material-app-shell:is(.properties-page,.units-page,.user-form-page,.reservation-page,.dashboard-page) #topbar:has(.m3-account-button) {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    min-block-size: 0 !important;
+    padding-block: 4px 6px !important;
+    margin-block-end: 4px !important;
+    gap: 6px !important;
+  }
+  body.material-app-shell:is(.properties-page,.units-page,.user-form-page,.reservation-page,.dashboard-page) #topbar:has(.m3-account-button) .topbar-leading {
+    flex: 1 1 auto !important;
+    min-inline-size: 0;
+  }
+  body.material-app-shell:is(.properties-page,.units-page,.user-form-page,.reservation-page,.dashboard-page) #topbar:has(.m3-account-button) .title-block h2 {
+    font-size: clamp(1.12rem,5vw,1.48rem) !important;
+    overflow-wrap: anywhere;
+  }
+  body.material-app-shell:is(.properties-page,.units-page,.user-form-page,.reservation-page,.dashboard-page) #topbar:has(.m3-account-button) .title-block p {
+    display: none !important;
+  }
+  body.material-app-shell:is(.properties-page,.units-page,.user-form-page,.reservation-page,.dashboard-page) #topbar:has(.m3-account-button) .topbar-actions {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    margin-inline-start: auto !important;
+    gap: 0 !important;
+  }
+  body.material-app-shell:is(.properties-page,.units-page,.user-form-page,.reservation-page,.dashboard-page) #topbar .m3-account-button {
+    order: 3;
+    justify-content: center;
+    width: auto !important;
+    min-inline-size: 48px !important;
+    margin: 0 !important;
+    border-radius: 999px !important;
+    padding: 0 8px !important;
+    font-size: .76rem !important;
+  }
+  body.material-app-shell:is(.properties-page,.units-page,.user-form-page,.reservation-page,.dashboard-page) #topbar .m3-account-button .m3-icon { display: none; }
+  body.material-app-shell:is(.properties-page,.units-page,.user-form-page,.reservation-page,.dashboard-page) #topbar .topbar-actions a:not([hidden]) {
+    min-inline-size: 0 !important;
+    width: auto !important;
+    padding-inline: 8px !important;
+    font-size: .78rem !important;
+    text-align: center;
+    overflow-wrap: normal;
+    white-space: normal;
+  }
+  body.properties-page:has(.m3-bottom-nav a[data-m3-label="Inicio"]) #topbar .inventory-home-link,
+  body.units-page #topbar:has(.m3-account-button) .owner-room-booking-link,
+  body.dashboard-page #topbar:has(.m3-account-button) .dashboard-directory-photos {
+    display: none !important;
+  }
+  body.dashboard-page:has(.m3-bottom-nav a[data-m3-label="Inicio"]):has(.m3-bottom-nav a[data-m3-label="Calendario"])
+    #topbar:has(.m3-account-button) .topbar-actions:has(#mobileDashboardActivity:not([aria-current="page"])) {
+    display: inline-flex !important;
+  }
+  body.dashboard-page:has(.m3-bottom-nav a[data-m3-label="Inicio"]):has(.m3-bottom-nav a[data-m3-label="Calendario"])
+    #topbar:has(.m3-account-button) #mobileDashboardActivity:not([aria-current="page"]) {
+    display: inline-flex !important;
+  }
+  body.dashboard-page:has(.m3-bottom-nav a[data-m3-label="Inicio"]):has(.m3-bottom-nav a[data-m3-label="Calendario"]):has(#mobileDashboardActivity):has(#topbar .m3-account-button)
+    #dashboardViews:not([hidden]) {
+    display: none !important;
+  }
+  body.dashboard-page:has(.m3-bottom-nav a[data-m3-label="Reservas"]) #ownerOperations .owner-daily-actions a[href="#reservas"] {
+    display: none !important;
+  }
+  body.dashboard-page :is(#dashboardOverview,#regularDashboardSection,#superadminSummarySection):not([hidden]) {
+    margin-block-start: 4px !important;
+  }
+  body.dashboard-page #dashboardOverviewTitle { font-size: clamp(1.1rem,4.9vw,1.4rem); }
+  body.dashboard-page #dashboardOverviewDetails .property-summary-card {
+    gap: 4px !important;
+    padding: 9px 12px !important;
+  }
+  body.dashboard-page #dashboardOverviewDetails .property-summary-card:has(p) > .property-summary-status {
+    display: none !important;
+  }
+  body.dashboard-page #dashboardOverviewDetails .property-summary-card :is(strong,p) { margin: 0 !important; }
+  body.dashboard-page #dashboardOverviewDetails #dashboardPropertiesTitle { font-size: 1.05rem; }
+  body.dashboard-page #dashboardOverviewDetails .property-summary-grid { gap: 6px !important; }
+  body.material-app-shell.dashboard-page #dashboardCalendarContent[data-mobile-flow="ready"] .planner-header {
+    margin-block: 0 3px !important;
+    padding-block: 2px !important;
+  }
+  body.material-app-shell.dashboard-page #dashboardCalendarContent[data-mobile-flow="ready"] .mobile-planner-scope-link:not([hidden]) {
+    margin-block-start: 0;
+  }
+  body.material-app-shell.dashboard-page #dashboardCalendarContent .planning-global-hint {
+    margin-block: 2px 7px !important;
+    font-size: .79rem !important;
+  }
+  body.material-app-shell.dashboard-page #dashboardCalendarContent .planning-global-hint span {
+    display: none;
+  }
+  body.material-app-shell.dashboard-page #dashboardCalendarContent .planning-global-days:has(> :nth-child(28)) .planning-global-day-link {
+    min-block-size: clamp(46px,calc((100svh - 405px - env(safe-area-inset-bottom,0px)) / var(--calendar-week-rows) - 3px),64px);
+  }
+  body.dashboard-page #dashboardCalendarContent :is(.planning-global-date.has-bookings .planning-global-count-short,.planning-mobile-month-day.has-occupancy small) {
+    display: grid;
+    place-items: center;
+    min-inline-size: 20px;
+    min-block-size: 17px;
+    padding-inline: 2px;
+    border-radius: 999px;
+    background: var(--dp-mat-tonal);
+    color: var(--dp-mat-on-tonal);
+    line-height: 1;
+    font-weight: 700;
+  }
+  body.material-app-shell:is(.properties-page,.units-page) .management-list {
+    padding: 8px !important;
+    margin-block-start: 2px !important;
+  }
+  body.material-app-shell:is(.properties-page,.units-page) .management-list-heading {
+    justify-content: flex-start !important;
+    margin: 0 0 6px !important;
+    gap: 0 !important;
+  }
+  body.material-app-shell:is(.properties-page,.units-page) .management-list-heading > div {
+    position: absolute !important;
+    inline-size: 1px !important;
+    block-size: 1px !important;
+    overflow: hidden !important;
+    clip-path: inset(50%);
+  }
+  body.material-app-shell:is(.properties-page,.units-page) .management-list-heading > .btn:not([hidden]) {
+    width: auto !important;
+    max-width: 100% !important;
+    padding: 6px 14px !important;
+    margin: 0 !important;
+  }
+  body.material-app-shell.units-page .management-property-context { display: none !important; }
+  body.material-app-shell.properties-page #propertyList > .toolbar {
+    display: grid !important;
+    grid-template-columns: minmax(0,1fr) auto;
+    align-items: end !important;
+    margin: 3px 0 0 !important;
+    padding: 0 !important;
+    gap: 8px !important;
+  }
+  body.material-app-shell.properties-page #propertyList > .toolbar .field {
+    margin: 0 !important;
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+  body.material-app-shell.properties-page #filtroPropiedad {
+    min-block-size: 48px !important;
+    font-size: 16px !important;
+  }
+  body.material-app-shell.properties-page #mobilePropertyFilters {
+    display: inline-flex !important;
+    align-items: center;
+    min-block-size: 48px !important;
+    padding-inline: 10px !important;
+    font-size: .85rem !important;
+  }
+  body.material-app-shell.properties-page #propertyFilterOptions { display: none !important; }
+  body.material-app-shell.properties-page #mobilePropertyFilters[aria-expanded="true"] + #propertyFilterOptions {
+    display: flex !important;
+    grid-column: 1 / -1;
+    min-block-size: 48px !important;
+    margin: 0 !important;
+  }
+  body.material-app-shell:is(.properties-page,.units-page) .management-list-count {
+    margin: 6px 2px !important;
+  }
+  body.material-app-shell:is(.properties-page,.units-page) .management-list .table-wrap {
+    margin-block-start: 8px !important;
+    border: none !important;
+    border-radius: 0 !important;
+    background: none !important;
+  }
+  body.material-app-shell :is(#propiedadesBody,#unidadesBody) tr {
+    display: grid !important;
+    grid-template-columns: minmax(0,1fr) auto;
+    gap: 4px 6px !important;
+    padding: 9px 5px !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-block-start: 1px solid var(--dp-mat-edge) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    align-items: start;
+  }
+  body.material-app-shell :is(#propiedadesBody,#unidadesBody) td:not(.table-empty,[data-label="Propiedad"],[data-label="Nombre"],[data-label="Estado"],[data-label="Acciones"]) {
+    display: none !important;
+  }
+  body.material-app-shell :is(#propiedadesBody,#unidadesBody) td {
+    padding: 0 !important;
+    min-inline-size: 0;
+    min-block-size: 0 !important;
+    border: 0 !important;
+    display: block !important;
+    overflow-wrap: anywhere;
+  }
+  body.material-app-shell :is(#propiedadesBody,#unidadesBody) td::before { display: none !important; }
+  body.material-app-shell :is(#propiedadesBody,#unidadesBody) td :is(.table-cell-content,.mobile-inventory-meta) {
+    display: block !important;
+    max-inline-size: 100%;
+    text-align: start;
+  }
+  body.material-app-shell :is(#propiedadesBody,#unidadesBody) :is(.mobile-inventory-meta,.mobile-unit-readonly) {
+    color: var(--dp-mat-variant);
+    line-height: 1.35;
+    font-size: .8rem;
+    margin-block-start: 3px;
+  }
+  body.material-app-shell #unidadesBody .mobile-unit-readonly { display: block !important; }
+  body.material-app-shell #unidadesBody .mobile-unit-readonly summary {
+    display: flex;
+    align-items: center;
+    min-block-size: 48px;
+    cursor: pointer;
+  }
+  body.material-app-shell #propiedadesBody .inventory-internal-id { display: none !important; }
+  body.material-app-shell :is(#propiedadesBody,#unidadesBody) :is(td.table-empty,td[data-label="Acciones"]) {
+    grid-column: 1 / -1;
+    text-align: start;
+  }
+  body.material-app-shell #unidadesBody tr:has(.mobile-unit-readonly) td[data-label="Acciones"] { display: none !important; }
+  body.material-app-shell :is(#propiedadesBody,#unidadesBody) .table-actions {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    justify-content: flex-start !important;
+    align-items: center !important;
+    gap: 4px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  body.material-app-shell :is(#propiedadesBody,#unidadesBody) .table-actions > * {
+    flex: 0 1 auto !important;
+    width: auto !important;
+    max-inline-size: 100%;
+    margin: 0 !important;
+  }
+  body.material-app-shell :is(#propiedadesBody,#unidadesBody) .table-actions :is(a,button,summary) {
+    min-block-size: 48px !important;
+    padding-inline: 10px !important;
+    font-size: .79rem !important;
+  }
+  body.material-app-shell .inventory-row-more[open] {
+    flex: 1 0 100% !important;
+  }
+  body.material-app-shell .inventory-row-more summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    border-radius: 999px;
+    color: var(--dp-mat-primary);
+  }
+  body.material-app-shell .inventory-row-more summary::after { content: '▾'; }
+  body.material-app-shell .inventory-row-more[open] summary::after { content: '▴'; }
+
+  body.material-app-shell:is(.reservation-page,.user-form-page) .page-frame > .section {
+    margin-block-start: 2px !important;
+  }
+  body.material-app-shell.reservation-page .reservation-primary-card:has(.reservation-step-pill[aria-current="step"])
+    .reservation-form-heading {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  body.material-app-shell.user-form-page #usuarioForm > .field:not([hidden]) { min-inline-size: 0; }
+  body.material-app-shell.user-form-page #userActivation { overflow-wrap: anywhere; }
+  body.material-app-shell.login-page .login-premium-card {
+    padding: clamp(12px,4vw,24px) !important;
+  }
+  body.material-app-shell.login-page .auth-forgot {
+    align-self: flex-start;
+    min-block-size: 48px;
+  }
+  body.material-app-shell.login-page .auth-pane input { font-size: 16px !important; }
+}

@@ -37,10 +37,11 @@
             <div class="toolbar">
               <div class="field" style="flex:1 1 280px;">
                 <label for="filtroPropiedad">Buscar</label>
-                <input id="filtroPropiedad" type="text" placeholder="Nombre, código, ciudad, tipo...">
+                <input id="filtroPropiedad" type="search" placeholder="Nombre o ciudad">
               </div>
 
-              <label class="checkbox-chip" style="margin-top:28px;">
+              <button type="button" class="btn-secondary" id="mobilePropertyFilters" aria-expanded="false" aria-controls="propertyFilterOptions">Filtros</button>
+              <label class="checkbox-chip" id="propertyFilterOptions" style="margin-top:28px;">
                 <input id="verInactivas" type="checkbox">
                 <span>Ver inactivas</span>
               </label>

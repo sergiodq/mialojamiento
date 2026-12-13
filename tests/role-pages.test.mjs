@@ -821,3 +821,33 @@ test('mobile users list separates scannable rows from the read-only support deta
     assert.equal(filters.getAttribute('aria-expanded'), 'false');
   } finally { dom.window.close(); }
 });
+
+test('mobile inventory rows summarize the lodging and room without exposing raw IDs in the summary', async () => {
+  const dom = await openPage('propiedades.html','propiedades.js','',support,{mobile:true});
+  try {
+    const doc = dom.window.document;
+    const summary = doc.querySelector('#propiedadesBody .mobile-inventory-meta');
+    assert.ok(summary);
+    assert.doesNotMatch(summary.textContent,/pa|—/);
+    assert.equal(doc.querySelector('#propertyFilterOptions').querySelector('#verInactivas').checked,false);
+    const toggle = doc.querySelector('#mobilePropertyFilters');
+    toggle.click();
+    assert.equal(toggle.getAttribute('aria-expanded'),'true');
+    assert.ok(doc.querySelector('#propiedadesBody a[href="unidades.html?propiedad=pa"]'));
+  } finally {dom.window.close();}
+  const unitDom = await openPage('unidades.html','unidades.js','?propiedad=pa',support,{mobile:true});
+  try {
+    assert.match(unitDom.window.document.querySelector('#unidadesBody .mobile-inventory-meta').textContent,/2 personas/);
+    assert.equal(unitDom.window.document.querySelector('#unidadesBody .btnEditUnit'),null);
+  } finally {unitDom.window.close();}
+});
+
+test('global mobile calendar reflects the current screen in its title and keeps activity within reach', async () => {
+  const dom = await openPage('dashboard.html','dashboard.js','#calendario',{...support,rol:'superadmin'},{mobile:true});
+  try {
+    const doc = dom.window.document;
+    assert.equal(doc.querySelector('#topbar h2').textContent,'Calendario');
+    assert.equal(doc.querySelector('#mobileDashboardActivity').getAttribute('href'),'#actividad');
+    assert.ok(doc.querySelector('.planning-global-day-link'));
+  } finally {dom.window.close();}
+});

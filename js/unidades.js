@@ -139,7 +139,7 @@ function renderUnits() {
   if (!units.length) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="8" class="table-empty">Todavía no cargaste unidades para esta propiedad.</td>
+        <td colspan="${owner ? 7 : 8}" class="table-empty">Todavía no hay habitaciones en este alojamiento.</td>
       </tr>
     `;
     return;
@@ -149,7 +149,9 @@ function renderUnits() {
     .map((unit) => `
       <tr>
         ${owner ? '' : `<td data-label="Código"><strong>${escapeHtml(unit.codigo || '—')}</strong></td>`}
-        <td data-label="Nombre"><strong>${escapeHtml(unit.nombre || '—')}</strong></td>
+        <td data-label="Nombre"><strong>${escapeHtml(unit.nombre || '—')}</strong>
+          <small class="mobile-inventory-meta">${escapeHtml([unit.tipo_unidad, unit.capacidad_max ? unit.capacidad_max + (unit.capacidad_max === 1 ? ' persona' : ' personas') : ''].filter(Boolean).join(' · '))}</small>
+          ${!canManageProperties(currentProfile) ? `<details class="mobile-unit-readonly"><summary>Ver detalles</summary><span>Código: ${escapeHtml(unit.codigo || '—')} · Adultos: ${unit.capacidad_adultos || 0} · Niños: ${unit.capacidad_ninos || 0}</span></details>` : ''}</td>
         <td data-label="Tipo">${escapeHtml(unit.tipo_unidad || '—')}</td>
         <td data-label="Cap. máx">${unit.capacidad_max || 0}</td>
         <td data-label="Adultos">${unit.capacidad_adultos || 0}</td>
@@ -158,10 +160,10 @@ function renderUnits() {
         <td data-label="Acciones">
           <div class="table-actions">
             ${canManageProperties(currentProfile) ? `<button class="btn-secondary btnEditUnit" data-id="${escapeHtml(unit.id)}">Editar</button>
-            ${owner ? '<details class="owner-row-more"><summary>Más opciones</summary>' : ''}
+            <details class="owner-row-more inventory-row-more"><summary>Más opciones</summary>
             ${unit.activa
               ? `<button type="button" class="btnDeleteUnit management-deactivate" data-id="${escapeHtml(unit.id)}">Desactivar</button>`
-              : `<button type="button" class="btnReactivateUnit management-reactivate" data-id="${escapeHtml(unit.id)}">Reactivar</button>`}${owner ? '</details>' : ''}` : 'Solo consulta'}
+              : `<button type="button" class="btnReactivateUnit management-reactivate" data-id="${escapeHtml(unit.id)}">Reactivar</button>`}</details>` : 'Solo consulta'}
           </div>
         </td>
       </tr>
@@ -327,11 +329,11 @@ async function init() {
     qs('label[for="capacidad_ninos"]').textContent = 'Niños como máximo';
   }
   renderTopbar({
-    title: `Habitaciones · ${owner ? currentProperty.nombre : escapeHtml(currentProperty.nombre)}`,
+    title: `Habitaciones · ${currentProperty.nombre}`,
     subtitle: owner ? '' : 'Consultá, editá o cambiá el estado de las habitaciones.',
     actionsHtml: `
-      <a class="btn-ghost ${owner ? 'owner-back-link' : ''}" href="propiedades.html">${owner ? '‹ Alojamientos' : 'Volver a propiedades'}</a>
-      ${canCreateReservations(currentProfile) ? `<a class="btn-secondary ${owner ? 'owner-room-booking-link' : ''}" href="nueva_reserva.html?propiedad=${encodeURIComponent(currentProperty.id)}">${owner ? 'Anotar una reserva acá' : 'Reservar en esta propiedad'}</a>` : ''}
+      <a class="btn-ghost owner-back-link" href="propiedades.html">‹ Alojamientos</a>
+      ${canCreateReservations(currentProfile) ? `<a class="btn-secondary owner-room-booking-link" href="nueva_reserva.html?propiedad=${encodeURIComponent(currentProperty.id)}">${owner ? 'Anotar una reserva acá' : 'Reservar en esta propiedad'}</a>` : ''}
     `
   });
 
