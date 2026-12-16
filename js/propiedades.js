@@ -607,7 +607,7 @@ async function init() {
 
   qs('#propiedadForm')?.addEventListener('submit', saveProperty);
   qs('#btnCancelarEdicionPropiedad')?.addEventListener('click', () => {
-    if (!draftGuard?.confirmLeave()) return;
+    if (draftGuard?.dirty() && !window.confirm('Tenés cambios sin guardar. ¿Querés descartarlos y volver al listado?')) return;
     resetForm({discardDraft: true});
   });
   qs('[name="recepcion_24h"]')?.addEventListener('change', toggleReceptionHours);
