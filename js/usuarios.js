@@ -17,7 +17,7 @@ import {
   qs,
   showToast
 } from './app-helpers.js';
-import { logoutUser } from './auth.js';
+import { logoutUser, sendReset } from './auth.js';
 
 let currentProfile = null;
 let users = [];
@@ -61,14 +61,21 @@ function userActions(user, { mobile = false } = {}) {
   const edit = `<a class="btn-secondary" href="nuevo_usuario.html?id=${encodeURIComponent(user.id)}">Editar</a>`;
   const copy = owner && user.activo && !user.eliminado && !user.uid && user.estado_registro === 'pendiente_auth'
     ? '<button type="button" class="btn-ghost owner-copy-activation">Copiar enlace de activación</button>' : '';
+  // El administrador nunca puede ver ni asignar la contraseña existente:
+  // únicamente solicitar que Firebase envíe un enlace de recuperación.
+  const recovery = user.activo && !user.eliminado && user.uid && user.email
+    ? `<button type="button" class="btn-ghost btnSendPasswordReset" data-id="${escapeHtml(user.id)}">Enviar recuperación de contraseña</button>` : '';
   const id = escapeHtml(user.id);
   const accountAction = user.rol !== 'superadmin' && !self
     ? (user.eliminado
       ? `<button type="button" class="btn btnReactivateUser" data-id="${id}">Reactivar</button>`
       : `<button type="button" class="btn-danger btnDeleteUser" data-id="${id}">Desactivar</button>`)
     : '';
-  if (mobile) return `<div class="user-detail-primary">${edit}${copy}</div>${accountAction ? `<div class="user-detail-account">${accountAction}</div>` : ''}`;
-  return edit + copy + (owner && accountAction ? `<details class="owner-row-more"><summary>Más opciones</summary>${accountAction}</details>` : accountAction);
+  if (mobile) return `<div class="user-detail-primary">${edit}${copy}${recovery}</div>${accountAction ? `<div class="user-detail-account">${accountAction}</div>` : ''}`;
+  const additional = recovery + accountAction;
+  return edit + copy + (additional
+    ? `<details class="owner-row-more"><summary>Más opciones</summary>${additional}</details>`
+    : '');
 }
 
 function renderMobileList(filtered, searching) {
@@ -233,12 +240,51 @@ async function handleReactivate(userId) {
   }
 }
 
+async function handlePasswordRecovery(userId, button) {
+  const target = users.find(user => user.id === userId);
+  if (!target || !canManageTargetUser(currentProfile, target) ||
+      !target.activo || target.eliminado || !target.uid || !target.email) {
+    showToast('Este usuario no tiene una cuenta activa habilitada para recuperación.', 'error', 'Acción no disponible');
+    return false;
+  }
+  if (!window.confirm(`¿Enviar un enlace para restablecer la contraseña a ${target.email}? La persona deberá crear su nueva contraseña desde el correo recibido.`)) return;
+  const oldText = button?.textContent;
+  if (button) {
+    button.disabled = true;
+    button.textContent = 'Enviando enlace…';
+  }
+  try {
+    await sendReset(target.email);
+    showToast('Se solicitó el envío del enlace de recuperación. Pedile que revise su correo y la carpeta de spam.', 'success', 'Recuperación solicitada');
+    return true;
+  } catch (error) {
+    console.error('[DondeParar] Error al solicitar recuperación de contraseña:', error);
+    showToast('No se pudo solicitar la recuperación. Revisá la configuración de Firebase Authentication e intentá nuevamente.', 'error', 'No se pudo enviar');
+    return false;
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.textContent = oldText;
+    }
+  }
+}
+
 function bindUserActions(container) {
   container?.addEventListener('click', async (event) => {
     const feedback = container.id === 'mobileUserActions' ? qs('#mobileUserFeedback') : null;
     if (event.target.closest('.owner-copy-activation')) {
       const copied = await copyUserActivationLink({announce: !feedback});
       if (feedback && copied) feedback.textContent = 'Enlace de activación copiado.';
+      return;
+    }
+    const resetButton = event.target.closest('.btnSendPasswordReset');
+    if (resetButton) {
+      const result = await handlePasswordRecovery(resetButton.dataset.id, resetButton);
+      if (feedback && result !== undefined) {
+        feedback.textContent = result
+          ? 'Se solicitó un enlace para recuperar la contraseña. La persona debe revisar su correo.'
+          : 'No se pudo solicitar la recuperación de contraseña.';
+      }
       return;
     }
     const deleteButton = event.target.closest('.btnDeleteUser');
