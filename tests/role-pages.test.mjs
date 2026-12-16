@@ -53,7 +53,7 @@ async function openPage(htmlName, scriptName, search='', actor=support, {inactiv
   const source=(await readFile(new URL(`../js/${scriptName}`,import.meta.url),'utf8'))
     .replace("'./firebase-config.js'",JSON.stringify(sdk))
     .replace("'./app-helpers.js'",JSON.stringify(helpers))
-    .replace("'./auth.js'",JSON.stringify(uri('export const logoutUser=()=>{};')))
+    .replace("'./auth.js'",JSON.stringify(uri('export const logoutUser=()=>{}; export const sendReset=async email=>{globalThis.__resetMockEmails?.push(email)};')))
     .replace("'./reservation-preview.js'",JSON.stringify(new URL("../js/reservation-preview.js", import.meta.url).href));
   await import(uri(source));
   await new Promise(resolve=>setTimeout(resolve,40));
