@@ -31,7 +31,7 @@ import {
   upsertUserSupportDocs,
   createUserWithSupportDocs
 } from './app-helpers.js';
-import { logoutUser } from './auth.js';
+import { logoutUser, sendReset } from './auth.js';
 
 let currentProfile = null;
 let existingUser = null;
@@ -358,6 +358,32 @@ async function init() {
   await loadCompanyAndPropertyOptions();
   if (existingUser) fillForm();
   else updateRoleUI();
+
+  const recovery = qs('#userPasswordRecovery');
+  const recoveryButton = qs('#sendUserPasswordReset');
+  if (recovery && recoveryButton && existingUser?.activo && !existingUser.eliminado &&
+      existingUser.uid && existingUser.email &&
+      canManageTargetUser(currentProfile, existingUser)) {
+    recovery.hidden = false;
+    recoveryButton.addEventListener('click', async () => {
+      const feedback = qs('#userPasswordRecoveryFeedback');
+      setFeedback(feedback, '');
+      if (!window.confirm(`¿Enviar un enlace de recuperación a ${existingUser.email}? La persona elegirá su nueva contraseña desde el correo.`)) return;
+      recoveryButton.disabled = true;
+      const label = recoveryButton.textContent;
+      recoveryButton.textContent = 'Enviando enlace…';
+      try {
+        await sendReset(existingUser.email);
+        setFeedback(feedback, 'Se solicitó el enlace de recuperación. Pedile que revise su correo y spam.', 'success');
+      } catch (error) {
+        console.error('[DondeParar] No se pudo solicitar recuperación:', error);
+        setFeedback(feedback, 'No se pudo solicitar el enlace. Revisá Firebase Authentication e intentá nuevamente.', 'error');
+      } finally {
+        recoveryButton.disabled = false;
+        recoveryButton.textContent = label;
+      }
+    });
+  }
 
   qs('[name="rol"]')?.addEventListener('change', () => updateRoleUI());
   qs('#empresaChoice')?.addEventListener('change', () => updateRoleUI());
