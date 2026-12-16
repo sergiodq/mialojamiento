@@ -13,7 +13,8 @@ test('all pages load final iPhone responsive fixes after previous style layers',
     const html=await read(page);
     const doc=new JSDOM(html).window.document;
     const styles=[...doc.querySelectorAll('link[rel="stylesheet"]')].map(el=>el.getAttribute('href'));
-    assert.equal(styles.at(-3),'css/mobile-audit.css',page);
+    assert.equal(styles.at(page === 'login.html' ? -4 : -3),'css/mobile-audit.css',page);
+    if (page === 'login.html') assert.equal(styles.at(-1),'css/password-visibility.css',page);
     assert.ok(doc.querySelector('meta[name="viewport"]'),page);
   }
   const css=await read('css/mobile-audit.css');
