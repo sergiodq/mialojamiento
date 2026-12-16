@@ -76,7 +76,7 @@ test('property page wires guard for navigation, cancel, save, unload and restore
   assert.match(script,/createPropertyDraftGuard/);
   assert.match(script,/draftGuard\?\.open\('new'\)/);
   assert.match(script,/draftGuard\?\.open\('edit:' \+ target\.id\)/);
-  assert.match(script,/draftGuard\?\.confirmLeave\(\)/);
+  assert.match(script,/draftGuard\.confirmLeave\(\)/);
   assert.match(script,/beforeunload/);
   assert.match(script,/pagehide/);
   assert.match(script,/draftGuard\?\.clear\(\)/);
