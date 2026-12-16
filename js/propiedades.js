@@ -35,11 +35,14 @@ import {
   setButtonLoading
 } from './app-helpers.js';
 import { logoutUser } from './auth.js';
+import { createPropertyDraftGuard } from './property-draft-guard.js';
 
 let currentProfile = null;
 let properties = [];
 let editingProperty = null;
 let propertyRoomCounts = new Map();
+let draftGuard = null;
+let allowPageLeave = false;
 
 function assignGeneratedPropertyCode() {
   const input = qs('[name="codigo"]');
@@ -276,7 +279,8 @@ function setEditorVisible(visible) {
   }
 }
 
-function resetForm() {
+function resetForm({ discardDraft = false } = {}) {
+  draftGuard?.close({discard: discardDraft});
   editingProperty = null;
   qs('#propiedadForm')?.reset();
   renderAmenities();
@@ -297,6 +301,7 @@ function startNewProperty() {
   resetForm();
   qs('#ownerFirstRoom').hidden = true;
   setEditorVisible(true);
+  draftGuard?.open('new');
   qs('[name="nombre"]')?.focus();
 }
 
@@ -352,6 +357,7 @@ async function saveProperty(event) {
       const changes = Object.fromEntries(SUPPORT_FIELDS.propiedades.map(key => [key, qs(`[name="${key}"]`, form)?.value.trim() || '']));
       await updateDoc(doc(db, 'propiedades', editingProperty.id), buildSupportPatch(currentProfile, 'propiedades', changes));
       showToast('Contacto y notas actualizados.', 'success', 'Hecho');
+      draftGuard?.clear();
       await loadProperties();
       resetForm();
       return;
@@ -386,6 +392,7 @@ async function saveProperty(event) {
       showToast('Alojamiento creado correctamente.', 'success', 'Hecho');
     }
 
+    draftGuard?.clear();
     await loadProperties();
     resetForm();
     if (newOwnerProperty) {
@@ -412,6 +419,7 @@ async function editProperty(propertyId) {
   editingProperty = target;
   fillForm();
   setEditorVisible(true);
+  draftGuard?.open('edit:' + target.id);
   qs('[name="nombre"]')?.focus();
   return true;
 }
@@ -552,6 +560,40 @@ async function init() {
   fillTypeOptions();
   renderAmenities();
   resetForm();
+  const form = qs('#propiedadForm');
+  const identity = String(currentProfile.uid || currentProfile.id || '');
+  draftGuard = createPropertyDraftGuard({
+    form,
+    keyPrefix: 'dp:property-draft:v1:' + identity + ':' + String(currentProfile.empresa_id || 'global'),
+    storage: window.localStorage,
+    onRestore: () => {
+      toggleReceptionHours();
+      showToast('Recuperamos lo que habías cargado. Recordá guardar el alojamiento.', 'success', 'Borrador recuperado');
+    }
+  });
+  // Los enlaces del panel requieren una confirmación; el cierre o recarga del
+  // navegador usan el aviso nativo para evitar perder el formulario.
+  document.addEventListener('click', event => {
+    if (!draftGuard?.dirty() || allowPageLeave) return;
+    const link = event.target.closest('a[href]');
+    if (!link || link.target === '_blank' || link.hasAttribute('download')) return;
+    const url = new URL(link.href, window.location.href);
+    if (url.origin !== window.location.origin || url.href !== window.location.href) {
+      if (!draftGuard.confirmLeave()) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      } else {
+        allowPageLeave = true;
+      }
+    }
+  }, true);
+  window.addEventListener('beforeunload', event => {
+    if (allowPageLeave || !draftGuard?.dirty()) return;
+    draftGuard.persist();
+    event.preventDefault();
+    event.returnValue = '';
+  });
+  window.addEventListener('pagehide', () => draftGuard?.persist());
   if (!canManageProperties(currentProfile)) qs('#btnNuevaPropiedad')?.setAttribute('hidden','hidden');
   bindListActions(qs('#propiedadesBody'));
   bindListActions(qs('#mobilePropertyList'));
@@ -564,7 +606,10 @@ async function init() {
   qs('#btnNuevaPropiedad')?.addEventListener('click', startNewProperty);
 
   qs('#propiedadForm')?.addEventListener('submit', saveProperty);
-  qs('#btnCancelarEdicionPropiedad')?.addEventListener('click', resetForm);
+  qs('#btnCancelarEdicionPropiedad')?.addEventListener('click', () => {
+    if (!draftGuard?.confirmLeave()) return;
+    resetForm({discardDraft: true});
+  });
   qs('[name="recepcion_24h"]')?.addEventListener('change', toggleReceptionHours);
   qs('#filtroPropiedad')?.addEventListener('input', applyFilters);
   qs('#verInactivas')?.addEventListener('change', applyFilters);
