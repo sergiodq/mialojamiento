@@ -36,6 +36,7 @@ import {
 } from './app-helpers.js';
 import { logoutUser } from './auth.js';
 import { createPropertyDraftGuard } from './property-draft-guard.js';
+import { createPropertyDraftDialog } from './property-draft-dialog.js';
 
 let currentProfile = null;
 let properties = [];
@@ -43,6 +44,7 @@ let editingProperty = null;
 let propertyRoomCounts = new Map();
 let draftGuard = null;
 let allowPageLeave = false;
+let askPropertyDraft = null;
 
 function assignGeneratedPropertyCode() {
   const input = qs('[name="codigo"]');
@@ -296,12 +298,12 @@ function resetForm({ discardDraft = false } = {}) {
   setEditorVisible(false);
 }
 
-function startNewProperty() {
+async function startNewProperty() {
   if (!canManageProperties(currentProfile)) return;
   resetForm();
   qs('#ownerFirstRoom').hidden = true;
   setEditorVisible(true);
-  draftGuard?.open('new');
+  await draftGuard?.open('new');
   qs('[name="nombre"]')?.focus();
 }
 
@@ -419,7 +421,7 @@ async function editProperty(propertyId) {
   editingProperty = target;
   fillForm();
   setEditorVisible(true);
-  draftGuard?.open('edit:' + target.id);
+  await draftGuard?.open('edit:' + target.id);
   qs('[name="nombre"]')?.focus();
   return true;
 }
@@ -561,11 +563,13 @@ async function init() {
   renderAmenities();
   resetForm();
   const form = qs('#propiedadForm');
+  askPropertyDraft = createPropertyDraftDialog(qs('#propertyDraftDialog'));
   const identity = String(currentProfile.uid || currentProfile.id || '');
   draftGuard = createPropertyDraftGuard({
     form,
     keyPrefix: 'dp:property-draft:v1:' + identity + ':' + String(currentProfile.empresa_id || 'global'),
     storage: window.localStorage,
+    confirmAsync: askPropertyDraft,
     onRestore: () => {
       toggleReceptionHours();
       showToast('Recuperamos lo que habías cargado. Recordá guardar el alojamiento.', 'success', 'Borrador recuperado');
@@ -573,19 +577,22 @@ async function init() {
   });
   // Los enlaces del panel requieren una confirmación; el cierre o recarga del
   // navegador usan el aviso nativo para evitar perder el formulario.
-  document.addEventListener('click', event => {
-    if (!draftGuard?.dirty() || allowPageLeave) return;
+  document.addEventListener('click', async event => {
+    if (!draftGuard?.dirty() || allowPageLeave || event.defaultPrevented) return;
     const link = event.target.closest('a[href]');
-    if (!link || link.target === '_blank' || link.hasAttribute('download')) return;
+    if (!link || link.target === '_blank' || link.hasAttribute('download') ||
+        event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
     const url = new URL(link.href, window.location.href);
-    if (url.origin !== window.location.origin || url.href !== window.location.href) {
-      if (!draftGuard.confirmLeave()) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-      } else {
-        allowPageLeave = true;
-      }
-    }
+    if (url.href === window.location.href) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    draftGuard.persist();
+    const approved = askPropertyDraft
+      ? await askPropertyDraft({mode:'leave'})
+      : draftGuard.confirmLeave();
+    if (!approved) return;
+    allowPageLeave = true;
+    window.location.assign(url.href);
   }, true);
   window.addEventListener('beforeunload', event => {
     if (allowPageLeave || !draftGuard?.dirty()) return;
@@ -606,8 +613,11 @@ async function init() {
   qs('#btnNuevaPropiedad')?.addEventListener('click', startNewProperty);
 
   qs('#propiedadForm')?.addEventListener('submit', saveProperty);
-  qs('#btnCancelarEdicionPropiedad')?.addEventListener('click', () => {
-    if (draftGuard?.dirty() && !window.confirm('Tenés cambios sin guardar. ¿Querés descartarlos y volver al listado?')) return;
+  qs('#btnCancelarEdicionPropiedad')?.addEventListener('click', async () => {
+    if (draftGuard?.dirty()) {
+      const approved = await askPropertyDraft({mode:'leave',discard:true});
+      if (!approved) return;
+    }
     resetForm({discardDraft: true});
   });
   qs('[name="recepcion_24h"]')?.addEventListener('change', toggleReceptionHours);
