@@ -33,7 +33,7 @@ export function restoreFormSnapshot(form, values = {}) {
   }
 }
 
-export function createPropertyDraftGuard({ form, keyPrefix, storage, confirm = message => window.confirm(message), onRestore = () => {} }) {
+export function createPropertyDraftGuard({ form, keyPrefix, storage, confirm = message => window.confirm(message), confirmAsync = null, onRestore = () => {} }) {
   let key = '';
   let baseline = '';
   let active = false;
@@ -64,10 +64,15 @@ export function createPropertyDraftGuard({ form, keyPrefix, storage, confirm = m
     key = draftKey(suffix);
     baseline = serialize();
     const draft = read();
-    if (draft && confirm('Encontramos datos sin guardar de este alojamiento. ¿Querés recuperar lo que estabas cargando?')) {
-      restoreFormSnapshot(form, draft.values);
-      onRestore();
-    } else if (draft) clear();
+    if (!draft) return;
+    const applyDecision = accepted => {
+      if (accepted) {
+        restoreFormSnapshot(form, draft.values);
+        onRestore();
+      } else clear();
+    };
+    if (confirmAsync) return Promise.resolve(confirmAsync({mode:'restore'})).then(applyDecision);
+    applyDecision(confirm('Encontramos datos sin guardar de este alojamiento. ¿Querés recuperar lo que estabas cargando?'));
   };
   const close = ({discard = false} = {}) => {
     if (discard) clear();

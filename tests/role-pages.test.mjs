@@ -55,7 +55,8 @@ async function openPage(htmlName, scriptName, search='', actor=support, {inactiv
     .replace("'./app-helpers.js'",JSON.stringify(helpers))
     .replace("'./auth.js'",JSON.stringify(uri('export const logoutUser=()=>{}; export const sendReset=async email=>{globalThis.__resetMockEmails?.push(email)};')))
     .replace("'./reservation-preview.js'",JSON.stringify(new URL("../js/reservation-preview.js", import.meta.url).href))
-    .replace("'./property-draft-guard.js'",JSON.stringify(new URL("../js/property-draft-guard.js", import.meta.url).href));
+    .replace("'./property-draft-guard.js'",JSON.stringify(new URL("../js/property-draft-guard.js", import.meta.url).href))
+    .replace("'./property-draft-dialog.js'",JSON.stringify(new URL("../js/property-draft-dialog.js", import.meta.url).href));
   await import(uri(source));
   await new Promise(resolve=>setTimeout(resolve,40));
   return dom;
