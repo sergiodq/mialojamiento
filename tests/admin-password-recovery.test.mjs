@@ -30,3 +30,16 @@ test('admins can initiate recovery only for enabled linked users, never assign p
   assert.match(source, /bindUserActions\(qs\('#mobileUserActions'\)\)/);
   assert.doesNotMatch(source, /updatePassword\(/);
 });
+
+test('user editing screen offers reset only for authorized active linked accounts', async () => {
+  const html=await read('nuevo_usuario.html');
+  const doc=new JSDOM(html).window.document;
+  assert.ok(doc.querySelector('#userPasswordRecovery[hidden]'));
+  assert.ok(doc.querySelector('#sendUserPasswordReset'));
+  assert.ok(doc.querySelector('#userPasswordRecoveryFeedback[role="status"]'));
+  const script=await read('js/nuevo-usuario.js');
+  assert.match(script, /existingUser\?\.activo && !existingUser\.eliminado/);
+  assert.match(script, /existingUser\.uid && existingUser\.email/);
+  assert.match(script, /canManageTargetUser\(currentProfile, existingUser\)/);
+  assert.match(script, /await sendReset\(existingUser\.email\)/);
+});
