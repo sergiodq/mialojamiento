@@ -9,8 +9,10 @@ test('las nueve pantallas cargan los controles y la app agrega su tema final', a
     try{
       const css=[...dom.window.document.querySelectorAll('link[rel="stylesheet"]')].map(el=>el.getAttribute('href'));
       const panel = !['index','fotos_directorio'].includes(page);
-      assert.equal(css.at(panel ? -2 : -1),'css/controles.css',page);
-      if (panel) assert.equal(css.at(-1),'css/material-app-shell.css',page);
+      const baseEnd = page === 'login' ? -3 : -2;
+      assert.equal(css.at(panel ? baseEnd : -1),'css/controles.css',page);
+      if (panel) assert.equal(css.at(page === 'login' ? -2 : -1),'css/material-app-shell.css',page);
+      if (page === 'login') assert.equal(css.at(-1),'css/password-visibility.css',page);
       assert.equal(css.filter(url=>url==='css/controles.css').length,1,page);
     }finally{dom.window.close();}
   }
