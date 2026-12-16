@@ -40,6 +40,13 @@
             <button type="button" id="userActivationCopy" class="btn-ghost" hidden>Copiar enlace de activación</button>
           </aside>
 
+          <aside id="userPasswordRecovery" class="callout" hidden>
+            <strong>Acceso y contraseña</strong>
+            <p>La contraseña es privada. Si la persona olvidó su clave, solicitá a Firebase que le envíe un enlace para crear una nueva.</p>
+            <button type="button" id="sendUserPasswordReset" class="btn-ghost">Enviar recuperación de contraseña</button>
+            <p id="userPasswordRecoveryFeedback" role="status" aria-live="polite"></p>
+          </aside>
+
           <form id="usuarioForm" class="section form-grid">
             <div class="field">
               <label for="nombre">Nombre</label>
