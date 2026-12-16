@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="css/mobile-audit.css">
   <link rel="stylesheet" href="css/controles.css">
   <link rel="stylesheet" href="css/material-app-shell.css">
+  <link rel="stylesheet" href="css/property-draft-modal.css">
 </head>
 <body class="properties-page material-app-shell">
   <div class="page-shell">
@@ -238,6 +239,20 @@
       </div>
     </main>
   </div>
+
+  <dialog id="propertyDraftDialog" class="property-draft-dialog" aria-labelledby="propertyDraftTitle" aria-describedby="propertyDraftDescription">
+    <section class="property-draft-dialog-content">
+      <div class="property-draft-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 9v5M12 17h.01"/></svg>
+      </div>
+      <h2 id="propertyDraftTitle">Cambios sin guardar</h2>
+      <p id="propertyDraftDescription">Todavía hay datos sin guardar de este alojamiento.</p>
+      <div class="property-draft-dialog-actions">
+        <button type="button" id="propertyDraftStay" class="btn-ghost">Seguir editando</button>
+        <button type="button" id="propertyDraftContinue" class="btn">Salir de todos modos</button>
+      </div>
+    </section>
+  </dialog>
 
   <dialog id="propertyOptionsSheet" aria-labelledby="propertyOptionsTitle">
     <section class="property-sheet-content">
