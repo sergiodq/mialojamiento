@@ -1,13 +1,13 @@
 /* DondeParar: última capa de controles, compartida por el panel y el directorio. */
 :root {
-  --dp-control-size: 44px;
-  --dp-control-radius: 12px;
+  --dp-control-size: 48px;
+  --dp-control-radius: 14px;
   --dp-control-gap: 8px;
-  --dp-control-ink: #26314b;
-  --dp-control-border: #dbe2ee;
-  --dp-accent-ink: #9d123c;
-  --dp-accent-wash: #ffe9ee;
-  --dp-focus: #9d123c;
+  --dp-control-ink: #261e28;
+  --dp-control-border: #807384;
+  --dp-accent-ink: #a51943;
+  --dp-accent-wash: #ffdee6;
+  --dp-focus: #851538;
 }
 
 :where(button, a, input, select, textarea, summary):focus-visible {
@@ -178,7 +178,7 @@ body.dashboard-page #dashboardCalendarContent .planner-period-controls :is(#cale
 .login-page :is(.auth-tab,.btn-login-main),
 body:is(.public-directory-page,.photo-editor-page) :is(.owner-link,.search > button,.search-controls > button) {
   min-block-size: var(--dp-control-size) !important;
-  border-radius: var(--dp-control-radius) !important;
+  border-radius: 999px !important;
 }
 body:is(.public-directory-page,.photo-editor-page) .site-header {
   flex-wrap: wrap;
@@ -529,4 +529,89 @@ body.users-page .owner-user-add[hidden] { display: none !important; }
 body.owner-app .planner-reservation-detail-actions .planning-detail-cancel {
   flex: 1 1 100%;
   max-width: none;
+}
+
+/* Controles de datos y acciones compartidos por el panel y las páginas públicas. */
+body:is(.material-app-shell,.photo-editor-page,.public-directory-page) :is(.field,.search,.auth-pane,.booking-fields,.toolbar,.mobile-planner-criteria)
+  :is(input:not([type=hidden],[type=checkbox],[type=radio]):not(.m3-native-datetime),textarea,select:not(.m3-native-select),.m3-select-trigger,.m3-datetime-trigger),
+body #mobilePlannerSearch {
+  box-sizing:border-box;
+  min-width:0;
+  min-block-size:var(--dp-control-size) !important;
+  max-inline-size:100%;
+  border:1px solid var(--dp-control-border) !important;
+  border-radius:var(--dp-control-radius) !important;
+  background-color:white !important;
+  color:var(--dp-control-ink) !important;
+  font:500 1rem/1.35 system-ui,sans-serif;
+  box-shadow:none !important;
+}
+body :is(.form-grid,.search,.booking-fields,.auth-pane,.toolbar) :is(.m3-select-trigger,.m3-datetime-trigger) {
+  padding:10px 14px !important;
+  gap:10px;
+  text-align:left;
+}
+body :is(.field,.booking-fields,.search) :is(.m3-select-field,.m3-datetime-field) {min-width:0; width:100%}
+body :is(.field,.booking-fields,.search) :is(.m3-select-value,.m3-datetime-value) {font-weight:500; overflow-wrap:anywhere}
+body :is(.booking-fields,.search,.field) label:not(.checkbox-chip,.editor-confirm) {font-size:.875rem; font-weight:600}
+body :is(.field,.search,.auth-pane,.toolbar) textarea {min-height:96px; resize:vertical}
+body:is(.material-app-shell,.photo-editor-page,.public-directory-page) :is(.field,.search,.auth-pane,.toolbar) :is(input,textarea,button,select):disabled,
+body.material-app-shell :is(.field,.search,.auth-pane,.toolbar) :is(input,textarea)[readonly] {
+  background-color:#ece7ed !important; color:#635966 !important; cursor:not-allowed;
+}
+body:is(.material-app-shell,.photo-editor-page,.public-directory-page) :is(.field,.search,.auth-pane,.toolbar,.booking-fields) :is(input,textarea,button,select):not(:disabled):is(.is-invalid,[aria-invalid=true],:user-invalid),
+body :is(.field,.search,.auth-pane,.toolbar) :is(.m3-native-select,.m3-native-datetime):user-invalid + div > button {
+  border-color:#a62129 !important;
+}
+body :is(input[type=checkbox],input[type=radio]) {accent-color:var(--dp-accent-ink)}
+body :is(.checkbox-chip,.editor-confirm) {min-block-size:var(--dp-control-size); align-items:center; cursor:pointer}
+body :is(.checkbox-chip,.editor-confirm) input:is([type=checkbox],[type=radio]) {width:20px; height:20px; flex-shrink:0}
+body :is(button,a,input,select,textarea,summary):focus-visible {outline:2px solid var(--dp-focus) !important; outline-offset:2px}
+body :is(.search-controls,.photo-editor-form) > button,
+body .owner-link {
+  box-sizing:border-box; min-block-size:var(--dp-control-size); border-radius:999px !important;
+  padding:10px 18px; font-weight:700; font-size:.9375rem; border:1px solid #807384;
+  color:var(--dp-accent-ink); background:transparent;
+}
+body .search :is(.search-controls,.photo-editor-form) > button[type=submit],
+body .photo-editor-form > button[type=submit] {background:var(--dp-accent-ink); color:white; border-color:transparent}
+body .photo-editor-form > button#editor-remove {color:#a62129; background:#ffeaec; border-color:transparent}
+body .search button:not(.m3-select-trigger):not(:disabled):hover {filter:brightness(.94)}
+body .search-kind .m3-select-field {margin-bottom:14px}
+body .m3-select-panel {background:#f4eff5; border-color:#e3dbe5}
+body .m3-select-option {min-block-size:var(--dp-control-size); color:var(--dp-control-ink); background:transparent}
+body .m3-select-option[aria-selected=true], body .search .province-choices button:is(:hover,[aria-selected=true]) {background:var(--dp-accent-wash);color:#70152f}
+body .m3-select-check {color:var(--dp-accent-ink)}
+body .m3-select-close {min-width:48px;min-height:48px}
+body .m3-select-chevron {width:.53em;height:.53em;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-.12em) rotate(45deg)}
+body .m3-select-field.is-open .m3-select-chevron {color:var(--dp-accent-ink);transform:translateY(.13em) rotate(225deg)}
+body.material-app-shell #bookingViews a.btn-ghost[aria-current=page] {
+  background:var(--dp-accent-wash) !important; color:#70152f !important; border-color:transparent !important;
+}
+@media(max-width:839px) {
+  body .m3-select-option {min-block-size:54px}
+  body .booking-fields :is(.m3-select-trigger,.m3-datetime-trigger) {padding-inline:9px !important;gap:6px}
+}
+@media(max-width:420px) {
+  body .booking-fields {grid-template-columns:minmax(0,1fr)}
+}
+
+body.material-app-shell .field :is(input:not(.m3-native-datetime),textarea):focus-visible {
+  outline:2px solid var(--dp-focus) !important; outline-offset:2px;box-shadow:none !important;
+}
+body.material-app-shell :is(#filtroUsuario,#filtroPropiedad,#filtroTexto,#mobilePlannerSearch),
+body.material-app-shell #dashboardCalendarContent :is(.dashboard-view-btn,.btn-ghost,.btn-secondary,.m3-select-trigger),
+body.material-app-shell #quickNuevaReservaPlanning,
+body.material-app-shell.login-page :is(#loginForm,#resetForm,#registerForm) > button.btn-login-main {
+  min-block-size:var(--dp-control-size) !important;
+}
+body.material-app-shell #dashboardCalendarContent .dashboard-view-switch .dashboard-view-btn,
+body.material-app-shell #quickNuevaReservaPlanning,
+body.material-app-shell.login-page :is(#loginForm,#resetForm,#registerForm) > button.btn-login-main {border-radius:999px !important}
+
+body.material-app-shell #plannerFilters .field :is(input,.m3-select-trigger) {
+  min-height:var(--dp-control-size) !important;
+  height:auto !important;
+  border-radius:var(--dp-control-radius) !important;
+  font-size:1rem !important;
 }

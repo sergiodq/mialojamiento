@@ -1027,10 +1027,15 @@ function bindBookingList() {
   const from = qs('#bookingFrom'), to = qs('#bookingTo');
   from.value = dateToISO(days[0]);
   to.value = dateToISO(days.at(-1));
+  const syncDates = () => {
+    for (const input of [from, to]) input.dispatchEvent(new window.Event('input'));
+  };
+  syncDates();
   qs('#bookingStatus').innerHTML = qs('#filtroEstado').innerHTML;
   for (const field of [from, to]) field.addEventListener('change', () => {
     if (!field.value) field.value = field === from ? to.value : from.value;
     if (from.value > to.value) (field === from ? to : from).value = field.value;
+    syncDates();
     if (isAdmin(currentProfile)) void refreshPlanner();
     else renderBookingList();
   });

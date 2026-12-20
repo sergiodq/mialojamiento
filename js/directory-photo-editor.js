@@ -125,6 +125,7 @@ if (await requireAuth({ roles: ['superadmin'] })) {
     source.value = data.fuente || '';
     credit.value = data.credito || '';
     license.value = data.licencia || '';
+    license.dispatchEvent(new Event('m3:sync'));
     evidence.value = record.data()?.referencia || '';
     approved.checked = false;
     loadedId = id;

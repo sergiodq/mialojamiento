@@ -201,6 +201,7 @@ function build(select) {
   select.addEventListener('change',sync);
   select.addEventListener('input',sync);
   select.addEventListener('m3:sync',sync);
+  select.form?.addEventListener('reset',()=>doc.defaultView.setTimeout(sync,0));
   select.addEventListener('invalid',()=>{
     button.classList.add('is-invalid');
     button.setAttribute('aria-invalid','true');

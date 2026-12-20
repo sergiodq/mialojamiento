@@ -29,3 +29,49 @@ test('the shared Material form actions override the old vertically expanding sti
   assert.match(await file('css/controles.css'), /body:not\(\.material-app-shell\) :is\(#reservaForm,#usuarioForm,#propiedadForm,#unidadForm\) > \.form-actions/);
   assert.doesNotMatch(await file('css/mobile-audit.css'), /#propiedadForm > \.form-actions,[\s\S]*?\{\s*position:\s*sticky/);
 });
+
+test('todos los selectores simples y de fechas usan los controles compartidos en las nueve páginas',async()=>{
+  const {initMaterialSelects}=await import('../js/material-selects.js');
+  const {initMaterialDateTime}=await import('../js/material-datetime.js');
+  for(const page of ['index','login','dashboard','usuarios','nuevo_usuario','propiedades','unidades','nueva_reserva','fotos_directorio']){
+    const dom=new JSDOM(await file(page+'.html'),{pretendToBeVisual:true});
+    try{
+      const d=dom.window.document;
+      const selects=[...d.querySelectorAll('select:not([multiple])')];
+      const dates=[...d.querySelectorAll('input[type=date],input[type=time]')];
+      for(const [controls,name] of [[selects,'material-selects'],[dates,'material-datetime']]){
+        if(!controls.length)continue;
+        assert.ok(d.querySelector('script[src="js/'+name+'.js"]'),page);
+        assert.ok(d.querySelector('link[href="css/'+name+'.css"]'),page);
+      }
+      initMaterialSelects(d);
+      initMaterialDateTime(d);
+      for(const field of [...selects,...dates]){
+        const trigger=field.nextElementSibling.querySelector('button');
+        assert.ok(trigger?.matches('.m3-select-trigger,.m3-datetime-trigger'),page+' '+field.id);
+        assert.equal(trigger.type,'button');
+        assert.equal(field.tabIndex,-1);
+        assert.ok(trigger.getAttribute('aria-label'));
+      }
+      for(const select of selects){
+        if(select.disabled)continue;
+        const trigger=select.nextElementSibling.querySelector('button');
+        trigger.click();
+        const menu=d.querySelector('.m3-select-panel:not([hidden])');
+        assert.ok(menu,page+' '+select.id);
+        menu.querySelector('.m3-select-close').click();
+      }
+      if(page==='dashboard'){
+        const select=d.querySelector('#bookingStatus');
+        select.innerHTML=d.querySelector('#filtroEstado').innerHTML;
+        const button=select.nextElementSibling.querySelector('button');
+        button.click();
+        const panel=d.querySelector('.m3-select-panel:not([hidden])');
+        assert.equal(panel.querySelector('strong').textContent,'Estado');
+        panel.querySelector('[data-index="3"]').click();
+        assert.equal(select.value,'confirmada');
+        assert.match(button.textContent,/Confirmada/);
+      }
+    }finally{dom.window.close();}
+  }
+});

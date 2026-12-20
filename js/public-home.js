@@ -6,7 +6,7 @@ const form = document.querySelector('.search');
 const destination = document.querySelector('#destination');
 const kind = document.querySelector('#lodging-kind');
 const provinceChoices = document.querySelector('#province-choices');
-const submit = form.querySelector('button');
+const submit = form.querySelector('button[type="submit"]');
 const home = document.querySelector('.home');
 const mapTitle = document.querySelector('#map-title');
 const mapStatus = document.querySelector('#map-status');

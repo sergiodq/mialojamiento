@@ -117,10 +117,10 @@
         <section id="regularDashboardSection" hidden class="section dashboard-focus dashboard-fit-layout dashboard-workspace">
           <section id="bookingList" class="card pad" hidden aria-label="Listado de reservas">
             <div class="booking-fields">
-              <label>Alojamiento<select data-native-select id="bookingProperty"><option value="">Todos</option></select></label>
-              <label>Estado<select data-native-select id="bookingStatus"></select></label>
-              <label>Desde<input type="date" id="bookingFrom" required></label>
-              <label>Hasta inclusive<input type="date" id="bookingTo" required></label>
+              <div class="field"><label for="bookingProperty">Alojamiento</label><select id="bookingProperty"><option value="">Todos</option></select></div>
+              <div class="field"><label for="bookingStatus">Estado</label><select id="bookingStatus"></select></div>
+              <div class="field"><label for="bookingFrom">Desde</label><input type="date" id="bookingFrom" required></div>
+              <div class="field"><label for="bookingTo">Hasta inclusive</label><input type="date" id="bookingTo" required></div>
             </div>
             <p id="bookingCount" role="status"></p>
             <div id="bookingRows"></div>
