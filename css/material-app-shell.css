@@ -343,7 +343,7 @@ body.material-app-shell #dashboardCalendarContent .planning-booking-open {
 
 @media (min-width: 840px) {
   body.material-app-shell .login-cover-photo {
-    background: url("../img/ilustracion-hotel.webp") center 56% / cover no-repeat;
+    background: url("../img/costa-las-grutas.jpg") center 56% / cover no-repeat;
   }
 }
 @media (max-width: 839px) {
