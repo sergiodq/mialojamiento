@@ -35,6 +35,11 @@ test('user editing screen offers reset only for authorized active linked account
   const html=await read('nuevo_usuario.html');
   const doc=new JSDOM(html).window.document;
   assert.ok(doc.querySelector('#userPasswordRecovery[hidden]'));
+  const { friendlyMessage } = await import('../js/material3-ui.js');
+  const help = doc.querySelector('#userPasswordRecovery p').textContent;
+  assert.match(help, /enlace por correo/);
+  assert.equal(friendlyMessage(help), help);
+  assert.equal(doc.querySelector('#userPasswordRecoveryFeedback').textContent, '');
   assert.ok(doc.querySelector('#sendUserPasswordReset'));
   assert.ok(doc.querySelector('#userPasswordRecoveryFeedback[role="status"]'));
   const script=await read('js/nuevo-usuario.js');

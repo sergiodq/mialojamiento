@@ -377,7 +377,7 @@ async function init() {
         setFeedback(feedback, 'Se solicitó el enlace de recuperación. Pedile que revise su correo y spam.', 'success');
       } catch (error) {
         console.error('[DondeParar] No se pudo solicitar recuperación:', error);
-        setFeedback(feedback, 'No se pudo solicitar el enlace. Revisá Firebase Authentication e intentá nuevamente.', 'error');
+        setFeedback(feedback, 'No pudimos solicitar el enlace de recuperación. Intentá de nuevo en unos minutos.', 'error');
       } finally {
         recoveryButton.disabled = false;
         recoveryButton.textContent = label;
