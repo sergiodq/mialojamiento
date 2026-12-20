@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#ff385c">
   <title>DondeParar · Dashboard</title>
   <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/reservas.css">
   <link rel="stylesheet" href="css/responsive.css">
   <link rel="stylesheet" href="css/material3.css" data-material3>
   <link rel="stylesheet" href="css/ux-vibrante.css">
@@ -38,6 +39,10 @@
           <a href="#inicio" data-dashboard-view="inicio">Resumen</a>
           <a href="#calendario" data-dashboard-view="calendario">Calendario</a>
           <a href="#actividad" data-dashboard-view="actividad" hidden>Actividad</a>
+        </nav>
+        <nav id="bookingViews" hidden aria-label="Vistas de reservas">
+          <a class="btn-ghost" href="#reservas">Listado</a>
+          <a class="btn-ghost" href="#calendario">Calendario</a>
         </nav>
         <div id="plannerLoadFeedback" class="dashboard-load-feedback" role="status" aria-live="polite"></div>
         <button id="plannerRetry" type="button" class="btn-ghost" hidden>Reintentar carga</button>
@@ -78,7 +83,7 @@
               </div>
               <div class="owner-daily-actions">
                 <a class="btn" href="nueva_reserva.html" id="ownerNewReservation" hidden>+ Anotar una reserva</a>
-                <a class="btn-ghost" href="#reservas">Ver calendario</a>
+                <a class="btn-ghost" href="dashboard.html#calendario">Ver calendario</a>
               </div>
             </div>
             <section class="card pad owner-movements-card" aria-labelledby="ownerMovementsTitle">
@@ -110,6 +115,16 @@
         </section>
 
         <section id="regularDashboardSection" hidden class="section dashboard-focus dashboard-fit-layout dashboard-workspace">
+          <section id="bookingList" class="card pad" hidden aria-label="Listado de reservas">
+            <div class="booking-fields">
+              <label>Alojamiento<select data-native-select id="bookingProperty"><option value="">Todos</option></select></label>
+              <label>Estado<select data-native-select id="bookingStatus"></select></label>
+              <label>Desde<input type="date" id="bookingFrom" required></label>
+              <label>Hasta inclusive<input type="date" id="bookingTo" required></label>
+            </div>
+            <p id="bookingCount" role="status"></p>
+            <div id="bookingRows"></div>
+          </section>
           <div id="dashboardCalendarContent" hidden class="card pad dashboard-calendar-card dashboard-calendar-card-fit planner-card-fit dashboard-workspace-card">
             <div class="dashboard-calendar-header compact planner-header">
               <div class="dashboard-calendar-titleblock planner-titleblock">

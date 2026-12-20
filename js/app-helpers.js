@@ -586,10 +586,9 @@ export function canAccessReservation(profile, reserva) {
 export function getNavItems(profile) {
   return [
     { key: 'dashboard', label: 'Inicio', href: 'dashboard.html#inicio', show: true, icon: '⌂' },
-    { key: 'reservas', label: 'Reservas', href: 'dashboard.html#reservas', show: isAdmin(profile), icon: 'R' },
     { key: 'usuarios', label: 'Usuarios', href: 'usuarios.html', show: canReadUsers(profile), icon: 'U' },
     { key: 'propiedades', label: 'Alojamientos', href: 'propiedades.html', show: canReadProperties(profile), icon: 'P' },
-    { key: 'nueva-reserva', label: 'Nueva reserva', href: 'nueva_reserva.html', show: canCreateReservations(profile), icon: 'R' }
+    { key: 'reservas', label: 'Reservas', href: 'dashboard.html#reservas', show: canCreateReservations(profile), icon: 'R' }
   ].filter(item => item.show);
 }
 
@@ -598,7 +597,7 @@ export function renderSidebar(profile, currentPage = 'dashboard') {
   if (!container) return;
   document.body.classList.toggle('owner-app', isAdmin(profile));
 
-  const activeKey = isAdmin(profile) && currentPage === 'nueva-reserva' ? 'reservas' : currentPage;
+  const activeKey = currentPage === 'nueva-reserva' ? 'reservas' : currentPage;
   const navItems = getNavItems(profile)
     .map((item) => `
       <a class="nav-link ${item.key === activeKey ? 'active' : ''}" href="${item.href}" data-nav-key="${item.key}">

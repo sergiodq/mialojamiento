@@ -54,7 +54,7 @@ function updateReservationPageChrome() {
 
   document.title = `${APP_NAME} · ${pageTitle}`;
   const owner = isAdmin(currentProfile);
-  const backHref = owner ? 'dashboard.html#reservas' : 'dashboard.html';
+  const backHref = canCreateReservations(currentProfile) ? 'dashboard.html#reservas' : 'dashboard.html';
   const cancel = qs('#reservationCancel');
   if (cancel) cancel.href = backHref;
 
@@ -162,6 +162,8 @@ function updateManualMode() {
   });
   const manual = canUseManual && (!hasCatalog || manualUnitPreferred);
 
+  unitSelect.required = !manual && !isSoporte(currentProfile);
+  qs('#unidad_manual').required = manual && !hasCatalog && !isSoporte(currentProfile);
   manualCheckbox.checked = manual;
   manualCheckbox.disabled = !canUseManual || !hasCatalog;
   manualCheckbox.closest('label').hidden = !canUseManual;
@@ -198,6 +200,13 @@ function updateCapacityHint() {
   const unitId = qs('[name="unidad_id"]')?.value || '';
   const manualCapacity = qs('[name="capacidad_manual"]')?.value || '';
   const hint = qs('#capacityHint');
+  const guests = qs('#huespedes');
+  const limit = Number(manual ? manualCapacity : units.find(item => item.id === unitId)?.capacidad_max);
+  if (limit > 0) guests.max = String(limit);
+  else guests.removeAttribute('max');
+  const error = qs('#capacityError');
+  error.hidden = !(limit > 0 && Number(guests.value) > limit);
+  error.textContent = error.hidden ? '' : 'La capacidad máxima es de ' + limit + '. Corregí la cantidad o elegí otra habitación.';
 
   if (manual) {
     hint.textContent = manualCapacity
@@ -449,6 +458,8 @@ async function refreshAvailability() {
 }
 
 function bindFormInteractions() {
+  qs('#huespedes').addEventListener('input', updateCapacityHint);
+  qs('#requiredGuide').hidden = isSoporte(currentProfile);
   const datesChanged = () => {
     updateDateLimits();
     void refreshAvailability();

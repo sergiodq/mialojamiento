@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#ff385c">
   <title>DondeParar · Nueva reserva</title>
   <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/reservas.css">
   <link rel="stylesheet" href="css/responsive.css">
   <link rel="stylesheet" href="css/material3.css" data-material3>
   <link rel="stylesheet" href="css/ux-vibrante.css">
@@ -41,6 +42,7 @@
             </div>
             <p id="reservationWizardStatus" class="reservation-wizard-status sr-only" aria-live="polite" hidden></p>
 
+            <p id="requiredGuide"><strong>* Campos obligatorios</strong> · Alojamiento, entrada y salida, habitación, nombre del huésped, cantidad de huéspedes y estado.</p>
             <form id="reservaForm" class="section form-grid">
               <div class="reservation-step" data-reservation-step="0">
                 <h4 class="reservation-step-title" data-step-heading tabindex="-1">¿Dónde y cuándo?</h4>
@@ -65,7 +67,7 @@
                 <div class="form-grid">
                   <div class="field full">
                     <label for="cliente">Nombre del huésped</label>
-                    <input id="cliente" name="cliente" type="text" autocomplete="name" placeholder="Nombre y apellido" required>
+                    <input id="cliente" pattern=".*\S.*" title="Ingresá el nombre del huésped" name="cliente" type="text" autocomplete="name" placeholder="Nombre y apellido" required>
                   </div>
                   <div class="field full">
                     <label for="unidad_id">Habitación / unidad</label>
@@ -85,7 +87,7 @@
                     <div class="form-grid">
                       <div class="field">
                         <label for="unidad_manual">Nombre o código de habitación</label>
-                        <input id="unidad_manual" name="unidad_manual" type="text" placeholder="Ej.: Habitación 12">
+                        <input id="unidad_manual" pattern=".*\S.*" name="unidad_manual" type="text" placeholder="Ej.: Habitación 12">
                       </div>
                       <div class="field">
                         <label for="capacidad_manual">Capacidad</label>
@@ -95,8 +97,9 @@
                   </div>
                   <div class="field full">
                     <label for="huespedes">Cantidad de huéspedes</label>
-                    <input id="huespedes" name="huespedes" type="number" min="1" value="1" required>
+                    <input id="huespedes" aria-describedby="capacityHint capacityError" name="huespedes" type="number" min="1" value="1" required>
                     <small id="capacityHint">Seleccioná una habitación para ver su capacidad.</small>
+                    <small id="capacityError" role="alert" hidden></small>
                   </div>
                 </div>
               </div>
@@ -106,7 +109,7 @@
                 <div class="form-grid">
                   <div class="field">
                     <label for="estado">Estado</label>
-                    <select id="estado" name="estado"></select>
+                    <select id="estado" required name="estado"></select>
                   </div>
                   <div class="field">
                     <label for="total">Importe total</label>

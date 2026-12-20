@@ -1,0 +1,20 @@
+#bookingList[hidden], #bookingViews[hidden], #capacityError[hidden], #requiredGuide[hidden] {display:none !important}
+#bookingViews:not([hidden]) {display:flex; gap:8px; flex-wrap:wrap}
+#bookingViews a[aria-current] {background:#ffdee5; color:#8b1236; border-color:transparent}
+#bookingList:not([hidden]) {overflow:auto; max-height:70dvh; min-height:0; min-width:0; width:100%; box-sizing:border-box}
+.booking-fields {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px}
+.booking-fields label {display:grid; gap:6px; font-size:.875rem; font-weight:600; min-width:0}
+.booking-fields :is(select,input) {min-width:0; width:100%; box-sizing:border-box; min-height:44px; padding:8px; background:white; color:inherit; border:1px solid #cac4d0; border-radius:12px}
+#bookingCount {margin:18px 0 8px; color:#565868}
+#bookingRows button {display:grid; grid-template-columns:1fr 1.2fr 1fr .85fr auto; gap:12px; width:100%; padding:16px 6px; align-items:center; background:white; color:#252539; border:0; border-top:1px solid #e6e1e5; text-align:left; font:inherit; cursor:pointer; overflow-wrap:anywhere}
+#bookingRows button:is(:hover,:focus-visible) {background:#fff3f5}
+#bookingRows .planner-legend-item {justify-self:start}
+#requiredGuide {margin:10px 0; font-size:.92rem; line-height:1.5}
+#requiredGuide strong, #reservaForm #capacityError {color:#a11741 !important}
+#reservaForm .field:has(> :required:not(:disabled)) > label[for]::after {content:" *"; color:#a11741; font-weight:800}
+@media(max-width:900px) {
+  .booking-fields {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #bookingRows button {grid-template-columns:1fr; gap:6px}
+  #bookingRows button > span:last-child {display:none}
+  #bookingList:not([hidden]) {max-height:none; overflow:visible}
+}

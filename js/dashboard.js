@@ -157,10 +157,18 @@ function configureDashboardMode() {
   const hash = window.location.hash;
   const canSeeActivity = isSuperadmin(currentProfile);
   const owner = isAdmin(currentProfile);
-  const calendar = hash === '#planningBoard' || hash === '#calendario' || (owner && hash === '#reservas');
+  const calendar = hash === '#planningBoard' || hash === '#calendario' || (canCreateReservations(currentProfile) && hash === '#reservas');
   dashboardView = calendar ? 'calendario' : hash === '#actividad' && canSeeActivity ? 'actividad' : 'inicio';
   const views = qs('#dashboardViews');
-  views.hidden = owner;
+  const managing = calendar && canCreateReservations(currentProfile);
+  views.hidden = owner || managing;
+  qs('#bookingViews').hidden = !managing;
+  for (const tab of qs('#bookingViews').querySelectorAll('a')) {
+    if (tab.hash === (isBookingList() ? '#reservas' : '#calendario')) tab.setAttribute('aria-current', 'page');
+    else tab.removeAttribute('aria-current');
+  }
+  const create = qs('#quickNuevaReserva');
+  if (create) create.textContent = managing ? '+ Nueva reserva' : 'Nueva reserva';
   for (const link of views.querySelectorAll('[data-dashboard-view]')) {
     link.hidden = link.dataset.dashboardView === 'actividad' && !canSeeActivity;
     if (owner && link.dataset.dashboardView === 'inicio') link.textContent = 'Inicio';
@@ -172,11 +180,11 @@ function configureDashboardMode() {
     else link.removeAttribute('aria-current');
   }
   const title = qs('#topbar .title-block h2');
-  if (title) title.textContent = calendar ? (owner ? 'Reservas' : 'Calendario') : dashboardView === 'actividad' ? 'Actividad' : 'Inicio';
+  if (title) title.textContent = calendar ? (owner || isBookingList() ? 'Reservas' : 'Calendario') : dashboardView === 'actividad' ? 'Actividad' : 'Inicio';
   const activityShortcut = qs('#mobileDashboardActivity');
   if (dashboardView === 'actividad') activityShortcut?.setAttribute('aria-current', 'page');
   else activityShortcut?.removeAttribute('aria-current');
-  if (owner) {
+  if (canCreateReservations(currentProfile)) {
     const sidebarKey = calendar ? 'reservas' : 'dashboard';
     for (const link of document.querySelectorAll('#sidebar :is([data-nav-key="dashboard"], [data-nav-key="reservas"])')) {
       const active = link.dataset.navKey === sidebarKey;
@@ -197,7 +205,7 @@ function updateDashboardContent() {
   const owner = isAdmin(currentProfile);
   const hasCalendarData = reservations.length > 0 || hasActiveUnits || (owner && properties.length > 0);
   const showEmpty = dashboardDataReady && (dashboardView === 'inicio' && !hasActiveUnits ||
-    dashboardView === 'calendario' && !hasCalendarData);
+    dashboardView === 'calendario' && !isBookingList() && !hasCalendarData);
   qs('#dashboardOverviewContent').hidden = !dashboardDataReady || (!owner && !hasActiveUnits);
   qs('#ownerOperations').hidden = !dashboardDataReady || !owner;
   if (owner) {
@@ -211,7 +219,9 @@ function updateDashboardContent() {
     qs('#kpiOcupadasHoy').parentElement.querySelector('.kpi-foot').textContent = 'Unidades ocupadas, bloqueadas o en mantenimiento.';
   }
   qs('#dashboardOverviewDetails').hidden = !dashboardDataReady || (!properties.some(property => property.activo) && !reservations.length);
-  qs('#dashboardCalendarContent').hidden = !dashboardDataReady || !hasCalendarData;
+  qs('#dashboardCalendarContent').hidden = isBookingList() || !dashboardDataReady || !hasCalendarData;
+  qs('#bookingList').hidden = !isBookingList() || !dashboardDataReady;
+  if (isBookingList() && dashboardDataReady) renderBookingList();
   qs('#dashboardEmpty').hidden = !showEmpty;
   if (showEmpty) {
     const hasProperty = properties.some(property => property.activo);
@@ -978,7 +988,63 @@ async function withPlannerReadDeadline(read) {
   }
 }
 
+function isBookingList() {
+  return window.location.hash === '#reservas' && canCreateReservations(currentProfile);
+}
+
+function bookingRange() {
+  return { startISO: qs('#bookingFrom').value, endISO: addDaysISO(qs('#bookingTo').value, 1), includeDeparturesOnStart: false };
+}
+
+function renderBookingList() {
+  const select = qs('#bookingProperty');
+  const selected = select.value;
+  const options = '<option value="">Todos</option>' + properties.map(p =>
+    `<option value="${escapeHtml(p.id)}">${escapeHtml(p.nombre)}</option>`).join('');
+  if (select.dataset.options !== options) {
+    select.innerHTML = options;
+    select.dataset.options = options;
+    select.value = selected || '';
+  }
+  const status = qs('#bookingStatus').value;
+  const range = bookingRange();
+  const rows = reservations.filter(item => reservationTouchesRange(item, range) &&
+    (!select.value || item.propiedad_id === select.value) && (!status || item.estado === status))
+    .sort((a,b) => a.fecha_inicio.localeCompare(b.fecha_inicio));
+  qs('#bookingCount').textContent = rows.length ? rows.length + (rows.length === 1 ? ' reserva' : ' reservas') : 'No hay reservas para estos filtros.';
+  qs('#bookingRows').innerHTML = rows.map(item => {
+    const property = item.propiedad_nombre || properties.find(p => p.id === item.propiedad_id)?.nombre || '—';
+    return `<button type="button" data-reservation-detail="${escapeHtml(item.id)}">
+      <strong>${escapeHtml(item.cliente || 'Reserva')}</strong>
+      <span>${escapeHtml(property)} · ${escapeHtml(item.unidad_nombre || item.unidad || '—')}</span>
+      <span>${formatDate(item.fecha_inicio)} → ${formatDate(item.fecha_fin)}</span>
+      ${reservationStatusBadge(item.estado)}<span aria-hidden="true">›</span></button>`;
+  }).join('');
+}
+
+function bindBookingList() {
+  const days = buildMonthDays(new Date());
+  const from = qs('#bookingFrom'), to = qs('#bookingTo');
+  from.value = dateToISO(days[0]);
+  to.value = dateToISO(days.at(-1));
+  qs('#bookingStatus').innerHTML = qs('#filtroEstado').innerHTML;
+  for (const field of [from, to]) field.addEventListener('change', () => {
+    if (!field.value) field.value = field === from ? to.value : from.value;
+    if (from.value > to.value) (field === from ? to : from).value = field.value;
+    if (isAdmin(currentProfile)) void refreshPlanner();
+    else renderBookingList();
+  });
+  for (const id of ['#bookingStatus','#bookingProperty']) qs(id).addEventListener('change', renderBookingList);
+  qs('#bookingRows').addEventListener('click', event => {
+    const button = event.target.closest('[data-reservation-detail]');
+    if (!button) return;
+    reservationDetailTrigger = button;
+    openPlannerReservationDetail(button.dataset.reservationDetail);
+  });
+}
+
 function ownerReservationWindow() {
+  if (isBookingList()) return bookingRange();
   if (dashboardView === 'calendario') {
     const { startISO, endISO } = getVisibleRange();
     return { startISO, endISO, includeDeparturesOnStart: false };
@@ -1142,7 +1208,7 @@ function updateCalendarPeriod(options) {
 function handleDashboardNavigation() {
   const previous = dashboardView;
   configureDashboardMode();
-  if (isAdmin(currentProfile) && previous !== dashboardView) void refreshPlanner();
+  if (isAdmin(currentProfile) && (previous !== dashboardView || dashboardView === 'calendario')) void refreshPlanner();
 }
 
 async function handleDeleteReservation(reservationId, clientName = '', onCancelled) {
@@ -1572,6 +1638,7 @@ async function init() {
     `
   });
 
+  bindBookingList();
   configureDashboardMode();
   window.addEventListener('hashchange', handleDashboardNavigation);
   bindCommonActions();

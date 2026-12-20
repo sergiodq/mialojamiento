@@ -1044,3 +1044,43 @@ test('return from rooms applies the search and filters from the same signed-in a
     assert.equal(dom.window.sessionStorage.getItem(key),null);
   } finally {dom.window.close();}
 });
+
+test('Reservas abre listado filtrable, detalle y acciones del superadmin', async () => {
+  const dom = await openPage('dashboard.html','dashboard.js','#reservas',{...support,rol:'superadmin'});
+  try {
+    const q = selector => dom.window.document.querySelector(selector);
+    assert.equal(q('#sidebar [data-nav-key="reservas"]').textContent.trim().endsWith('Reservas'),true);
+    assert.equal(q('#sidebar [data-nav-key="nueva-reserva"]'),null);
+    assert.equal(q('#bookingList').hidden,false);
+    assert.equal(q('#dashboardCalendarContent').hidden,true);
+    assert.match(q('#bookingRows').textContent,/Cliente/);
+    for (const [id,value] of [['bookingStatus','cancelada'],['bookingStatus','confirmada'],['bookingProperty','pa']]) {
+      q('#'+id).value=value;
+      q('#'+id).dispatchEvent(new dom.window.Event('change'));
+      assert.equal(Boolean(q('#bookingRows button')),value!=='cancelada');
+    }
+    q('#bookingRows button').click();
+    assert.equal(q('#plannerReservationDetail').hidden,false);
+    assert.ok(q('#plannerReservationDetail a[href="nueva_reserva.html?id=ra"]'));
+    assert.ok(q('[data-cancel-detail-reservation="ra"]'));
+  } finally {dom.window.close();}
+});
+
+test('Habitación y capacidad se validan antes de guardar y conservan el huésped', async () => {
+  const dom=await openPage('nueva_reserva.html','nueva-reserva.js','',{...support,rol:'superadmin'});
+  try {
+    const q = selector => dom.window.document.querySelector(selector);
+    q('#cliente').value='Ana';
+    q('#propiedad_id').value='pa';
+    q('#propiedad_id').dispatchEvent(new dom.window.Event('change'));
+    await new Promise(resolve=>setTimeout(resolve,25));
+    assert.equal(q('#unidad_id').required,true);
+    q('#unidad_id').value='u1';
+    q('#unidad_id').dispatchEvent(new dom.window.Event('change'));
+    q('#huespedes').value='3';
+    q('#huespedes').dispatchEvent(new dom.window.Event('input'));
+    assert.equal(q('#capacityError').hidden,false);
+    assert.equal(q('#huespedes').validity.rangeOverflow,true);
+    assert.equal(q('#cliente').value,'Ana');
+  } finally {dom.window.close();}
+});

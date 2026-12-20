@@ -46,7 +46,7 @@ export function buildMobileNavModel(links = [], currentHref = '') {
   const reservations = byLabel('reservas');
   const properties = byLabel('alojamientos') || byLabel('propiedades');
   const users = byLabel('usuarios');
-  const newReservation = byLabel('nueva reserva');
+  const newReservation = byLabel('nueva reserva') || (reservations && { href: 'nueva_reserva.html' });
   const primary = [];
   // Mostrar todos los destinos autorizados, sin esconder Usuarios en «Más».
   // En celulares y tablets, Usuarios queda en el extremo izquierdo.
