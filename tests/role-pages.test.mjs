@@ -1084,3 +1084,41 @@ test('Habitación y capacidad se validan antes de guardar y conservan el huéspe
     assert.equal(q('#cliente').value,'Ana');
   } finally {dom.window.close();}
 });
+
+test('Reservas busca en el historial autorizado y filtra sin volver a consultar',async()=>{
+  const actor={...support,rol:'admin',empresa_id:'a'};
+  const past={...reservation,id:'past',cliente:'María Núñez',fecha_inicio:'2020-02-28',fecha_fin:'2020-03-01',unidad_nombre:'Suite Azul'};
+  const future={...reservation,id:'future',cliente:'Futuro',fecha_inicio:'2099-01-01',fecha_fin:'2099-01-02'};
+  const dom=await openPage('dashboard.html','dashboard.js','#reservas',actor,{mobile:true,extraReservations:[
+    past,future,{...past,id:'foreign',empresa_id:'b',cliente:'María ajena'},
+    {...past,id:'closed',cliente:'Cancelada anterior',estado:'cancelada'}
+  ]});
+  try {
+    const q=s=>dom.window.document.querySelector(s),rows=()=>q('#bookingRows').textContent;
+    const search=value=>{q('#bookingQuery').value=value;q('#bookingQuery').dispatchEvent(new dom.window.Event('input'));};
+    const reads=globalThis.__rolePage.reads.reservas;
+    assert.ok(q('#bookingAdvanced').hidden);
+    assert.match(rows(),/Cliente.*Futuro/s);
+    assert.doesNotMatch(rows(),/María|Cancelada anterior/);
+    q('[data-period=today]').click();
+    assert.doesNotMatch(rows(),/Futuro/);
+    search('maria');
+    assert.match(rows(),/Núñez.*2 noches/s);
+    assert.doesNotMatch(rows(),/ajena/);
+    search('suite azul');
+    assert.match(rows(),/Núñez/);
+    assert.doesNotMatch(rows(),/Cancelada anterior/);
+    search('');
+    assert.match(rows(),/Cliente/);
+    q('[data-period=tomorrow]').click();
+    assert.doesNotMatch(rows(),/Cliente/);
+    q('#bookingClear').click();
+    q('#bookingFilters').click();
+    assert.equal(q('#bookingAdvanced').hidden,false);
+    q('#bookingStatus').value='cancelada';
+    q('#bookingStatus').dispatchEvent(new dom.window.Event('change'));
+    assert.match(rows(),/Cancelada anterior/);
+    assert.doesNotMatch(rows(),/Futuro/);
+    assert.equal(globalThis.__rolePage.reads.reservas,reads);
+  }finally{dom.window.close();}
+});

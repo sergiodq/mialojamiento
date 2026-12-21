@@ -116,14 +116,26 @@
 
         <section id="regularDashboardSection" hidden class="section dashboard-focus dashboard-fit-layout dashboard-workspace">
           <section id="bookingList" class="card pad" hidden aria-label="Listado de reservas">
-            <div class="booking-fields">
+            <div class="booking-search">
+              <div class="field">
+                <input id="bookingQuery" type="search" autocomplete="off" aria-label="Buscar por huésped, alojamiento o habitación" placeholder="Huésped, alojamiento o habitación">
+              </div>
+            </div>
+            <div class="booking-tools" role="group" aria-label="Filtrar reservas">
+              <button type="button" data-period="today" aria-pressed="false">Hoy</button>
+              <button type="button" data-period="tomorrow" aria-pressed="false">Mañana</button>
+              <button type="button" data-period="week" aria-pressed="false">Esta semana</button>
+              <button type="button" id="bookingFilters" aria-expanded="false" aria-controls="bookingAdvanced">Filtros</button>
+            </div>
+            <div class="booking-fields" id="bookingAdvanced" hidden>
               <div class="field"><label for="bookingProperty">Alojamiento</label><select id="bookingProperty"><option value="">Todos</option></select></div>
               <div class="field"><label for="bookingStatus">Estado</label><select id="bookingStatus"></select></div>
-              <div class="field"><label for="bookingFrom">Desde</label><input type="date" id="bookingFrom" required></div>
-              <div class="field"><label for="bookingTo">Hasta inclusive</label><input type="date" id="bookingTo" required></div>
+              <div class="field"><label for="bookingFrom">Desde</label><input type="date" id="bookingFrom"></div>
+              <div class="field"><label for="bookingTo">Hasta inclusive</label><input type="date" id="bookingTo"></div>
             </div>
-            <p id="bookingCount" role="status"></p>
+            <div class="booking-summary"><p id="bookingCount" role="status"></p><button type="button" id="bookingClear" hidden>Limpiar</button></div>
             <div id="bookingRows"></div>
+            <button type="button" class="btn-ghost" id="bookingMore" hidden>Ver más reservas</button>
           </section>
           <div id="dashboardCalendarContent" hidden class="card pad dashboard-calendar-card dashboard-calendar-card-fit planner-card-fit dashboard-workspace-card">
             <div class="dashboard-calendar-header compact planner-header">

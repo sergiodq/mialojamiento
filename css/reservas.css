@@ -4,16 +4,54 @@
 #bookingList:not([hidden]) {overflow:auto; max-height:70dvh; min-height:0; min-width:0; width:100%; box-sizing:border-box}
 .booking-fields {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px}
 .booking-fields .field {display:grid; grid-template-columns:minmax(0,1fr); align-content:start; gap:6px; font-size:.875rem; font-weight:600; min-width:0}
-#bookingCount {margin:18px 0 8px; color:#565868}
-#bookingRows button {display:grid; grid-template-columns:1fr 1.2fr 1fr .85fr auto; gap:12px; width:100%; padding:16px 6px; align-items:center; background:white; color:#252539; border:0; border-top:1px solid #e6e1e5; text-align:left; font:inherit; cursor:pointer; overflow-wrap:anywhere}
-#bookingRows button:is(:hover,:focus-visible) {background:#fff3f5}
-#bookingRows .planner-legend-item {justify-self:start}
 #requiredGuide {margin:10px 0; font-size:.92rem; line-height:1.5}
 #requiredGuide strong, #reservaForm #capacityError {color:#a11741 !important}
 #reservaForm .field:has(> :required:not(:disabled)) > label[for]::after {content:" *"; color:#a11741; font-weight:800}
 @media(max-width:900px) {
   .booking-fields {grid-template-columns:repeat(2,minmax(0,1fr))}
-  #bookingRows button {grid-template-columns:1fr; gap:6px}
-  #bookingRows button > span:last-child {display:none}
   #bookingList:not([hidden]) {max-height:none; overflow:visible}
+}
+#bookingList [hidden] {display:none !important}
+.booking-search,.booking-tools,.booking-summary {display:flex;align-items:center;gap:8px}
+.booking-search .field {flex:1;min-width:0;margin:0}
+#bookingQuery {width:100%;padding:12px 12px 12px 42px !important;background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='21' height='21' viewBox='0 0 24 24' fill='none' stroke='%23706070' stroke-width='2'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='m15 15 6 6'/%3E%3C/svg%3E") no-repeat 13px center !important}
+.booking-tools {margin:12px 0 4px;flex-wrap:wrap}
+.booking-tools button,#bookingClear {border:1px solid #dfd8e2;border-radius:30px;min-height:42px;padding:7px 16px;background:white;color:#453b48;font:600 .9rem system-ui;cursor:pointer}
+.booking-tools button:is([aria-pressed=true],[aria-expanded=true],:hover) {background:#ffdee6;color:#70152f;border-color:transparent}
+#bookingFilters {color:#a51943}
+#bookingAdvanced {margin-top:14px}
+.booking-summary {justify-content:space-between;min-height:48px}
+body.dashboard-page #bookingList #bookingCount {margin:0;font-size:.9rem;color:#605665}
+#bookingClear {border:none;color:#a51943;padding-inline:6px}
+#bookingRows {display:grid;gap:10px}
+body.dashboard-page #bookingList #bookingRows button {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px 12px;
+  width:100%;padding:15px 18px;text-align:left;cursor:pointer;
+  background:white;color:#261e28;border:1px solid #e3dbe5;border-radius:16px;
+  font:inherit;overflow-wrap:anywhere;
+}
+body.dashboard-page #bookingList #bookingRows button:is(:hover,:focus-visible){background:#fff7fa;border-color:#c9879c}
+#bookingRows strong {font-size:1.05rem}
+#bookingRows .planner-legend-item {justify-self:end}
+.booking-room,.booking-dates {grid-column:1/-1;line-height:1.4;font-size:.93rem}
+.booking-dates {color:#625665;font-size:.87rem;font-variant-numeric:tabular-nums}
+#bookingMore {margin:14px auto 0}
+@media(max-width:839px) {
+  body.dashboard-page:has(#bookingList:not([hidden])) #topbar .topbar-actions:has(#quickNuevaReserva:not([hidden])),
+  body.dashboard-page:has(#bookingList:not([hidden])) #topbar #quickNuevaReserva:not([hidden]) {
+    display:inline-flex !important;align-items:center;justify-content:center;
+  }
+  body.dashboard-page:has(#bookingList:not([hidden])) :is(.m3-fab,.fab-dashboard) {display:none !important}
+  body.dashboard-page #bookingList:not([hidden]) {padding:0 !important;border:0 !important;background:transparent !important}
+  .booking-tools {gap:5px;margin-top:8px}
+  .booking-tools button {flex:1 0 auto;padding:6px 8px;font-size:.82rem;min-height:44px}
+  body.dashboard-page #bookingList #bookingRows button {padding:13px;gap:6px}
+}
+@media(max-width:480px) {
+  #bookingRows .planner-legend-item {grid-row:2;grid-column:1/-1;justify-self:start}
+  #bookingRows strong {grid-column:1/-1}
+  #bookingQuery::placeholder {font-size:.87rem}
+}
+@media(max-width:359px) {
+  .booking-tools button {flex-basis:45%}
 }
