@@ -72,3 +72,10 @@ test('reservation action stays off administration screens', () => {
     assert.equal(buildMobileNavModel(links, route).fab, null);
   }
 });
+
+test('Actividad y las pantallas internas mantienen una única sección activa',()=>{
+  const links=['Inicio','Usuarios','Reservas','Alojamientos'].map((label,i)=>({label,href:['dashboard.html#inicio','usuarios.html','dashboard.html#reservas','propiedades.html'][i]}));
+  for(const [page,hash,expected] of [['dashboard.html','#actividad','Inicio'],['dashboard.html','#reservas','Reservas'],['dashboard.html','#calendario','Reservas'],['unidades.html','','Alojamientos'],['nuevo_usuario.html','','Usuarios'],['nueva_reserva.html','','Reservas']]){
+    assert.deepEqual(links.filter(item=>isMobileNavItemActive(item,page,hash)).map(item=>item.label),[expected]);
+  }
+});

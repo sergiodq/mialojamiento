@@ -615,3 +615,37 @@ body.material-app-shell #plannerFilters .field :is(input,.m3-select-trigger) {
   border-radius:var(--dp-control-radius) !important;
   font-size:1rem !important;
 }
+
+/* Navegación móvil del panel. */
+@media (max-width:1199px) {
+  body.material-app-shell #topbar .m3-account-button .m3-icon {
+    display:inline-flex !important; align-items:center; justify-content:center;
+  }
+  body.material-app-shell #topbar .m3-account-button .m3-icon svg {width:24px !important;height:24px !important}
+}
+@media (max-width:839px) {
+  body.material-app-shell.dashboard-page #dashboardViews [data-dashboard-view="calendario"],
+  body.material-app-shell.dashboard-page #dashboardViews:not(:has([data-dashboard-view="actividad"]:not([hidden]))) {
+    display:none !important;
+  }
+  body.material-app-shell.dashboard-page :is(#dashboardViews,#bookingViews):not([hidden]):has(a[aria-current="page"]) {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px;
+    width:100%; margin:0 0 6px; padding:0; background:transparent !important;
+  }
+  body.material-app-shell.dashboard-page :is(#dashboardViews,#bookingViews) > a:not([hidden]) {
+    display:flex; justify-content:center; align-items:center;
+    box-sizing:border-box; width:100% !important; min-width:0; min-height:44px !important;
+    margin:0; padding:6px 8px !important; font-size:.94rem !important; font-weight:700;
+    border-radius:999px !important; border:1px solid var(--dp-mat-edge) !important;
+    background:white !important; color:var(--dp-mat-ink) !important;
+  }
+  body.material-app-shell.dashboard-page :is(#dashboardViews,#bookingViews) > a[aria-current="page"]:not([hidden]) {
+    background:var(--dp-mat-tonal) !important; color:var(--dp-mat-on-tonal) !important; border-color:transparent !important;
+  }
+  body.dashboard-page #superadminSummarySection .stat-item {padding-block:8px;gap:6px}
+  body.dashboard-page #superadminRecentReservations .stat-item {display:grid;grid-template-columns:minmax(0,1fr)}
+  body.dashboard-page #superadminRecentReservations strong {display:flex;align-items:center;justify-content:space-between;gap:6px}
+  body.dashboard-page #superadminSummarySection time {font-size:.85rem}
+  body.dashboard-page #dashboardCalendarContent .dashboard-calendar-header {gap:4px !important}
+  body.dashboard-page #dashboardCalendarContent .planner-titleblock {gap:4px 8px !important}
+}

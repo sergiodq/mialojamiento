@@ -904,7 +904,7 @@ function renderSuperadminSummary() {
   stateBox.innerHTML = counts.filter(item => item.total > 0)
     .map((item) => `
       <div class="stat-item">
-        <span>${escapeHtml(item.status)}</span>
+        ${reservationStatusBadge(item.status)}
         <strong>${item.total}</strong>
       </div>
     `)
@@ -917,8 +917,8 @@ function renderSuperadminSummary() {
   recentBox.innerHTML = recent.length
     ? recent.map((item) => `
         <div class="stat-item">
-          <span>${escapeHtml(item.cliente || 'Reserva')} · ${escapeHtml(item.propiedad_nombre || '—')}</span>
-          <strong>${escapeHtml(item.estado || 'pendiente')} · ${formatDate(item.fecha_inicio)}</strong>
+          <span>${escapeHtml(guestLabelInList(item, item.propiedad_nombre))} · ${escapeHtml(item.propiedad_nombre || '—')}</span>
+          <strong>${reservationStatusBadge(item.estado)} <time>${formatDate(item.fecha_inicio)}</time></strong>
         </div>
       `).join('')
     : '<div class="muted">No hay reservas para resumir.</div>';

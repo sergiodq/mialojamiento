@@ -29,10 +29,12 @@ export function isMobileNavItemActive(item, currentHref = '', currentHash = '') 
   const target = normalizeHref(item?.href || '');
   const current = normalizeHref(currentHref || '');
   if (item?.label === 'Reservas' && current === 'nueva_reserva.html') return true;
+  if (item?.label === 'Usuarios' && current === 'nuevo_usuario.html') return true;
+  if (item?.label === 'Alojamientos' && current === 'unidades.html') return true;
   if (target !== current) return false;
   const isCalendar = ['#planningBoard', '#calendario', '#reservas'].includes(currentHash);
   if (['Calendario', 'Reservas'].includes(item?.label)) return isCalendar;
-  if (item?.label === 'Inicio' && current === 'dashboard.html') return !isCalendar && currentHash !== '#actividad';
+  if (item?.label === 'Inicio' && current === 'dashboard.html') return !isCalendar;
   return true;
 }
 
@@ -80,6 +82,7 @@ function createIcon(name) {
     home: 'M3 10 12 3l9 7M5 9v12h5v-7h4v7h5V9',
     calendar_month: 'M5 5h14a2 2 0 0 1 2 2v13H3V7a2 2 0 0 1 2-2ZM7 3v4M17 3v4M3 10h18M7 14h2M15 14h2M7 17h2M15 17h2',
     apartment: 'M4 21V5h10v16M14 10h6v11M2 21h20M7 8h4M7 12h4M7 16h4M17 13h1M17 17h1',
+    person: 'M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 1 0 0 9ZM4 21v-1a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v1',
     group: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM17 4a4 4 0 0 1 0 8M22 21v-2a4 4 0 0 0-3-3.87',
     more_horiz: 'M4 12h.01M12 12h.01M20 12h.01',
     add: 'M12 5v14M5 12h14',
@@ -189,7 +192,7 @@ function renderAdaptiveChrome(session) {
   account.setAttribute('aria-expanded','false');
   account.setAttribute('aria-controls','m3-options-drawer');
   account.setAttribute('aria-haspopup','dialog');
-  account.append(createIcon('group'),doc.createTextNode('Cuenta'));
+  account.append(createIcon('person'));
   const accountHost = doc.querySelector('#topbar') || doc.body;
   accountHost.appendChild(account);
   session.accountButton = account;
