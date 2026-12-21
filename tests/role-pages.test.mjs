@@ -181,7 +181,8 @@ test('deactivating a property without a current or future stay only changes acti
   const dom=await openPage('propiedades.html','propiedades.js','',{...support,rol:'superadmin'},{emptyReservations:true});
   try{
     dom.window.confirm=()=>true;
-    document.querySelector('.btnPropertyState').click();
+    document.querySelector('[data-property-options="pa"]').click();
+    document.querySelector('#propertyOptionsSheet .btnPropertyState').click();
     await new Promise(resolve=>setTimeout(resolve,25));
     assert.equal(globalThis.__rolePage.writes.length,1);
     assert.equal(globalThis.__rolePage.writes[0].path,'propiedades/pa');
@@ -869,7 +870,7 @@ test('global mobile calendar reflects the current screen in its title and keeps 
   } finally {dom.window.close();}
 });
 
-test('compact lodging list links straight to rooms and keeps editing in the disclosure', async () => {
+test('superadmin mobile has direct room and edit actions, and a separate options sheet', async () => {
   const dom = await openPage('propiedades.html','propiedades.js','',{...support,rol:'superadmin'},{
     mobile:true,extraProperties:[{...property,id:'inactive',nombre:'Cabaña inactiva',activo:false}]
   });
@@ -878,8 +879,8 @@ test('compact lodging list links straight to rooms and keeps editing in the disc
     const list = doc.querySelector('#mobilePropertyList');
     const link = list.querySelector('a[href="unidades.html?propiedad=pa"]');
     assert.ok(link);
-    assert.equal(link.querySelector('.badge'),null);
-    assert.equal(link.querySelector('img'),null);
+    assert.match(list.querySelector('.sa-state').textContent,/Activa/);
+    assert.equal(list.querySelector('img'),null);
     const trigger = link.parentElement.querySelector('button[aria-haspopup="dialog"]');
     assert.match(trigger.getAttribute('aria-label'),/Opciones de/);
     trigger.click();
@@ -889,13 +890,14 @@ test('compact lodging list links straight to rooms and keeps editing in the disc
     doc.querySelector('#propertyOptionsClose').click();
     assert.equal(sheet.open,false);
     assert.equal(doc.activeElement,trigger);
-    trigger.click();
-    sheet.querySelector('.btnEditProperty').click();
+    const edit = link.parentElement.querySelector('.btnEditProperty');
+    edit.focus();
+    edit.click();
     await new Promise(resolve=>setTimeout(resolve,20));
     assert.equal(sheet.open,false);
     assert.equal(doc.querySelector('#propertyEditor').hidden,false);
     doc.querySelector('#btnCancelarEdicionPropiedad').click();
-    assert.equal(doc.activeElement,trigger);
+    assert.equal(doc.activeElement,edit);
     const create = doc.querySelector('#mobileNewProperty');
     create.click();
     assert.equal(doc.querySelector('#propertyEditor').hidden,false);
@@ -904,7 +906,7 @@ test('compact lodging list links straight to rooms and keeps editing in the disc
     const inactive = doc.querySelector('#verInactivas');
     inactive.checked = true;
     inactive.dispatchEvent(new dom.window.Event('change'));
-    assert.match(list.querySelector('a[href="unidades.html?propiedad=inactive"]').textContent,/Inactiva/);
+    assert.match(list.querySelector('a[href="unidades.html?propiedad=inactive"]').closest('li').textContent,/Inactiva/);
   } finally {dom.window.close();}
 });
 
@@ -1021,7 +1023,8 @@ test('lodging with no scheduled stays can be deactivated, but not on cached avai
     const dom=await openPage('propiedades.html','propiedades.js','',actor,{emptyReservations:true,cachedPaths});
     try {
       dom.window.confirm=()=>true;
-      dom.window.document.querySelector('#propiedadesBody .btnPropertyState').click();
+      dom.window.document.querySelector('[data-property-options="pa"]').click();
+      dom.window.document.querySelector('#propertyOptionsSheet .btnPropertyState').click();
       await new Promise(resolve=>setTimeout(resolve,20));
       if(cachedPaths.length){
         assert.equal(globalThis.__rolePage.writes.length,0);
@@ -1222,5 +1225,39 @@ test('Inicio actualiza inventario y agenda al volver y al cambiar el día local'
     assert.equal(doc.querySelector('#ownerArrivals').textContent,'0');
     assert.equal(doc.querySelector('#ownerDepartures').textContent,'1');
     assert.equal(doc.querySelector('#kpiDisponiblesHoy').textContent,'1');
+  }finally{dom.window.close();}
+});
+
+test('Alojamientos de superadmin concentra los datos técnicos en opciones y mantiene la búsqueda y el estado',async()=>{
+  const dom=await openPage('propiedades.html','propiedades.js','',{...support,rol:'superadmin'},{
+    extraProperties:[{...property,id:'otra-id',nombre:'Sur',empresa_id:'otra-empresa',codigo:'PRO-984',activo:false}]
+  });
+  try{
+    const {document:doc,Event}=dom.window;
+    const q=selector=>doc.querySelector(selector);
+    assert.equal(q('#topbar h2').textContent,'Alojamientos');
+    assert.equal(q('#topbar .inventory-home-link, #propertyList h3, #propertyList table'),null);
+    assert.equal(q('#mobilePropertyList li .btnEditProperty').textContent.trim(),'Editar');
+    assert.match(q('#mobilePropertyList').textContent,/14:00.*10:00/s);
+    q('#verInactivas').click();
+    assert.equal(q('#propertyListCount').textContent,'2 alojamientos');
+    q('#filtroPropiedad').value='PRO-984';
+    q('#filtroPropiedad').dispatchEvent(new Event('input'));
+    assert.equal(q('#propertyListCount').textContent,'1 alojamiento');
+    assert.doesNotMatch(q('#mobilePropertyList').textContent,/PRO-984|otra-id|otra-empresa/);
+    const opener=q('[data-property-options="otra-id"]');
+    opener.click();
+    const sheet=q('#propertyOptionsSheet');
+    assert.equal(sheet.open,true);
+    for(const value of ['PRO-984','otra-empresa','otra-id','Reactivar']) assert.ok(sheet.textContent.includes(value));
+    dom.window.confirm=()=>false;
+    sheet.querySelector('.btnPropertyState').click();
+    await new Promise(resolve=>setTimeout(resolve,10));
+    assert.equal(sheet.open,false);
+    assert.equal(doc.activeElement,opener);
+    assert.deepEqual(globalThis.__rolePage.writes,[]);
+    q('#filtroPropiedad').value='no-existe';
+    q('#filtroPropiedad').dispatchEvent(new Event('input'));
+    assert.match(q('#mobilePropertyList').textContent,/No hay alojamientos/);
   }finally{dom.window.close();}
 });

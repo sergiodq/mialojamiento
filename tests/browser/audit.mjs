@@ -123,6 +123,36 @@ const scenarios=[
  }],
  ['usuario-alta','/nuevo_usuario.html','#usuarioForm #nombre','admin'],
  ['usuario-editar','/nuevo_usuario.html?id=pending','#userActivation','superadmin'],
+ ['super-alojamientos','/propiedades.html','[data-property-options="pa"]','superadmin'],
+ ['super-opciones','/propiedades.html','[data-property-options="pa"]','superadmin',async page=>{
+   const trigger=page.locator('[data-property-options="pa"]');
+   const sheet=page.locator('#propertyOptionsSheet[open]');
+   const edit=page.locator('.btnEditProperty[data-id="pa"]');
+   const create=page.locator('#mobileNewProperty:visible, #btnNuevaPropiedad:visible');
+   const cancel=page.locator('#propertyEditor:not([hidden]) #btnCancelarEdicionPropiedad');
+   await create.click();
+   await cancel.waitFor();
+   assert.equal(await create.count(),0);
+   await cancel.click();
+   await edit.click();
+   await cancel.click();
+   await page.locator('#verInactivas').check();
+   await page.locator('#filtroPropiedad').fill('inactivo');
+   await page.locator('[data-property-options="pinactive"]').waitFor();
+   await page.locator('#filtroPropiedad').fill('');
+   // Mantener el disparador fuera de la barra inferior fija al medir la fila.
+   await trigger.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+   const before=await edit.boundingBox();
+   await trigger.click();
+   await sheet.waitFor();
+   const after=await edit.boundingBox();
+   if(Object.keys(before).some(key=>Math.abs(before[key]-after[key])>1))throw Error('Se movieron las acciones '+JSON.stringify({before,after}));
+   await page.keyboard.press('Escape');
+   await sheet.waitFor({state:'hidden'});
+   if(!await trigger.evaluate(el=>el===document.activeElement))throw Error('No se recuperó el foco');
+   await trigger.click();
+   await sheet.waitFor();
+ }],
  ['alojamientos','/propiedades.html','#propertyListCount','admin'],
  ['opciones-alojamiento','/propiedades.html','#propertyListCount','admin',async page=>{
    if(await page.locator('#mobilePropertyList').isVisible()){

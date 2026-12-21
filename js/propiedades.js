@@ -151,12 +151,70 @@ function renderMobileProperties(filtered, searching) {
   }).join('') || `<li class="compact-property-empty">${searching ? 'No hay alojamientos que coincidan con tu búsqueda.' : 'No hay alojamientos para mostrar.'}</li>`;
 }
 
+function setupSuperProperties() {
+  document.body.classList.add('super-properties');
+  qs('#topbar .inventory-home-link')?.remove();
+  qs('#topbar .topbar-actions').prepend(qs('#btnNuevaPropiedad'));
+  const list = qs('#propertyList');
+  list.className = 'sa-list';
+  list.querySelector('.management-list-heading').remove();
+  list.querySelector('.table-wrap').remove();
+  const filters = list.querySelector('.toolbar');
+  filters.className = 'sa-filters';
+  filters.after(qs('#propertyListCount'));
+  qs('#filtroPropiedad').placeholder = 'Nombre, ciudad o código';
+}
+
+function propertyDetails(property) {
+  return `<dl class="sa-details">
+    <div><dt>Código interno</dt><dd>${escapeHtml(property.codigo || '—')}</dd></div>
+    <div><dt>Ámbito</dt><dd>${escapeHtml(property.empresa_id || '—')}</dd></div>
+    <div><dt>ID de Firebase</dt><dd>${escapeHtml(property.id)}</dd></div>
+  </dl>`;
+}
+
+function renderSuperProperties(filtered, searching) {
+  const hasDialog = typeof qs('#propertyOptionsSheet')?.showModal === 'function';
+  qs('#mobilePropertyList').innerHTML = filtered.map(property => {
+    const id = escapeHtml(property.id);
+    const name = escapeHtml(property.nombre || 'Alojamiento');
+    const location = [property.tipo, property.ciudad].filter(Boolean).join(' · ');
+    const dots = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><circle cx="10" cy="3.5" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="10" cy="16.5" r="1.8"/></svg>';
+    return `<li class="sa-property">
+      <div class="sa-heading">
+        <strong>${name}</strong>
+        <span class="sa-state${property.activo ? ' is-active' : ''}">${property.activo ? 'Activa' : 'Inactiva'}</span>
+      </div>
+      ${location ? `<div class="sa-location">${escapeHtml(location)}</div>` : ''}
+      <div class="sa-times">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <span>Entrada <b>${escapeHtml(property.check_in || '—')}</b></span>
+        <span>Salida <b>${escapeHtml(property.check_out || '—')}</b></span>
+      </div>
+      <div class="sa-actions">
+        <button type="button" class="btnEditProperty" data-id="${id}" aria-label="Editar ${name}">Editar</button>
+        <a href="unidades.html?propiedad=${encodeURIComponent(property.id)}" aria-label="Habitaciones de ${name}">Habitaciones</a>
+        ${hasDialog
+          ? `<button type="button" data-property-options="${id}" aria-haspopup="dialog" aria-controls="propertyOptionsSheet" aria-label="Opciones de ${name}">${dots}</button>`
+          : `<details class="sa-fallback"><summary aria-label="Opciones de ${name}">${dots}</summary>
+              <div>${propertyDetails(property)}<button type="button" class="btnPropertyState" data-id="${id}">${property.activo ? 'Desactivar' : 'Reactivar'}</button></div>
+            </details>`}
+      </div>
+    </li>`;
+  }).join('') || `<li class="sa-empty">${searching ? 'No hay alojamientos que coincidan con tu búsqueda.' : 'No hay alojamientos para mostrar.'}</li>`;
+}
+
 function applyFilters() {
   const text = qs('#filtroPropiedad')?.value || '';
   const includeInactive = qs('#verInactivas')?.checked || false;
   const filtered = properties.filter((item) => propertyMatchesFilter(item, text) && (includeInactive ? true : item.activo));
-  renderTable(filtered);
-  renderMobileProperties(filtered, Boolean(text.trim()));
+  const searching = Boolean(text.trim());
+  if (isSuperadmin(currentProfile)) {
+    renderSuperProperties(filtered, searching);
+  } else {
+    renderTable(filtered);
+    renderMobileProperties(filtered, searching);
+  }
   const count = qs('#propertyListCount');
   if (count) count.textContent = `${filtered.length} alojamiento${filtered.length === 1 ? '' : 's'}`;
   const toggle = qs('#mobilePropertyFilters');
@@ -273,7 +331,8 @@ function setEditorVisible(visible) {
     qs('#propertyFormTitle')?.focus({ preventScroll: true });
     editor?.scrollIntoView?.({ block: 'start' });
   } else if (wasVisible) {
-    const fallback = qs('#btnNuevaPropiedad');
+    const fallback = isSuperadmin(currentProfile) && window.matchMedia('(max-width: 839px)').matches
+      ? qs('#mobileNewProperty') : qs('#btnNuevaPropiedad');
     if (editorOpener?.isConnected && (list?.contains(editorOpener) || editorOpener.id === 'mobileNewProperty')) editorOpener.focus();
     else if (fallback && !fallback.hidden) fallback.focus();
     else list?.focus();
@@ -426,6 +485,14 @@ async function editProperty(propertyId) {
   return true;
 }
 
+async function openPropertyEditor(id) {
+  try {
+    await editProperty(id);
+  } catch {
+    showToast('No pudimos abrir ese alojamiento. Probá de nuevo.', 'error', 'No se pudo abrir');
+  }
+}
+
 function bindListActions(container) {
   container?.addEventListener('click', async (event) => {
     const editBtn = event.target.closest('.btnEditProperty');
@@ -435,7 +502,8 @@ function bindListActions(container) {
         disclosure.open = false;
         qs('summary', disclosure)?.focus();
       }
-      await editProperty(editBtn.dataset.id);
+      if (isSuperadmin(currentProfile)) editBtn.focus({preventScroll: true});
+      await openPropertyEditor(editBtn.dataset.id);
       return;
     }
     const stateBtn = event.target.closest('.btnPropertyState');
@@ -455,11 +523,12 @@ function bindPropertyOptionsSheet() {
   const dialog = qs('#propertyOptionsSheet');
   const list = qs('#mobilePropertyList');
   if (!list || typeof dialog?.showModal !== 'function') return;
+  const superadmin = isSuperadmin(currentProfile);
   let trigger = null;
   const mobile = window.matchMedia('(max-width: 839px)');
 
   function restoreFocus(origin) {
-    const target = origin?.isConnected && mobile.matches ? origin : qs('#filtroPropiedad');
+    const target = origin?.isConnected && (superadmin || mobile.matches) ? origin : qs('#filtroPropiedad');
     target?.focus({preventScroll: true});
   }
 
@@ -480,7 +549,8 @@ function bindPropertyOptionsSheet() {
     const id = escapeHtml(property.id);
     const editLabel = isSoporte(currentProfile) ? 'Ver datos y contacto' : 'Editar datos';
     qs('#propertyOptionsActions').innerHTML = `
-      <button type="button" class="btnEditProperty property-sheet-action" data-id="${id}">${editLabel}</button>
+      ${superadmin ? propertyDetails(property)
+        : `<button type="button" class="btnEditProperty property-sheet-action" data-id="${id}">${editLabel}</button>`}
       ${canManageProperties(currentProfile)
         ? `<button type="button" class="btnPropertyState property-sheet-action${property.activo ? ' is-destructive' : ''}" data-id="${id}">${property.activo ? 'Desactivar alojamiento' : 'Reactivar alojamiento'}</button>` : ''}
     `;
@@ -490,7 +560,7 @@ function bindPropertyOptionsSheet() {
 
   qs('#propertyOptionsClose').addEventListener('click', closeSheet);
   dialog.addEventListener('close', () => { if (trigger && !dialog.open) closeSheet(); });
-  mobile.addEventListener?.('change', event => { if (!event.matches && dialog.open) closeSheet(); });
+  mobile.addEventListener?.('change', event => { if (!superadmin && !event.matches && dialog.open) closeSheet(); });
   dialog.addEventListener('click', async event => {
     if (event.target === dialog) { closeSheet(); return; }
     const edit = event.target.closest('.btnEditProperty');
@@ -498,11 +568,7 @@ function bindPropertyOptionsSheet() {
     if (!edit && !state) return;
     closeSheet();
     if (edit) {
-      try {
-        await editProperty(edit.dataset.id);
-      } catch (error) {
-        showToast('No pudimos abrir ese alojamiento. Probá de nuevo.', 'error', 'No se pudo abrir');
-      }
+      await openPropertyEditor(edit.dataset.id);
     } else {
       const id = state.dataset.id;
       await setPropertyActiveState(id);
@@ -554,10 +620,11 @@ async function init() {
   }
   renderTopbar({
     title: 'Alojamientos',
-    subtitle: owner ? '' : 'Elegí un alojamiento para editar sus datos, habitaciones o estado.',
+    subtitle: owner || isSuperadmin(currentProfile) ? '' : 'Elegí un alojamiento para editar sus datos, habitaciones o estado.',
     actionsHtml: `<a class="btn-ghost inventory-home-link ${owner ? 'owner-back-link' : ''}" href="dashboard.html">‹ Inicio</a>${canManageProperties(currentProfile) ? '<button id="mobileNewProperty" type="button" class="btn" aria-label="Nuevo alojamiento">+ Nuevo</button>' : ''}`
   });
 
+  if (isSuperadmin(currentProfile)) setupSuperProperties();
   bindCommonActions();
   fillTypeOptions();
   renderAmenities();
