@@ -23,6 +23,7 @@
   <link rel="stylesheet" href="css/planning-single-screen.css">
   <link rel="stylesheet" href="css/planning-bookings-compact.css">
   <link rel="stylesheet" href="css/dashboard-views.css">
+  <link rel="stylesheet" href="css/owner-home.css">
   <link rel="stylesheet" href="css/mobile-audit.css">
   <link rel="stylesheet" href="css/controles.css">
   <link rel="stylesheet" href="css/material-app-shell.css">
@@ -50,7 +51,91 @@
           <h2 id="dashboardEmptyTitle"></h2>
           <p id="dashboardEmptyText"></p>
           <a id="dashboardEmptyAction" class="btn" hidden href="propiedades.html">Ir a Alojamientos</a>
+          <a id="ownerManual" class="btn-ghost" href="nueva_reserva.html" hidden>Crear reserva manual</a>
         </section>
+        <template id="ownerHomeTemplate">
+          <section id="ownerOperations" aria-label="Inicio del propietario" hidden>
+            <div id="dashboardOverviewContent" hidden>
+              <div class="oh-head">
+                <div class="oh-date">
+                  <h2 id="ownerToday"></h2>
+                  <button type="button" id="ownerRefresh" title="Actualizar datos" aria-label="Actualizar datos">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></svg>
+                    <span id="ownerUpdated" aria-live="polite"></span>
+                  </button>
+                </div>
+                <span id="ownerSoleProperty" hidden></span>
+                <div id="ownerPropertyField" hidden>
+                  <select id="ownerProperty" aria-label="Alojamiento"></select>
+                </div>
+                <div class="oh-actions">
+                  <a class="btn" id="ownerNewReservation" href="nueva_reserva.html" hidden>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nueva reserva
+                  </a>
+                  <a class="btn-ghost" id="ownerCalendar" href="dashboard.html#calendario">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>Ver calendario
+                  </a>
+                </div>
+              </div>
+              <div id="ownerSetup"></div>
+              <div class="oh-metrics">
+                <button type="button" data-jump="ownerIn" aria-controls="ownerIn">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4h6a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6M3 12h12m-5-5 5 5-5 5"/></svg>
+                  <strong id="ownerArrivals">0</strong><span>Entradas hoy</span>
+                </button>
+                <button type="button" data-jump="ownerOut" aria-controls="ownerOut">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6M9 12h12m-5-5 5 5-5 5"/></svg>
+                  <strong id="ownerDepartures">0</strong><span>Salidas hoy</span>
+                </button>
+                <button type="button" data-jump="ownerAttention" aria-controls="ownerAttention">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                  <strong id="ownerPending">0</strong><span>Pendientes <small>(7 días)</small></span>
+                </button>
+              </div>
+            </div>
+            <div id="dashboardOverviewDetails" hidden>
+              <section class="oh-panel oh-availability" aria-labelledby="ownerTonight">
+                <h2 id="ownerTonight">Esta noche</h2>
+                <div id="ownerInventory">
+                  <p class="oh-total"><strong id="kpiDisponiblesHoy">0</strong> de <span id="kpiUnidades">0</span> <span id="ownerFreeLabel">habitaciones libres</span></p>
+                  <div class="oh-bar" aria-hidden="true"></div>
+                  <div class="oh-breakdown">
+                    <span><b id="ownerReserved">0</b> <span id="ownerReservedLabel">reservadas</span></span>
+                    <span><b id="ownerBlocked">0</b> <span id="ownerBlockedLabel">bloqueadas</span></span>
+                    <span><b id="ownerMaintenance">0</b> en mantenimiento</span>
+                  </div>
+                </div>
+                <details id="ownerByProperty">
+                  <summary>Disponibilidad por alojamiento</summary>
+                  <ul id="dashboardProperties"></ul>
+                </details>
+              </section>
+              <section class="oh-panel oh-agenda" aria-labelledby="ownerAgendaTitle">
+                <h2 id="ownerAgendaTitle">Agenda de hoy</h2>
+                <div id="ownerMovements">
+                  <div id="ownerTodayMovements">
+                    <section id="ownerOut" tabindex="-1"><h3>Salidas</h3><div></div></section>
+                    <section id="ownerIn" tabindex="-1"><h3>Entradas</h3><div></div></section>
+                  </div>
+                  <details id="ownerUpcoming" hidden>
+                    <summary>Ver los próximos 6 días</summary>
+                    <div id="ownerUpcomingMovements"></div>
+                  </details>
+                </div>
+              </section>
+              <section class="oh-panel" id="ownerAttention" tabindex="-1" aria-labelledby="ownerAttentionTitle">
+                <h2 id="ownerAttentionTitle">Requieren tu atención</h2>
+                <p class="oh-caption">Hoy y los próximos 6 días</p>
+                <details id="ownerPayments">
+                  <summary><span>Pendientes de pago</span><b>0</b></summary><div></div>
+                </details>
+                <details id="ownerConfirmations">
+                  <summary><span>Por confirmar</span><b>0</b></summary><div></div>
+                </details>
+              </section>
+            </div>
+          </section>
+        </template>
         <section id="dashboardOverview" aria-label="Resumen del panel" hidden>
           <div id="dashboardOverviewContent" hidden>
             <h2 id="dashboardOverviewTitle">Ocupación de hoy</h2>
@@ -75,33 +160,6 @@
 
             </div>
           </div>
-          <section id="ownerOperations" class="owner-operations" aria-labelledby="ownerOperationsTitle" hidden>
-            <div class="owner-summary-heading">
-              <div>
-                <h2 id="ownerOperationsTitle">Tu agenda de hoy</h2>
-                <p id="ownerToday" class="muted"></p>
-              </div>
-              <div class="owner-daily-actions">
-                <a class="btn" href="nueva_reserva.html" id="ownerNewReservation" hidden>+ Anotar una reserva</a>
-                <a class="btn-ghost" href="dashboard.html#calendario">Ver calendario</a>
-              </div>
-            </div>
-            <section class="card pad owner-movements-card" aria-labelledby="ownerMovementsTitle">
-              <h2 id="ownerMovementsTitle">Quién llega y quién se va</h2>
-              <div id="ownerMovements">
-                <div id="ownerTodayMovements"></div>
-                <details id="ownerUpcoming" hidden>
-                  <summary>Ver los próximos 6 días</summary>
-                  <div id="ownerUpcomingMovements"></div>
-                </details>
-              </div>
-            </section>
-            <div class="owner-summary-metrics">
-              <article class="card pad"><span>Entradas hoy</span><strong id="ownerArrivals">0</strong></article>
-              <article class="card pad"><span>Salidas hoy</span><strong id="ownerDepartures">0</strong></article>
-              <article class="card pad"><span>Pendientes para estos 7 días</span><strong id="ownerPending">0</strong><small>Por confirmar o cobrar</small></article>
-            </div>
-          </section>
           <div id="dashboardOverviewDetails" class="dashboard-overview-details" hidden>
             <section class="card pad" aria-labelledby="dashboardPropertiesTitle">
               <h2 id="dashboardPropertiesTitle">Alojamientos</h2>
