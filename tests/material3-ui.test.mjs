@@ -22,7 +22,7 @@ test('buildMobileNavModel only exposes actions already allowed by desktop naviga
     { label: 'Nueva reserva', href: 'nueva_reserva.html' }
   ];
   const model = buildMobileNavModel(adminLinks, 'dashboard.html');
-  assert.deepEqual(model.primary.map(item => item.label), ['Usuarios', 'Inicio', 'Calendario', 'Alojamientos']);
+  assert.deepEqual(model.primary.map(item => item.label), ['Inicio', 'Usuarios', 'Calendario', 'Alojamientos']);
   assert.equal(model.fab?.href, 'nueva_reserva.html');
   assert.deepEqual(model.secondary, []);
 });

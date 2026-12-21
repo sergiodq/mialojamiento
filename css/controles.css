@@ -592,7 +592,7 @@ body.material-app-shell #bookingViews a.btn-ghost[aria-current=page] {
   body .m3-select-option {min-block-size:54px}
   body .booking-fields :is(.m3-select-trigger,.m3-datetime-trigger) {padding-inline:9px !important;gap:6px}
 }
-@media(max-width:420px) {
+@media(max-width:374px) {
   body .booking-fields {grid-template-columns:minmax(0,1fr)}
 }
 
@@ -630,7 +630,7 @@ body.material-app-shell #plannerFilters .field :is(input,.m3-select-trigger) {
   }
   body.material-app-shell.dashboard-page :is(#dashboardViews,#bookingViews):not([hidden]):has(a[aria-current="page"]) {
     display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px;
-    width:100%; margin:0 0 6px; padding:0; background:transparent !important;
+    width:100%; margin:8px 0 6px !important; padding:0; background:transparent !important;
   }
   body.material-app-shell.dashboard-page :is(#dashboardViews,#bookingViews) > a:not([hidden]) {
     display:flex; justify-content:center; align-items:center;
@@ -648,4 +648,18 @@ body.material-app-shell #plannerFilters .field :is(input,.m3-select-trigger) {
   body.dashboard-page #superadminSummarySection time {font-size:.85rem}
   body.dashboard-page #dashboardCalendarContent .dashboard-calendar-header {gap:4px !important}
   body.dashboard-page #dashboardCalendarContent .planner-titleblock {gap:4px 8px !important}
+}
+
+@media(max-width:839px) {
+  body.material-app-shell .m3-bottom-nav a.m3-bottom-nav-item {
+    flex:1 1 0; min-width:0; align-items:center; gap:4px;
+  }
+  body.dashboard-page #bookingList .booking-fields {gap:10px}
+  body.dashboard-page #bookingList .booking-fields .field {margin:0;gap:4px}
+  body.dashboard-page #bookingList .booking-fields .m3-datetime-trigger {
+    font-size:.9rem !important; padding-inline:8px !important; gap:4px;
+  }
+  body.dashboard-page #bookingList .m3-datetime-symbol {font-size:1.1rem}
+  body.dashboard-page #bookingCount {margin:12px 0 4px}
+  body.dashboard-page #bookingRows button {padding:12px 4px}
 }

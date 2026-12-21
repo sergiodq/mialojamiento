@@ -51,9 +51,8 @@ export function buildMobileNavModel(links = [], currentHref = '') {
   const newReservation = byLabel('nueva reserva') || (reservations && { href: 'nueva_reserva.html' });
   const primary = [];
   // Mostrar todos los destinos autorizados, sin esconder Usuarios en «Más».
-  // En celulares y tablets, Usuarios queda en el extremo izquierdo.
-  if (users) primary.push({ label: 'Usuarios', href: users.href, icon: 'group' });
   if (dashboard) primary.push({ label: 'Inicio', href: `${normalizeHref(dashboard.href)}#inicio`, icon: 'home' });
+  if (users) primary.push({ label: 'Usuarios', href: users.href, icon: 'group' });
   if (reservations) primary.push({ label: 'Reservas', href: reservations.href, icon: 'calendar_month' });
   else if (dashboard) primary.push({ label: 'Calendario', href: `${normalizeHref(dashboard.href)}#calendario`, icon: 'calendar_month' });
   if (properties) primary.push({ label: 'Alojamientos', href: properties.href, icon: 'apartment' });
