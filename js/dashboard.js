@@ -27,6 +27,7 @@ import {
   showToast,
   escapeHtml
 } from './app-helpers.js';
+import { mountOwnerHome } from './owner-home.js';
 import { logoutUser } from './auth.js';
 import { bindReservationPreview } from './reservation-preview.js';
 
@@ -207,23 +208,21 @@ function updateDashboardContent() {
   const showEmpty = dashboardDataReady && (dashboardView === 'inicio' && !hasActiveUnits ||
     dashboardView === 'calendario' && !isBookingList() && !hasCalendarData);
   qs('#dashboardOverviewContent').hidden = !dashboardDataReady || (!owner && !hasActiveUnits);
-  qs('#ownerOperations').hidden = !dashboardDataReady || !owner;
-  if (owner) {
-    qs('#dashboardOverviewTitle').textContent = 'Habitaciones para esta noche';
-    qs('#kpiUnidades').parentElement.querySelector('.kpi-foot').textContent = 'Las que tenés habilitadas para reservar.';
-    qs('#kpiDisponiblesHoy').parentElement.querySelector('.kpi-foot').textContent = 'Sin reserva ni bloqueo para hoy.';
-    qs('#dashboardActivityTitle').textContent = 'Últimas reservas de esta semana';
-    qs('#kpiUnidades').parentElement.querySelector('.kpi-label').textContent = 'Habitaciones activas';
-    qs('#kpiOcupadasHoy').parentElement.querySelector('.kpi-label').textContent = 'No disponibles hoy';
-    qs('#kpiDisponiblesHoy').parentElement.querySelector('.kpi-label').textContent = 'Libres hoy';
-    qs('#kpiOcupadasHoy').parentElement.querySelector('.kpi-foot').textContent = 'Unidades ocupadas, bloqueadas o en mantenimiento.';
-  }
-  qs('#dashboardOverviewDetails').hidden = !dashboardDataReady || (!properties.some(property => property.activo) && !reservations.length);
+  if (owner) qs('#ownerOperations').hidden = !dashboardDataReady;
+  else qs('#dashboardOverviewDetails').hidden = !dashboardDataReady || (!properties.some(property => property.activo) && !reservations.length);
   qs('#dashboardCalendarContent').hidden = isBookingList() || !dashboardDataReady || !hasCalendarData;
   qs('#bookingList').hidden = !isBookingList() || !dashboardDataReady;
   if (isBookingList() && dashboardDataReady) renderBookingList();
-  qs('#dashboardEmpty').hidden = !showEmpty;
-  if (showEmpty) {
+  if (!owner || dashboardView !== 'inicio') qs('#dashboardEmpty').hidden = !showEmpty;
+  if (showEmpty && owner && dashboardView === 'calendario') {
+    qs('#dashboardOverview').before(qs('#dashboardEmpty'));
+    qs('#dashboardEmptyTitle').textContent = 'Todavía no hay alojamientos activos';
+    qs('#dashboardEmptyText').textContent = 'Creá un alojamiento y agregale sus habitaciones para empezar a tomar reservas.';
+    qs('#dashboardEmptyAction').hidden = false;
+    qs('#dashboardEmptyAction').textContent = 'Cargar mi alojamiento';
+    qs('#dashboardEmptyAction').href = 'propiedades.html';
+    qs('#ownerManual').hidden = true;
+  } else if (showEmpty && !owner) {
     const hasProperty = properties.some(property => property.activo);
     qs('#dashboardEmptyTitle').textContent = hasProperty ? 'Todavía no hay habitaciones activas' : 'Todavía no hay alojamientos activos';
     qs('#dashboardEmptyText').textContent = canManageProperties(currentProfile)
@@ -231,11 +230,6 @@ function updateDashboardContent() {
           'Creá un alojamiento y agregale sus habitaciones para empezar a tomar reservas.')
       : 'Cuando haya alojamientos y habitaciones disponibles para tu cuenta, aparecerán acá.';
     const action = qs('#dashboardEmptyAction');
-    if (owner) {
-      const active = properties.filter(property => property.activo);
-      action.textContent = hasProperty ? 'Cargar habitaciones' : 'Cargar mi alojamiento';
-      action.href = active.length === 1 ? `unidades.html?propiedad=${encodeURIComponent(active[0].id)}` : 'propiedades.html';
-    }
     action.hidden = !canManageProperties(currentProfile);
   }
   renderQuickActions();
@@ -246,10 +240,9 @@ function renderQuickActions() {
   const btnReservationFab = qs('#quickNuevaReservaFab');
   const canBook = dashboardDataReady && canCreateReservations(currentProfile) &&
     properties.some(property => property.activo);
-  const ownerHome = isAdmin(currentProfile) && dashboardView === 'inicio';
-  qs('#ownerNewReservation')?.toggleAttribute('hidden', !canBook);
-  btnReservation?.toggleAttribute('hidden', !canBook || ownerHome);
-  btnReservationFab?.toggleAttribute('hidden', !canBook || ownerHome);
+  const atOwnerHome = isAdmin(currentProfile) && dashboardView === 'inicio';
+  btnReservation?.toggleAttribute('hidden', !canBook || atOwnerHome);
+  btnReservationFab?.toggleAttribute('hidden', !canBook || atOwnerHome);
   qs('#quickNuevaReservaPlanning')?.toggleAttribute('hidden', !canBook);
 }
 
@@ -370,10 +363,19 @@ function summarizeProperties() {
     staysByProperty.get(item.propiedad_id).push(item);
   }
   return properties.filter(property => property.activo).map(property => {
-    const units = (unitsCache.get(property.id) || []).filter(unit => unit.activa);
+    const catalog = unitsCache.get(property.id) || [];
+    const units = catalog.filter(unit => unit.activa);
     const stays = staysByProperty.get(property.id) || [];
-    const occupied = units.filter(unit => buildRoomRow({ property, unit }, stays).reservations.length).length;
-    return { property, total: units.length, occupied };
+    const counts = {reserved:0, blocked:0, maintenance:0};
+    // Cada habitación cuenta una vez, incluso con registros históricos superpuestos.
+    for (const unit of units) {
+      const matches = buildRoomRow({property,unit},stays).reservations;
+      if (matches.some(item=>item.estado === 'mantenimiento')) counts.maintenance++;
+      else if (matches.some(item=>item.estado === 'bloqueada')) counts.blocked++;
+      else if (matches.length) counts.reserved++;
+    }
+    return {property, total:units.length, hasCatalog:catalog.length > 0, ...counts,
+      occupied:counts.reserved + counts.blocked + counts.maintenance};
   });
 }
 
@@ -432,49 +434,65 @@ function renderOverviewDetails(summary) {
   }).join('') + '</ul>';
 }
 
-function renderOwnerOperations() {
-  if (!isAdmin(currentProfile)) return;
-  const current = new Date();
-  const today = dateToISO(current);
-  const limit = addDaysISO(today, 7);
-  const guestStays = reservations.filter(item =>
-    item.fecha_inicio && item.fecha_fin &&
-    ['confirmada', 'pendiente', 'pendiente de pago'].includes(item.estado));
-  qs('#ownerToday').textContent = new Intl.DateTimeFormat('es-AR', {dateStyle: 'full'}).format(current);
-  qs('#ownerArrivals').textContent = String(guestStays.filter(item => item.fecha_inicio === today).length);
-  qs('#ownerDepartures').textContent = String(guestStays.filter(item => item.fecha_fin === today).length);
-  qs('#ownerPending').textContent = String(guestStays.filter(item =>
-    item.fecha_fin > today && item.estado !== 'confirmada').length);
+let ownerHome;
+let refreshingHome = false;
 
-  const upcoming = guestStays.flatMap(item => [
-    {item, date: item.fecha_inicio, label: 'Entrada'},
-    {item, date: item.fecha_fin, label: 'Salida'},
-  ]).filter(move => move.date >= today && move.date < limit)
-    .sort((a, b) => a.date.localeCompare(b.date) ||
-      Number(a.label === 'Entrada') - Number(b.label === 'Entrada') ||
-      (a.item.cliente || '').localeCompare(b.item.cliente || '', 'es'));
-  const renderList = moves => `<ul class="dashboard-summary-list owner-movement-list">${moves.map(({item,date,label}) => {
-      const property = item.propiedad_nombre || properties.find(property => property.id === item.propiedad_id)?.nombre;
-      const unit = item.unidad_nombre || item.unidad;
-      const details = [property, unit].filter(Boolean).join(' · ');
-      return `<li>
-        <a href="nueva_reserva.html?id=${encodeURIComponent(item.id)}">
-          <strong>${escapeHtml(item.cliente || 'Reserva')}</strong>
-          <span>${escapeHtml(details)}</span>
-          <div>${reservationStatusBadge(item.estado)}</div>
-        </a>
-        <span class="owner-movement-date ${label === 'Entrada' ? 'is-arrival' : 'is-departure'}">${label}${date === today ? '' : ' · ' + escapeHtml(formatDate(date))}</span>
-      </li>`;
-    }).join('')}</ul>`;
-  const todaysMoves = upcoming.filter(move => move.date === today);
-  const laterMoves = upcoming.filter(move => move.date > today);
-  qs('#ownerTodayMovements').innerHTML = todaysMoves.length
-    ? renderList(todaysMoves.slice(0, 6)) + (todaysMoves.length > 6
-      ? `<details class="owner-more-today"><summary>Ver las otras ${todaysMoves.length - 6} entradas y salidas de hoy</summary>${renderList(todaysMoves.slice(6))}</details>`
-      : '')
-    : '<p class="muted">Hoy no hay entradas ni salidas anotadas.</p>';
-  qs('#ownerUpcoming').hidden = laterMoves.length === 0;
-  qs('#ownerUpcomingMovements').innerHTML = laterMoves.length ? renderList(laterMoves) : '';
+function setupOwnerHome() {
+  ownerHome = mountOwnerHome({
+    escapeHtml, formatDate, dateToISO, reservationStatusBadge, guestLabelInList,
+    onDetail(id, trigger) {
+      reservationDetailTrigger = trigger;
+      openPlannerReservationDetail(id);
+    },
+    onCalendar(id) {
+      plannerScope = !id && canUsePlannerOverview() ? 'all' : 'property';
+      activePlannerPropertyId = id || properties[0]?.id;
+      currentMonth = new Date();
+      calendarView = 'day';
+      plannerViewTouchedByUser = true;
+      qs('#filtroTexto').value = '';
+      qs('#filtroEstado').value = '';
+      qs('#filtroEstado').dispatchEvent(new window.Event('m3:sync'));
+      syncFilterControls();
+    },
+    onRefresh: refreshOwnerHome
+  });
+  // La pestaña puede quedar abierta toda la noche o volver desde el historial.
+  let midnight;
+  const schedule = () => {
+    window.clearTimeout(midnight);
+    const now = new Date();
+    const next = new Date(now.getFullYear(),now.getMonth(),now.getDate()+1,0,0,1);
+    midnight = window.setTimeout(() => {
+      if (document.visibilityState !== 'hidden') refreshOwnerHome();
+      schedule();
+    }, next - now);
+  };
+  schedule();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') refreshOwnerHome();
+  });
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) { schedule(); refreshOwnerHome(); }
+  });
+  window.addEventListener('pagehide', () => window.clearTimeout(midnight));
+}
+
+async function refreshOwnerHome() {
+  if (dashboardView !== 'inicio' || refreshingHome || !ownerHome.day()) return;
+  refreshingHome = true;
+  const button = qs('#ownerRefresh');
+  button.disabled = true;
+  button.setAttribute('aria-busy','true');
+  ownerInventoryPromise = ownerInventoryData = ownerFallback = null;
+  ownerRangeCache.clear();
+  try {
+    await refreshPlanner('No pudimos actualizar el inicio. Reintentá.', {refreshHome:true});
+  } finally {
+    refreshingHome = false;
+    button.disabled = false;
+    button.removeAttribute('aria-busy');
+  }
 }
 
 function renderPlannerResume() {
@@ -1120,8 +1138,9 @@ function ownerReservationWindow() {
     const { startISO, endISO } = getVisibleRange();
     return { startISO, endISO, includeDeparturesOnStart: false };
   }
-  const startISO = dateToISO(new Date());
-  return { startISO, endISO: addDaysISO(startISO, 7), includeDeparturesOnStart: true };
+  const now = new Date();
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate()+7);
+  return { startISO:dateToISO(now), endISO:dateToISO(end), includeDeparturesOnStart:true };
 }
 
 function withinOwnerWindow(item, range) {
@@ -1192,13 +1211,14 @@ async function loadData(version, options) {
     return { items, entries };
   });
   if (owner && !ownerInventoryPromise) {
-    ownerInventoryPromise = inventory().then(data => {
-      ownerInventoryData = data;
+    const pending = inventory().then(data => {
+      if (ownerInventoryPromise === pending) ownerInventoryData = data;
       return data;
     }).catch(error => {
-      ownerInventoryPromise = null;
+      if (ownerInventoryPromise === pending) ownerInventoryPromise = null;
       throw error;
     });
+    ownerInventoryPromise = pending;
   }
   const [allReservations, { items, entries: unitsEntries }] = await Promise.all([
     owner && !isBookingList() ? getOwnerReservationWindow(ownerReservationWindow()) : withPlannerReadDeadline(() => listScopedReservations(currentProfile)),
@@ -1221,11 +1241,15 @@ function renderDashboardData(allReservations, { items, entries: unitsEntries }, 
     canAccessReservation(currentProfile, item) && visiblePropertyIds.has(item.propiedad_id));
 
   dashboardDataReady = true;
-  if (!owner || dashboardView === 'inicio') {
+  if (owner && dashboardView === 'inicio') {
+    ownerHome.update({
+      summary:summarizeProperties(), reservations, units:unitsCache,
+      now:new Date(), updatedAt:options?.updatedAt || new Date()
+    });
+  } else if (!owner) {
     const summary = summarizeProperties();
     calculateKPIs(summary);
     renderOverviewDetails(summary);
-    renderOwnerOperations();
   }
   applyFilters(options);
   configureDashboardMode();
@@ -1243,13 +1267,15 @@ async function refreshPlanner(errorMessage = 'No pudimos cargar las reservas.', 
     if (cached?.items && ownerInventoryData) {
       // Render the requested view from fresh local data without hiding it
       // or showing a loading message between two taps on the menu.
-      renderDashboardData(cached.items.filter(item => withinOwnerWindow(item, range)), ownerInventoryData, options);
+      renderDashboardData(cached.items.filter(item => withinOwnerWindow(item, range)), ownerInventoryData, {
+        ...options, updatedAt:new Date(cached.expires - OWNER_CACHE_MS)
+      });
     } else {
-      if (owner) {
+      if (owner && !(options.refreshHome && dashboardDataReady && ownerHome.day() === dateToISO(new Date()))) {
         dashboardDataReady = false;
         updateDashboardContent();
       }
-      if (feedback) feedback.textContent = 'Cargando reservas…';
+      if (feedback) feedback.textContent = options.refreshHome ? 'Actualizando…' : 'Cargando reservas…';
       await loadData(version, options);
     }
     if (version !== plannerLoadVersion) return;
@@ -1334,6 +1360,10 @@ function closePlannerReservationDetail() {
   reservationDetailInert = [];
   document.body.classList.remove('planner-reservation-detail-open');
   const triggerId = modal.dataset.returnTo;
+  if (!reservationDetailTrigger?.isConnected && dashboardView === 'inicio' && triggerId) {
+    reservationDetailTrigger = [...document.querySelectorAll('[data-home-id]')]
+      .find(link => link.dataset.homeId === triggerId && !link.closest('details:not([open])')) || qs('#ownerRefresh');
+  }
   if (reservationDetailTrigger?.isConnected) {
     reservationDetailTrigger.focus();
   } else if (triggerId) {
@@ -1350,6 +1380,7 @@ function openPlannerReservationDetail(reservationId) {
   const item = reservations.find(reservation => reservation.id === reservationId);
   const modal = qs('#plannerReservationDetail');
   if (!item || !modal || !modal.hidden) return;
+  const room = isAdmin(currentProfile) && unitsCache.get(item.propiedad_id)?.find(unit=>unit.id === item.unidad_id);
   const status = item.estado || 'pendiente';
   const statusLabel = escapeHtml(status.charAt(0).toLocaleUpperCase('es-AR') + status.slice(1));
   const client = escapeHtml(item.cliente || 'Reserva');
@@ -1370,7 +1401,7 @@ function openPlannerReservationDetail(reservationId) {
       <span class="planner-reservation-detail-status status-${reservationStatusClass(item.estado)}">${statusLabel}</span>
       <dl class="planner-reservation-detail-grid">
         <div><dt>Alojamiento</dt><dd>${escapeHtml(item.propiedad_nombre || properties.find(property => property.id === item.propiedad_id)?.nombre || '—')}</dd></div>
-        <div><dt>Habitación</dt><dd>${escapeHtml(item.unidad_nombre || item.unidad || '—')}</dd></div>
+        <div><dt>Habitación</dt><dd>${escapeHtml(item.unidad_nombre || item.unidad || room?.nombre || room?.codigo || '—')}</dd></div>
         <div><dt>${isAdmin(currentProfile) ? 'Entrada' : 'Check-in'}</dt><dd>${escapeHtml(formatDate(item.fecha_inicio))}</dd></div>
         <div><dt>${isAdmin(currentProfile) ? 'Salida' : 'Check-out'}</dt><dd>${escapeHtml(formatDate(item.fecha_fin))}</dd></div>
         <div><dt>Huéspedes</dt><dd>${Number(item.huespedes || 0)}</dd></div>
@@ -1695,7 +1726,7 @@ async function init() {
   plannerScope = canReadGlobally(currentProfile) ? 'all' : 'property';
   if (isAdmin(currentProfile)) {
     document.body.classList.add('owner-notebook');
-    qs('#dashboardOverview').prepend(qs('#ownerOperations'));
+    setupOwnerHome();
     qs('label[for="filtroTexto"]').textContent = 'Buscar por huésped o habitación';
     qs('#filtroTexto').placeholder = 'Ej.: Pérez o Habitación 2';
   }

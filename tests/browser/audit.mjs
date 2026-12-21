@@ -40,7 +40,7 @@ async function mobileDashboardNavigation(page, owner) {
    if (!(await menu.isVisible())) return;
    const calendar = menu.getByRole('link', {name: owner ? 'Reservas' : 'Calendario', exact:true});
    const home = menu.getByRole('link', {name:'Inicio', exact:true});
-   const agenda = page.locator('#dashboardCalendarContent');
+   const agenda = page.locator(owner ? '#bookingList' : '#dashboardCalendarContent');
    const summary = page.locator('#dashboardOverviewDetails');
    await page.evaluate(() => { window.qaMenuDocument = true; });
    await calendar.click();
@@ -58,7 +58,8 @@ async function mobileDashboardNavigation(page, owner) {
    await calendar.click();
    await agenda.waitFor();
    assert.equal(await calendar.getAttribute('aria-current'), 'page');
-   assert.equal(await page.evaluate(() => window.qaMenuHides.length), 0, 'Un calendario ya cargado no debe ocultarse al volver');
+   if (owner) assert.equal(await page.locator('#dashboardCalendarContent').isVisible(), false, 'El listado ocupa su propia vista');
+   else assert.equal(await page.evaluate(() => window.qaMenuHides.length), 0, 'Un calendario ya cargado no debe ocultarse al volver');
    assert.equal(new URL(page.url()).hash, owner ? '#reservas' : '#calendario', 'El enlace no desplaza a un ancla del contenido');
    await page.goBack();
    await summary.waitFor();
@@ -80,10 +81,30 @@ const scenarios=[
  ['ingreso','/login.html','#login_email','admin'],
  ['activacion','/login.html?mode=register','#register_email','admin'],
  ['recuperar','/login.html?mode=reset','#reset_email','admin'],
- ['menu-propietario','/dashboard.html#inicio','#dashboardProperties .property-summary-card','admin',page=>mobileDashboardNavigation(page,true)],
+ ['menu-propietario','/dashboard.html#inicio','#ownerArrivals','admin',page=>mobileDashboardNavigation(page,true)],
  ['menu-superadmin','/dashboard.html#inicio','#dashboardProperties .property-summary-card','superadmin',page=>mobileDashboardNavigation(page,false)],
- ['inicio','/dashboard.html#inicio','#dashboardProperties .property-summary-card','admin'],
- ['agenda','/dashboard.html#reservas','#planningBoard','admin'],
+ ['inicio','/dashboard.html#inicio','#ownerArrivals','admin'],
+ ['inicio-detalle','/dashboard.html#inicio','#ownerArrivals','admin',async page=>{
+   await page.locator('[data-jump="ownerAttention"]').click();
+   await page.locator('#ownerPayments[open] .oh-stay').first().click();
+   await page.locator('#plannerReservationDetail [role=dialog]').waitFor();
+   await page.keyboard.press('Escape');
+   await page.locator('#plannerReservationDetail').waitFor({state:'hidden'});
+   assert.equal(await page.locator('#ownerPayments .oh-stay:focus').count(),1);
+   await page.locator('#ownerPropertyField .m3-select-trigger').click();
+   await page.getByRole('option',{name:'Posada de prueba',exact:true}).click();
+   assert.equal(await page.locator('#ownerNewReservation').getAttribute('href'),'nueva_reserva.html?propiedad=pa');
+   await page.locator('#ownerRefresh').click();
+   await page.locator('#ownerRefresh:not([disabled])').waitFor();
+   if (await page.locator('#ownerByProperty:not([open])').count()) await page.locator('#ownerByProperty summary').click();
+   await page.locator('#dashboardProperties a[data-calendar=pa]').click();
+   await page.locator('#dashboardCalendarContent').waitFor();
+   assert.equal(new URL(page.url()).hash,'#calendario');
+   await page.goBack();
+   await page.locator('#ownerOperations').waitFor();
+   assert.equal(await page.locator('#ownerProperty').inputValue(),'pa');
+ }],
+ ['agenda','/dashboard.html#reservas','#bookingList','admin'],
  ['calendario-global','/dashboard.html#calendario','.planning-global-day-link','superadmin'],
  ['filtros-calendario','/dashboard.html#calendario','.planning-global-day-link','superadmin',async page=>{
    if(await page.locator('#mobilePlannerOpen').isVisible())await page.locator('#mobilePlannerOpen').click();

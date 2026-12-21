@@ -1,0 +1,155 @@
+/* Inicio del propietario. El calendario y los demás roles mantienen sus estilos. */
+#ownerOperations {
+  --oh-free: #007461;
+  --oh-booked: #ab244f;
+  --oh-blocked: #7453a2;
+  --oh-repair: #ae5a08;
+  --oh-line: #eee7eb;
+  color: var(--dp-mat-ink);
+  padding-bottom: 20px;
+  container-type: inline-size;
+  margin-inline: auto;
+  max-width: 1380px;
+}
+#ownerOperations [hidden] { display: none !important; }
+#ownerOperations :where(button,a,summary) { touch-action: manipulation; }
+#ownerOperations :is(button,a,summary,[tabindex]):focus-visible { outline: 3px solid var(--dp-mat-focus); outline-offset: 2px; }
+#ownerOperations :is(#ownerIn,#ownerOut,#ownerAttention) {scroll-margin-block: 80px 100px}
+#ownerOperations :is(#ownerIn,#ownerOut,#ownerAttention):focus {outline: 2px solid var(--dp-mat-primary); outline-offset: 4px; border-radius: 14px}
+#ownerOperations svg { width: 21px; height: 21px; stroke: currentColor; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; fill: none; flex-shrink: 0; }
+#ownerOperations :is(h2,h3,p,ul) {margin: 0}
+#ownerOperations :is(li,ul) {padding: 0; list-style: none}
+#ownerOperations .oh-head {display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; margin: 2px 0 16px}
+#ownerOperations .oh-date {flex: 1 1 auto}
+#ownerManual[hidden] {display: none !important}
+#ownerOperations #ownerToday {font-size: clamp(1.2rem,2.2cqi,1.6rem); font-weight: 700; letter-spacing: -.035em; line-height: 1.25}
+#ownerRefresh {
+  display: inline-flex; gap: 6px; align-items: center; min-height: 44px; margin: -3px 0 -9px;
+  color: var(--dp-mat-variant); background: transparent; border: 0; padding: 0 4px 0 0;
+  font: 500 .83rem/1.3 var(--dp-mat-body); cursor: pointer;
+}
+#ownerOperations #ownerRefresh svg {width: 16px; height: 16px}
+#ownerRefresh:hover {color: var(--dp-mat-primary)}
+#ownerRefresh:disabled {opacity: .65; cursor: progress}
+#ownerSoleProperty {max-width: 100%; overflow-wrap: anywhere; font-weight: 600; color: var(--dp-mat-variant)}
+#ownerPropertyField {width: min(27%,310px); min-width: 205px}
+#ownerPropertyField .m3-select-trigger {color: var(--dp-mat-ink) !important; font-size: .94rem !important}
+#ownerOperations .oh-actions {display: flex; gap: 8px; flex-wrap: wrap; max-width: 100%}
+#ownerOperations .oh-actions a {display: inline-flex; justify-content: center; align-items: center; gap: 7px; min-height: 46px; flex: auto}
+#ownerOperations .oh-metrics {display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px}
+#ownerOperations :is(.oh-metrics button,.oh-panel) {
+  border-radius: 20px; border: 1px solid var(--dp-mat-edge); background: white; min-width: 0;
+  box-shadow: 0 2px 6px rgb(67 25 46 / 3%);
+}
+#ownerOperations .oh-metrics button {
+  display: flex; gap: 12px; align-items: center; min-height: 78px; padding: 12px 18px;
+  font: 600 .98rem/1.25 var(--dp-mat-body); text-align: left; color: inherit; cursor: pointer;
+}
+#ownerOperations .oh-metrics button:hover {background: #fff9fb; border-color: #cb93a4}
+#ownerOperations .oh-metrics button::after, #ownerOperations .oh-stay::after,
+#ownerOperations #dashboardProperties a::after, #ownerOperations summary::after {
+  content: ''; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0;
+  transform: rotate(-45deg); color: #8b7581; margin: 0 3px 0 auto; flex-shrink: 0;
+}
+#ownerOperations .oh-metrics svg {width: 42px; height: 42px; padding: 10px; border-radius: 15px; background: #d9f5ed; color: #00634e}
+#ownerOperations [data-jump=ownerOut] svg {color: #914508; background: #ffebd8}
+#ownerOperations [data-jump=ownerAttention] svg {color: #8f1437; background: #ffe1ea}
+#ownerOperations .oh-metrics strong {font-size: 1.8rem; line-height: 1.1; font-variant-numeric: tabular-nums}
+#ownerOperations .oh-metrics small {font-size: .85rem; font-weight: 500; color: var(--dp-mat-variant)}
+#ownerOperations #dashboardOverviewDetails {
+  display: grid; grid-template-columns: minmax(0,1.35fr) minmax(0,1fr);
+  grid-template-areas: 'agenda rooms' 'agenda pending'; align-items: start;
+  grid-template-rows: auto 1fr; margin-top: 16px; gap: 16px;
+}
+#ownerOperations .oh-panel {padding: 19px 21px}
+#ownerOperations .oh-panel h2 {font-size: 1.16rem; letter-spacing: -.02em}
+#ownerOperations .oh-caption {color: var(--dp-mat-variant); font-size: .9rem; margin-block: 5px 12px}
+#ownerOperations .oh-agenda {grid-area: agenda}
+#ownerOperations .oh-availability {grid-area: rooms}
+#ownerOperations #ownerAttention {grid-area: pending}
+#ownerOperations #ownerTodayMovements h3 {font-size: .9rem; margin: 18px 0 2px; display: flex; align-items: center; gap: 8px; color: #8d440c}
+#ownerOperations #ownerIn h3 {color: #00634e}
+#ownerOperations #ownerTodayMovements h3::before {content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor}
+#ownerOperations .oh-stay {
+  display: flex; align-items: center; gap: 12px; padding: 12px 0; text-decoration: none;
+  color: inherit; min-height: 56px; line-height: 1.4;
+}
+#ownerOperations .oh-person {min-width: 0; flex: 1; display: grid; gap: 2px; overflow-wrap: anywhere}
+#ownerOperations .oh-person :is(span,small), #ownerOperations #dashboardProperties small {font-size: .87rem; color: var(--dp-mat-variant)}
+#ownerOperations li + li, #ownerOperations details {border-top: 1px solid var(--oh-line)}
+#ownerOperations .planner-legend-item {font-size: .78rem !important; white-space: normal; max-width: 46%; line-height: 1.3; min-height: 26px}
+#ownerOperations #ownerUpcoming {margin-top: 12px}
+#ownerOperations summary {
+  display: flex; align-items: center; gap: 12px; min-height: 48px; padding-block: 8px; list-style: none;
+  cursor: pointer; color: var(--dp-mat-primary); font-size: .93rem; font-weight: 650;
+}
+#ownerOperations summary::-webkit-details-marker {display: none}
+#ownerOperations summary::after {transform: rotate(45deg); margin-right: 5px; color: currentColor}
+#ownerOperations details[open] > summary::after {transform: rotate(225deg)}
+#ownerOperations summary b {background: var(--dp-mat-container); padding: 3px 9px; border-radius: 12px; margin-left: auto; color: var(--dp-mat-ink)}
+#ownerOperations summary:has(b)::after {margin-left: 0}
+#ownerOperations .oh-total {margin-block: 4px 10px; font-size: .96rem}
+#ownerOperations .oh-total strong {font-size: 1.85rem; color: var(--oh-free)}
+#ownerOperations .oh-bar {display: flex; border-radius: 12px; overflow: hidden; height: 9px}
+#ownerOperations .oh-bar i {flex-basis: 0; background: var(--oh-free)}
+#ownerOperations .oh-breakdown {display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .83rem; margin: 12px 0 16px; color: var(--dp-mat-variant)}
+#ownerOperations .oh-breakdown > span::before {content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px}
+#ownerOperations .oh-breakdown > span:first-child::before, #ownerOperations .oh-bar i:nth-child(2) {background: var(--oh-booked)}
+#ownerOperations .oh-breakdown > span:nth-child(2)::before, #ownerOperations .oh-bar i:nth-child(3) {background: var(--oh-blocked)}
+#ownerOperations .oh-breakdown > span:nth-child(3)::before, #ownerOperations .oh-bar i:nth-child(4) {background: var(--oh-repair)}
+#ownerOperations #dashboardProperties .property-summary-card {padding: 0 !important; background: none; border-radius: 0}
+#ownerOperations #dashboardProperties a {display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 4px 10px; padding: 11px 0; text-decoration: none; color: inherit; overflow-wrap: anywhere; font-size: .95rem}
+#ownerOperations #dashboardProperties a::after {grid-area: 1/2/4/3}
+#ownerOperations #dashboardProperties a span {font-size: .87rem; color: var(--oh-free)}
+#ownerOperations #dashboardProperties [data-availability=full] a span {color: #951836}
+#ownerOperations #dashboardProperties [data-availability=no-rooms] a span {color: var(--dp-mat-variant)}
+#ownerOperations :is(#dashboardProperties a,.oh-stay):hover strong {color: var(--dp-mat-primary); text-decoration: underline}
+#ownerOperations #dashboardEmpty p {margin: 6px 0 14px}
+#ownerOperations #dashboardEmpty {margin-bottom: 16px}
+@container (max-width: 870px) {
+  #ownerOperations .oh-actions {width: 100%}
+  #ownerOperations .oh-metrics button {padding: 12px; gap: 8px; font-size: .9rem}
+  #ownerOperations .oh-metrics button::after {display: none}
+}
+@container (max-width: 730px) {
+  #ownerOperations #dashboardOverviewDetails {grid-template-columns: minmax(0,1fr); grid-template-areas: 'rooms' 'agenda' 'pending'; gap: 12px; margin-top: 12px}
+  #ownerOperations .oh-panel {padding: 15px 16px}
+  #ownerOperations .oh-head {gap: 9px; margin-bottom: 12px}
+  #ownerOperations .oh-metrics {gap: 8px}
+  #ownerOperations .oh-metrics button {display: grid; grid-template-columns: auto auto; align-content: center; justify-content: center; gap: 5px; text-align: center; border-radius: 16px; padding: 8px 3px}
+  #ownerOperations .oh-metrics svg {width: 30px; height: 30px; padding: 6px; border-radius: 11px; justify-self: end}
+  #ownerOperations .oh-metrics strong {font-size: 1.4rem; justify-self: start}
+  #ownerOperations .oh-metrics span {grid-column: 1/-1; font-size: .82rem}
+  #ownerOperations .oh-metrics small {font-size: .78rem}
+  #ownerOperations .oh-actions a {font-size: .89rem !important; padding-inline: 10px !important}
+  #ownerOperations .oh-breakdown {margin-block: 9px; gap: 4px 10px}
+  #ownerOperations .oh-availability {padding-bottom: 5px}
+  #ownerOperations .oh-total {margin-block: 1px 7px}
+  #ownerOperations .oh-stay {gap: 8px}
+  #ownerOperations .oh-stay::after {display: none}
+}
+@container (max-width: 520px) {
+  #ownerPropertyField {width: 100%; min-width: 0}
+  #ownerOperations .oh-date {display: flex; align-items: center; justify-content: space-between; gap: 6px}
+  #ownerOperations #ownerToday {font-size: 1.08rem}
+  #ownerOperations #ownerRefresh {flex-shrink: 0; font-size: .75rem; margin: 0; padding: 0}
+  #ownerOperations .oh-metrics small {display: block; font-size: .73rem}
+  #ownerOperations .oh-person strong {font-size: .94rem}
+  #ownerOperations .oh-person span {font-size: .82rem}
+}
+@container (max-width: 350px) {
+  #ownerOperations .oh-actions svg {display: none}
+  #ownerOperations .oh-actions a {font-size: .84rem !important; padding-inline: 7px !important}
+  #ownerOperations .oh-metrics span {font-size: .76rem; overflow-wrap: anywhere}
+  #ownerOperations .oh-date {display:block}
+  #ownerOperations .oh-metrics {gap: 5px}
+}
+@container (max-width: 520px) {
+  #ownerOperations .oh-actions {display: grid; grid-template-columns: repeat(2,minmax(0,1fr))}
+  #ownerOperations .oh-actions:has(a[hidden]) {grid-template-columns: 1fr}
+  #ownerOperations .oh-actions a {width: 100% !important; min-width: 0 !important; padding-inline: 5px !important; gap: 5px}
+  #ownerOperations .oh-actions svg {width: 17px; height: 17px}
+  #ownerOperations .oh-breakdown {font-size: .79rem}
+}
+/* El acceso de la barra lateral de tablet no conserva el alojamiento elegido. */
+body.owner-notebook:has(#dashboardOverview:not([hidden])) .m3-fab {display: none !important}

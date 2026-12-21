@@ -14,7 +14,7 @@ const nextDay = new Date(today.getFullYear(), today.getMonth(), today.getDate()+
 const reservation = {id:'ra',cliente:'Cliente',propiedad_id:'pa',empresa_id:'a',fecha_inicio:isoLocal(today),fecha_fin:isoLocal(nextDay),unidad_id:'u1',estado:'confirmada',huespedes:1,total:100,observaciones:'Nota'};
 
 let pageCounter = 0;
-async function openPage(htmlName, scriptName, search='', actor=support, {inactive=false,mobile=false,emptyInventory=false,emptyReservations=false,missingEmailIndex=false,extraReservations=[],extraProperties=[],extraUnits={},stallFirstPath,plannerTimeout,cachedPaths=[],restoreSession={}}={}) {
+async function openPage(htmlName, scriptName, search='', actor=support, {inactive=false,mobile=false,emptyInventory=false,emptyReservations=false,missingEmailIndex=false,extraReservations=[],extraProperties=[],extraUnits={},stallFirstPath,plannerTimeout,onTimer,cachedPaths=[],restoreSession={}}={}) {
   const dom = new JSDOM(await readFile(new URL(`../${htmlName}`,import.meta.url),'utf8'),{url:`https://example.test/${htmlName}${search}`});
   Object.assign(globalThis,{window:dom.window,document:dom.window.document,sessionStorage:dom.window.sessionStorage});
   dom.window.scrollTo=()=>{};
@@ -22,9 +22,12 @@ async function openPage(htmlName, scriptName, search='', actor=support, {inactiv
   dom.window.matchMedia=()=>({matches:mobile,addEventListener(){}});
   dom.window.HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','');};
   dom.window.HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');this.dispatchEvent(new dom.window.Event('close'));};
-  if (plannerTimeout) {
+  if (plannerTimeout || onTimer) {
     const set = dom.window.setTimeout.bind(dom.window);
-    dom.window.setTimeout = (fn, delay, ...args) => set(fn, delay === 12000 ? plannerTimeout : delay, ...args);
+    dom.window.setTimeout = (fn, delay, ...args) => {
+      onTimer?.(fn, delay);
+      return set(fn, plannerTimeout && delay === 12000 ? plannerTimeout : delay, ...args);
+    };
   }
   const pageProperty = {...property,activo:!inactive};
   const pageUnit = {...unit,activa:!inactive};
@@ -54,6 +57,7 @@ async function openPage(htmlName, scriptName, search='', actor=support, {inactiv
     .replace("'./firebase-config.js'",JSON.stringify(sdk))
     .replace("'./app-helpers.js'",JSON.stringify(helpers))
     .replace("'./auth.js'",JSON.stringify(uri('export const logoutUser=()=>{}; export const sendReset=async email=>{globalThis.__resetMockEmails?.push(email)};')))
+    .replace("'./owner-home.js'",JSON.stringify(new URL("../js/owner-home.js", import.meta.url).href))
     .replace("'./reservation-preview.js'",JSON.stringify(new URL("../js/reservation-preview.js", import.meta.url).href))
     .replace("'./property-draft-guard.js'",JSON.stringify(new URL("../js/property-draft-guard.js", import.meta.url).href))
     .replace("'./property-draft-dialog.js'",JSON.stringify(new URL("../js/property-draft-dialog.js", import.meta.url).href));
@@ -1120,5 +1124,103 @@ test('Reservas busca en el historial autorizado y filtra sin volver a consultar'
     assert.match(rows(),/Cancelada anterior/);
     assert.doesNotMatch(rows(),/Futuro/);
     assert.equal(globalThis.__rolePage.reads.reservas,reads);
+  }finally{dom.window.close();}
+});
+
+const ownerProfile = {...support,rol:'admin',empresa_id:'a'};
+test('Inicio conserva cobros del día de salida y separa pendientes de los próximos siete días',async()=>{
+  const relative=n=>isoLocal(new Date(today.getFullYear(),today.getMonth(),today.getDate()+n));
+  const dom=await openPage('dashboard.html','dashboard.js','#inicio',ownerProfile,{mobile:true,extraReservations:[
+    {...reservation,id:'out',cliente:'Sale hoy',fecha_inicio:relative(-2),fecha_fin:relative(0),estado:'pendiente de pago'},
+    {...reservation,id:'new',cliente:'Futura',fecha_inicio:relative(6),fecha_fin:relative(8),estado:'pendiente'},
+    {...reservation,id:'later',cliente:'Después',fecha_inicio:relative(7),fecha_fin:relative(8),estado:'pendiente'},
+    {...reservation,id:'void',cliente:'Anulada',estado:'cancelada'}
+  ]});
+  try {
+    const q=s=>dom.window.document.querySelector(s);
+    assert.equal(q('#ownerPending').textContent,'2');
+    assert.equal(q('#ownerDepartures').textContent,'1');
+    assert.equal(q('#ownerPropertyField').hidden,true);
+    assert.match(q('#ownerPayments').textContent,/Sale hoy/);
+    assert.match(q('#ownerConfirmations').textContent,/Futura/);
+    assert.doesNotMatch(q('#ownerOperations').textContent,/Después|Anulada/);
+    q('[data-jump="ownerAttention"]').click();
+    assert.equal(q('#ownerPayments').open,true);
+    q('[data-jump="ownerOut"]').click();
+    assert.ok(q('#ownerOut').contains(dom.window.document.activeElement));
+    q('#ownerOut a').click();
+    assert.match(q('#plannerReservationDetail').textContent,/Sale hoy/);
+    q('[data-close-reservation-detail]').click();
+    assert.equal(q('#plannerReservationDetail').hidden,true);
+  }finally{dom.window.close();}
+});
+
+test('Inicio filtra sin lecturas extra, distingue bloqueos y no altera el alcance del propietario',async()=>{
+  const dom=await openPage('dashboard.html','dashboard.js','#inicio',ownerProfile,{
+    extraProperties:[{...property,id:'p2',nombre:'Sur'},{...property,id:'p3',empresa_id:'b',nombre:'Ajeno'}],
+    extraUnits:{'propiedades/p2/unidades':[unit,{...unit,id:'u2'},{...unit,id:'u3'}]},
+    extraReservations:[{...reservation,id:'maint',propiedad_id:'p2',estado:'mantenimiento'},
+      {...reservation,id:'blk',propiedad_id:'p2',unidad_id:'u2',estado:'bloqueada'}]
+  });
+  try{
+    const q=s=>dom.window.document.querySelector(s), reads=globalThis.__rolePage.reads;
+    const before=reads.reservas;
+    assert.doesNotMatch(q('#ownerProperty').textContent,/Ajeno/);
+    assert.equal(q('#ownerReserved').textContent,'1');
+    q('#ownerProperty').value='p2';
+    q('#ownerProperty').dispatchEvent(new dom.window.Event('change'));
+    assert.equal(q('#ownerArrivals').textContent,'0');
+    assert.equal(q('#ownerReserved').textContent,'0');
+    assert.equal(q('#ownerBlocked').textContent,'1');
+    assert.equal(q('#ownerMaintenance').textContent,'1');
+    assert.equal(q('#kpiDisponiblesHoy').textContent,'1');
+    assert.equal(q('#kpiUnidades').textContent,'3');
+    assert.equal(q('#ownerNewReservation').getAttribute('href'),'nueva_reserva.html?propiedad=p2');
+    assert.equal(reads.reservas,before);
+    q('#ownerRefresh').click();
+    await new Promise(resolve=>setTimeout(resolve,30));
+    assert.equal(reads.reservas,before+1);
+    assert.equal(reads.propiedades,2);
+    assert.equal(q('#ownerProperty').value,'p2');
+    assert.match(q('#ownerUpdated').textContent,/\d\d:\d\d/);
+    assert.deepEqual(globalThis.__rolePage.writes,[]);
+  }finally{dom.window.close();}
+});
+
+test('Inicio prioriza configurar habitaciones y ofrece alta manual sólo sin catálogo',async()=>{
+  for(const units of [[],[{...unit,activa:false}]]){
+    const dom=await openPage('dashboard.html','dashboard.js','#inicio',ownerProfile,{emptyReservations:true,extraUnits:{'propiedades/pa/unidades':units}});
+    try{
+      assert.equal(document.querySelector('#ownerNewReservation').hidden,true);
+      assert.equal(document.querySelector('#ownerManual').hidden,units.length>0);
+      assert.equal(document.querySelector('#dashboardEmpty').hidden,false);
+    }finally{dom.window.close();}
+  }
+});
+
+test('Inicio actualiza inventario y agenda al volver y al cambiar el día local',async t=>{
+  const noon=new Date(today.getFullYear(),today.getMonth(),today.getDate(),12);
+  t.mock.timers.enable({apis:['Date'],now:noon.getTime()});
+  let midnight;
+  const dom=await openPage('dashboard.html','dashboard.js','#inicio',ownerProfile,{
+    onTimer(fn,delay){if(delay===12*3600000+1000)midnight=fn;}
+  });
+  try{
+    const doc=dom.window.document;
+    Object.defineProperty(doc,'visibilityState',{value:'visible',configurable:true});
+    const reads=globalThis.__rolePage.reads;
+    assert.equal(doc.querySelector('#ownerArrivals').textContent,'1');
+    doc.dispatchEvent(new dom.window.Event('visibilitychange'));
+    await new Promise(resolve=>setTimeout(resolve,25));
+    assert.equal(reads.reservas,2);
+    assert.equal(reads.propiedades,2);
+    assert.equal(typeof midnight,'function');
+    t.mock.timers.setTime(new Date(noon.getFullYear(),noon.getMonth(),noon.getDate()+1,0,0,1).getTime());
+    midnight();
+    await new Promise(resolve=>setTimeout(resolve,25));
+    assert.equal(reads.reservas,3);
+    assert.equal(doc.querySelector('#ownerArrivals').textContent,'0');
+    assert.equal(doc.querySelector('#ownerDepartures').textContent,'1');
+    assert.equal(doc.querySelector('#kpiDisponiblesHoy').textContent,'1');
   }finally{dom.window.close();}
 });
