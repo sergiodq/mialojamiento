@@ -77,8 +77,20 @@ test('Los controles y el punto de corte responsive coinciden',()=>{
   for(const id of ['userSummary','filtroUsuario','userRoleFilter','userScopeFilter','userStateFilter','userActivationFilter','verBajas','mobileUserFilters','clearUserFilters','usuariosBody','mobileUsersList','mobileUserDetail']){
     assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
   }
-  assert.match(source,/max-width: 1059px/);
-  assert.match(css,/max-width:1059px/);
-  assert.match(css,/min-width:1060px/);
+  assert.match(source,/max-width: 1199px/);
+  assert.match(css,/max-width:1199px/);
+  assert.match(css,/min-width:1200px/);
   assert.match(html,/href="css\/usuarios.css"/);
+});
+
+test('Etiqueta DEMO explícita, iniciales reales y menú sin doble indicador', () => {
+  const {run} = harness('superadmin');
+  const demo = run('identity({nombre:"DEMO · Julieta Ferreyra",email:"demo@example.invalid"})');
+  assert.match(demo, /users-avatar[^>]*>JF</);
+  assert.match(demo, /<strong>Julieta Ferreyra<\/strong>/);
+  assert.match(demo, /users-demo-tag">DEMO</);
+  assert.doesNotMatch(run('identity({nombre:"Demófilo García",email:"demo@example.invalid"})'), /users-demo-tag/);
+  assert.match(run('identity({nombre:"DEMO · <img>",email:"demo@example.invalid"},{mobile:true})'), /&lt;img&gt;/);
+  assert.match(css, /summary::after,[\s\S]*?summary::before[\s\S]*?content: none !important/);
+  assert.match(css, /users-edit,\.users-mobile-edit\)[\s\S]*?white-space: nowrap !important/);
 });
