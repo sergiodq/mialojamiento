@@ -303,6 +303,7 @@ export function showToast(message, type = 'success', title = '') {
   const wrap = ensureToastWrap();
   const toast = document.createElement('div');
   toast.className = `toast ${type}`;
+  toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
   toast.innerHTML = `
     ${title ? `<div class="toast-title">${escapeHtml(title)}</div>` : ''}
     <div>${escapeHtml(message)}</div>
@@ -719,6 +720,85 @@ function setupResponsiveSidebarControls() {
   }
 }
 
+// Shared, asynchronous application dialog. Never approve actions when a modal cannot open.
+export function showAppDialog({ title, message, confirmLabel = 'Confirmar', cancelLabel = 'Cancelar', danger = false, copyValue = null } = {}) {
+  const doc = document;
+  if (!doc.body || doc.getElementById('dpAppDialog')) return Promise.resolve(false);
+  const dialog = doc.createElement('dialog');
+  dialog.id = 'dpAppDialog';
+  dialog.className = 'dp-app-dialog';
+  dialog.setAttribute('aria-labelledby', 'dpAppDialogTitle');
+  dialog.setAttribute('aria-describedby', 'dpAppDialogMessage');
+  dialog.setAttribute('aria-modal', 'true');
+  dialog.innerHTML = `
+    <div class="dp-app-dialog-content">
+      <span class="dp-app-dialog-icon" aria-hidden="true"></span>
+      <h2 id="dpAppDialogTitle"></h2>
+      <p id="dpAppDialogMessage"></p>
+      <label class="dp-app-dialog-copy" hidden>Enlace de activación<input id="dpAppDialogCopy" type="text" readonly></label>
+      <div class="dp-app-dialog-actions">
+        <button type="button" class="dp-dialog-button dp-dialog-cancel" id="dpAppDialogCancel"></button>
+        <button type="button" class="dp-dialog-button dp-dialog-confirm" id="dpAppDialogConfirm"></button>
+      </div>
+    </div>`;
+  const cancel = dialog.querySelector('#dpAppDialogCancel');
+  const confirm = dialog.querySelector('#dpAppDialogConfirm');
+  const input = dialog.querySelector('#dpAppDialogCopy');
+  const icon = dialog.querySelector('.dp-app-dialog-icon');
+  dialog.querySelector('#dpAppDialogTitle').textContent = title || 'Confirmar operación';
+  dialog.querySelector('#dpAppDialogMessage').textContent = message || '';
+  cancel.textContent = cancelLabel;
+  confirm.textContent = confirmLabel;
+  dialog.classList.toggle('is-destructive', danger);
+  icon.innerHTML = danger
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.7 2.7 17a2 2 0 0 0 1.7 3h15.2a2 2 0 0 0 1.7-3L13.7 3.7a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 3.5h.01"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg>';
+  if (copyValue !== null) {
+    input.value = String(copyValue);
+    input.closest('label').hidden = false;
+    confirm.hidden = true;
+    cancel.textContent = 'Cerrar';
+  }
+  if (typeof dialog.showModal !== 'function') {
+    showToast('No pudimos abrir el cuadro de confirmación. Actualizá el navegador e intentá nuevamente.', 'error', 'Operación no realizada');
+    return Promise.resolve(false);
+  }
+  const previousFocus = doc.activeElement;
+  const previousSummary = previousFocus?.closest('details')?.querySelector('summary');
+  return new Promise(resolve => {
+    let settled = false;
+    const finish = accepted => {
+      if (settled) return;
+      settled = true;
+      if (dialog.open) dialog.close();
+      dialog.remove();
+      const restore = previousFocus?.closest('details:not([open])') ? previousSummary : previousFocus;
+      if (restore?.isConnected) restore.focus({preventScroll:true});
+      resolve(accepted);
+    };
+    cancel.addEventListener('click', () => finish(false));
+    confirm.addEventListener('click', () => finish(copyValue === null));
+    dialog.addEventListener('cancel', event => {
+      event.preventDefault();
+      finish(false);
+    });
+    dialog.addEventListener('close', () => finish(false));
+    doc.body.append(dialog);
+    try {
+      dialog.showModal();
+      if (copyValue !== null) { input.focus(); input.select(); }
+      else cancel.focus();
+    } catch {
+      finish(false);
+      showToast('No pudimos abrir el cuadro. Intentá nuevamente.', 'error', 'Operación no realizada');
+    }
+  });
+}
+
+export function confirmAppAction(options) {
+  return showAppDialog(options);
+}
+
 export async function copyUserActivationLink({ announce = true } = {}) {
   const link = new URL('login.html?mode=register', window.location.href).href;
   try {
@@ -727,7 +807,11 @@ export async function copyUserActivationLink({ announce = true } = {}) {
     if (announce) showToast('Enlace copiado. Compartilo con la persona que va a entrar.', 'success', 'Listo');
     return true;
   } catch {
-    window.prompt('Copiá este enlace para activar la cuenta:', link);
+    await showAppDialog({
+      title: 'Enlace de activación',
+      message: 'Seleccioná y copiá el enlace para compartirlo con la persona que va a entrar.',
+      copyValue: link
+    });
     return false;
   }
 }

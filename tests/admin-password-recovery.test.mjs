@@ -23,7 +23,8 @@ test('admins can initiate recovery only for enabled linked users, never assign p
   assert.match(source, /class="btn-ghost btnSendPasswordReset"/);
   assert.match(source, /canManageTargetUser\(currentProfile, target\)/);
   assert.match(source, /await sendReset\(target\.email\)/);
-  assert.match(source, /window\.confirm\(/);
+  assert.match(source, /await confirmAppAction\(/);
+  assert.doesNotMatch(source, /window\.confirm\(/);
   assert.match(source, /button\.disabled = true/);
   assert.match(source, /button\.disabled = false/);
   assert.match(source, /bindUserActions\(qs\('#usuariosBody'\)\)/);

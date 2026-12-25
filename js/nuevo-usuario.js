@@ -7,6 +7,7 @@ import {
 } from './firebase-config.js';
 import {
   requireAuth,
+  confirmAppAction,
   canManageUsers,
   escapeHtml,
   canManageTargetUser,
@@ -368,7 +369,7 @@ async function init() {
     recoveryButton.addEventListener('click', async () => {
       const feedback = qs('#userPasswordRecoveryFeedback');
       setFeedback(feedback, '');
-      if (!window.confirm(`¿Enviar un enlace de recuperación a ${existingUser.email}? La persona elegirá su nueva contraseña desde el correo.`)) return;
+      if (!await confirmAppAction({title:'Recuperación de contraseña', message:`¿Enviar un enlace a ${existingUser.email}? La persona elegirá su nueva contraseña desde el correo.`, confirmLabel:'Enviar enlace'})) return;
       recoveryButton.disabled = true;
       const label = recoveryButton.textContent;
       recoveryButton.textContent = 'Enviando enlace…';

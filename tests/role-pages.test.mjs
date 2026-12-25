@@ -65,6 +65,13 @@ async function openPage(htmlName, scriptName, search='', actor=support, {inactiv
   await new Promise(resolve=>setTimeout(resolve,40));
   return dom;
 }
+function answerAppDialog(doc, accepted) {
+  const modal = doc.querySelector('#dpAppDialog[open]');
+  assert.ok(modal, 'La confirmación debe mostrarse dentro de la aplicación');
+  assert.equal(globalThis.__rolePage.writes.length, 0, 'No se escribe antes de confirmar');
+  modal.querySelector(accepted ? '#dpAppDialogConfirm' : '#dpAppDialogCancel').click();
+}
+
 test('support can consult users without any account management actions',async()=>{
   const dom=await openPage('usuarios.html','usuarios.js');
   try {
@@ -180,9 +187,9 @@ test('property management starts with list and opens creation or selected editin
 test('deactivating a property without a current or future stay only changes active state',async()=>{
   const dom=await openPage('propiedades.html','propiedades.js','',{...support,rol:'superadmin'},{emptyReservations:true});
   try{
-    dom.window.confirm=()=>true;
     document.querySelector('[data-property-options="pa"]').click();
     document.querySelector('#propertyOptionsSheet .btnPropertyState').click();
+    answerAppDialog(document,true);
     await new Promise(resolve=>setTimeout(resolve,25));
     assert.equal(globalThis.__rolePage.writes.length,1);
     assert.equal(globalThis.__rolePage.writes[0].path,'propiedades/pa');
@@ -584,8 +591,8 @@ test('room deactivation and editing the active checkbox both protect current and
   const actor = {...support,rol:'admin',empresa_id:'a'};
   const dom = await openPage('unidades.html','unidades.js','?propiedad=pa',actor);
   try {
-    dom.window.confirm = () => true;
     document.querySelector('.btnDeleteUnit').click();
+    answerAppDialog(document,true);
     await new Promise(resolve=>setTimeout(resolve,15));
     assert.equal(globalThis.__rolePage.writes.length,0);
     assert.match(document.querySelector('#toastWrap').textContent,/reservas o bloqueos/);
@@ -623,8 +630,8 @@ test('a room can be deactivated once its stays are cancelled or have checked out
       {...reservation,id:'checkout',fecha_inicio:isoLocal(new Date(today.getFullYear(),today.getMonth(),today.getDate()-1)),fecha_fin:isoLocal(today)},
     ]});
   try {
-    dom.window.confirm = () => true;
     document.querySelector('.btnDeleteUnit').click();
+    answerAppDialog(document,true);
     await new Promise(resolve=>setTimeout(resolve,15));
     assert.deepEqual(globalThis.__rolePage.writes.map(({path,data})=>[path,data.activa]),[['propiedades/pa/unidades/u1',false]]);
   } finally {dom.window.close();}
@@ -983,10 +990,8 @@ test('room edit and status actions are direct and deactivation still requires a 
       assert.equal(action.closest('details'),null);
       assert.ok(action.closest('tr').querySelector('.btnEditUnit'));
     }
-    let prompts = 0;
-    dom.window.confirm = () => { prompts++; return false; };
     active.click();
-    assert.equal(prompts,1);
+    answerAppDialog(doc,false);
     await Promise.resolve();
     assert.equal(globalThis.__rolePage.writes.length,0);
   } finally { dom.window.close(); }
@@ -997,8 +1002,8 @@ test('active lodging with a current stay cannot be deactivated from the list or 
   const dom = await openPage('propiedades.html','propiedades.js','',actor);
   try {
     const doc = dom.window.document;
-    dom.window.confirm = () => true;
     doc.querySelector('#propiedadesBody .btnPropertyState').click();
+    answerAppDialog(doc,true);
     await new Promise(resolve=>setTimeout(resolve,20));
     assert.equal(globalThis.__rolePage.writes.length,0);
     assert.match(doc.querySelector('#toastWrap').textContent,/reservas o bloqueos/);
@@ -1022,8 +1027,8 @@ test('declining a reservation cancellation keeps the detail open and makes no ch
     const doc=dom.window.document;
     doc.querySelector('[data-planner-day="'+isoLocal(today)+'"]').click();
     doc.querySelector('[data-reservation-detail="ra"]').click();
-    dom.window.confirm=()=>false;
     doc.querySelector('[data-cancel-detail-reservation="ra"]').click();
+    answerAppDialog(doc,false);
     await Promise.resolve();
     assert.equal(doc.querySelector('#plannerReservationDetail').hidden,false);
     assert.equal(globalThis.__rolePage.writes.length,0);
@@ -1035,9 +1040,9 @@ test('lodging with no scheduled stays can be deactivated, but not on cached avai
   for(const cachedPaths of [[],['reservas']]){
     const dom=await openPage('propiedades.html','propiedades.js','',actor,{emptyReservations:true,cachedPaths});
     try {
-      dom.window.confirm=()=>true;
       dom.window.document.querySelector('[data-property-options="pa"]').click();
       dom.window.document.querySelector('#propertyOptionsSheet .btnPropertyState').click();
+      answerAppDialog(dom.window.document,true);
       await new Promise(resolve=>setTimeout(resolve,20));
       if(cachedPaths.length){
         assert.equal(globalThis.__rolePage.writes.length,0);
@@ -1263,8 +1268,8 @@ test('Alojamientos de superadmin concentra los datos técnicos en opciones y man
     const sheet=q('#propertyOptionsSheet');
     assert.equal(sheet.open,true);
     for(const value of ['PRO-984','otra-empresa','otra-id','Reactivar']) assert.ok(sheet.textContent.includes(value));
-    dom.window.confirm=()=>false;
     sheet.querySelector('.btnPropertyState').click();
+    answerAppDialog(doc,false);
     await new Promise(resolve=>setTimeout(resolve,10));
     assert.equal(sheet.open,false);
     assert.equal(doc.activeElement,opener);

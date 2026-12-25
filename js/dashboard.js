@@ -1,5 +1,6 @@
 import {
   requireAuth,
+  confirmAppAction,
   canManageProperties,
   canAccessProperty,
   canAccessReservation,
@@ -1311,7 +1312,7 @@ function handleDashboardNavigation() {
 async function handleDeleteReservation(reservationId, clientName = '', onCancelled) {
   if (!reservationId || !canCreateReservations(currentProfile)) return;
 
-  if (!window.confirm(`Se cancelará la reserva de ${clientName || 'este cliente'}, conservando su historial. ¿Continuar?`)) {
+  if (!await confirmAppAction({title:'Cancelar reserva', message:`Se cancelará la reserva de ${clientName || 'este cliente'}, conservando su historial.`, confirmLabel:'Cancelar reserva', cancelLabel:'Conservar reserva', danger:true})) {
     return;
   }
 
@@ -1486,7 +1487,7 @@ function bindPlannerReservationDetails() {
     }
   });
   document.addEventListener('keydown', event => {
-    if (!modal || modal.hidden) return;
+    if (!modal || modal.hidden || document.querySelector('#dpAppDialog[open]')) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       closePlannerReservationDetail();

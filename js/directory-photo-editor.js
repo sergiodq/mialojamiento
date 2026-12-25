@@ -1,4 +1,4 @@
-import { requireAuth } from './app-helpers.js';
+import { requireAuth, confirmAppAction } from './app-helpers.js';
 import { db, doc, getDoc, writeBatch } from './firebase-config.js';
 import { directoryPhotoId, directoryHttpsUrl } from './directory-photos.js';
 
@@ -159,7 +159,7 @@ if (await requireAuth({ roles: ['superadmin'] })) {
   });
 
   remove.addEventListener('click', () => run(async (id, [publicRef]) => {
-    if (id !== loadedId || !window.confirm('¿Retirar la foto de esta ficha?')) return;
+    if (id !== loadedId || !await confirmAppAction({title:'Retirar foto', message:'La foto dejará de aparecer en la ficha pública. ¿Querés retirarla?', confirmLabel:'Retirar foto', danger:true})) return;
     const batch = writeBatch(db);
     batch.delete(publicRef);
     await batch.commit();

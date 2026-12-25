@@ -8,6 +8,7 @@ import {
 } from './firebase-config.js';
 import {
   requireAuth,
+  confirmAppAction,
   escapeHtml,
   canManageProperties,
   canReadProperties,
@@ -246,7 +247,7 @@ async function deleteUnit(unitId) {
   if (!canManageProperties(currentProfile)) return;
   const unit = units.find((item) => item.id === unitId);
   if (!unit || !unit.activa) return;
-  if (!window.confirm(`¿Desactivar “${unit.nombre || unit.codigo}”? Su historial se conserva.`)) return;
+  if (!await confirmAppAction({title:'Desactivar habitación', message:`¿Desactivar “${unit.nombre || unit.codigo}”? Su historial se conserva.`, confirmLabel:'Desactivar', danger:true})) return;
 
   try {
     await deletePropertyUnit(currentProfile, currentProperty.id, unit);
@@ -261,7 +262,7 @@ async function reactivateUnit(unitId) {
   if (!canManageProperties(currentProfile)) return;
   const unit = units.find(item => item.id === unitId);
   if (!unit || unit.activa) return;
-  if (!window.confirm(`¿Reactivar "${unit.nombre}"? Volverá a estar disponible para nuevas reservas si el alojamiento también está activo.`)) return;
+  if (!await confirmAppAction({title:'Reactivar habitación', message:`¿Reactivar “${unit.nombre}”? Volverá a estar disponible para nuevas reservas si el alojamiento también está activo.`, confirmLabel:'Reactivar'})) return;
   try {
     await updateDoc(doc(db,'propiedades',currentProperty.id,'unidades',unit.id), {
       activa: true, updated_at: serverTimestamp()
