@@ -106,22 +106,24 @@
 
               <div class="field compact-span-1 property-col loc-country">
                 <label for="prop_pais">País</label>
-                <input id="prop_pais" name="pais" type="text" placeholder="Argentina">
+                <select id="prop_pais" name="pais" required><option value="Argentina">Argentina</option></select>
               </div>
 
               <div class="field compact-span-1 property-col loc-state">
                 <label for="prop_provincia">Provincia / estado</label>
-                <input id="prop_provincia" name="provincia" type="text" placeholder="Neuquén">
+                <select id="prop_provincia" name="provincia" required><option value="">Seleccioná la provincia</option></select>
               </div>
 
               <div class="field compact-span-1 property-col loc-city">
-                <label for="prop_ciudad">Ciudad</label>
-                <input id="prop_ciudad" name="ciudad" type="text" placeholder="San Martín de los Andes">
+                <label for="prop_ciudad">Ciudad / localidad</label>
+                <select id="prop_ciudad" name="ciudad" data-searchable aria-describedby="propLocationStatus"><option value="">Primero elegí la provincia</option></select>
+                <small id="propLocationStatus" class="location-catalog-status" role="status"></small>
               </div>
 
               <div class="field compact-span-1 property-col loc-zip">
                 <label for="prop_cp">Código postal</label>
-                <input id="prop_cp" name="codigo_postal" type="text" placeholder="8370">
+                <input id="prop_cp" name="codigo_postal" type="text" autocomplete="postal-code" placeholder="CPA o CP" aria-describedby="propPostalLink">
+                <a id="propPostalLink" class="location-postal-link" href="https://www.correoargentino.com.ar/formularios/cpa" target="_blank" rel="noopener noreferrer">Consultar CPA por dirección</a>
               </div>
 
               <div class="field compact-span-4 property-col loc-address">

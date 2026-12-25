@@ -60,7 +60,8 @@ async function openPage(htmlName, scriptName, search='', actor=support, {inactiv
     .replace("'./owner-home.js'",JSON.stringify(new URL("../js/owner-home.js", import.meta.url).href))
     .replace("'./reservation-preview.js'",JSON.stringify(new URL("../js/reservation-preview.js", import.meta.url).href))
     .replace("'./property-draft-guard.js'",JSON.stringify(new URL("../js/property-draft-guard.js", import.meta.url).href))
-    .replace("'./property-draft-dialog.js'",JSON.stringify(new URL("../js/property-draft-dialog.js", import.meta.url).href));
+    .replace("'./property-draft-dialog.js'",JSON.stringify(new URL("../js/property-draft-dialog.js", import.meta.url).href))
+    .replace("'./property-location.js'",JSON.stringify(new URL("../js/property-location.js", import.meta.url).href));
   await import(uri(source));
   await new Promise(resolve=>setTimeout(resolve,40));
   return dom;
@@ -370,6 +371,9 @@ test('property editor keeps reception hours when toggling round-the-clock servic
 
     Object.assign(form.elements.tipo, {value:'hotel'});
     form.elements.provincia.value = 'Buenos Aires';
+    form.elements.provincia.dispatchEvent(new Event('change',{bubbles:true}));
+    form.elements.ciudad.value = 'La Plata';
+    form.elements.ciudad.dispatchEvent(new Event('change',{bubbles:true}));
     form.elements.telefono.value = '123456';
     form.elements.email_contacto.value = 'hotel@example.test';
     form.dispatchEvent(new Event('submit', {bubbles:true, cancelable:true}));
@@ -1013,6 +1017,9 @@ test('active lodging with a current stay cannot be deactivated from the list or 
     for (const [name,value] of Object.entries({tipo:'hotel',pais:'Argentina',provincia:'Córdoba',telefono:'3515555555',email_contacto:'qa@example.invalid'})) {
       form.querySelector('[name="'+name+'"]').value=value;
     }
+    form.elements.provincia.dispatchEvent(new dom.window.Event('change',{bubbles:true}));
+    form.elements.ciudad.value='Córdoba';
+    form.elements.ciudad.dispatchEvent(new dom.window.Event('change',{bubbles:true}));
     form.querySelector('[name=activo]').checked=false;
     form.dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}));
     await new Promise(resolve=>setTimeout(resolve,20));

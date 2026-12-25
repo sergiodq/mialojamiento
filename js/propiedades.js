@@ -38,6 +38,7 @@ import {
 import { logoutUser } from './auth.js';
 import { createPropertyDraftGuard } from './property-draft-guard.js';
 import { createPropertyDraftDialog } from './property-draft-dialog.js';
+import { bindPropertyLocation } from './property-location.js';
 
 let currentProfile = null;
 let properties = [];
@@ -46,6 +47,7 @@ let propertyRoomCounts = new Map();
 let draftGuard = null;
 let allowPageLeave = false;
 let askPropertyDraft = null;
+let propertyLocation = null;
 
 function assignGeneratedPropertyCode() {
   const input = qs('[name="codigo"]');
@@ -269,10 +271,7 @@ function fillForm() {
   const typeSelect = qs('[name="tipo"]', form);
   typeSelect.value = editingProperty?.tipo || '';
   typeSelect.dispatchEvent(new window.Event('input', { bubbles: true }));
-  qs('[name="pais"]', form).value = editingProperty?.pais || 'Argentina';
-  qs('[name="provincia"]', form).value = editingProperty?.provincia || '';
-  qs('[name="ciudad"]', form).value = editingProperty?.ciudad || '';
-  qs('[name="codigo_postal"]', form).value = editingProperty?.codigo_postal || '';
+  propertyLocation.setValues(editingProperty || {}, {readonly:isSoporte(currentProfile)});
   qs('[name="direccion"]', form).value = editingProperty?.direccion || '';
   qs('[name="descripcion"]', form).value = editingProperty?.descripcion || '';
   qs('[name="check_in"]', form).value = editingProperty?.check_in || '14:00';
@@ -425,6 +424,7 @@ async function saveProperty(event) {
       return;
     }
     setButtonLoading(submit, true, editingProperty ? 'Guardando...' : 'Creando...');
+    propertyLocation.validate(editingProperty);
     const payload = buildPropertyPayloadFromForm(form, currentProfile, editingProperty);
 
     if (!payload.nombre) throw new Error('Ingresá el nombre de la propiedad.');
@@ -629,8 +629,9 @@ async function init() {
   bindCommonActions();
   fillTypeOptions();
   renderAmenities();
-  resetForm();
   const form = qs('#propiedadForm');
+  propertyLocation = bindPropertyLocation(form, {fetcher:window.fetch?.bind(window) || null});
+  resetForm();
   askPropertyDraft = createPropertyDraftDialog(qs('#propertyDraftDialog'));
   const identity = String(currentProfile.uid || currentProfile.id || '');
   draftGuard = createPropertyDraftGuard({
@@ -638,6 +639,7 @@ async function init() {
     keyPrefix: 'dp:property-draft:v1:' + identity + ':' + String(currentProfile.empresa_id || 'global'),
     storage: window.localStorage,
     confirmAsync: askPropertyDraft,
+    beforeRestore: values => propertyLocation.setValues(values, {readonly:isSoporte(currentProfile)}),
     onRestore: () => {
       toggleReceptionHours();
       showToast('Recuperamos lo que habías cargado. Recordá guardar el alojamiento.', 'success', 'Borrador recuperado');

@@ -73,3 +73,10 @@ select.m3-native-select,body:not(.login-page) .field select.m3-native-select {
 @media (prefers-reduced-motion:reduce) {
   .m3-select-trigger,.m3-select-chevron {transition:none}
 }
+
+/* Búsqueda dentro del mismo selector Material 3, PC y mobile. */
+.m3-select-search {box-sizing:border-box;display:block;width:calc(100% - 24px);min-width:0;min-height:44px;margin:8px 12px;padding:10px 12px;flex:none;border:1px solid var(--dp-control-border,#dfe4ee);border-radius:12px;background:#fff;color:var(--dp-control-ink,#282c43);font:inherit;font-size:16px}
+.m3-select-search:focus-visible {outline:2px solid var(--dp-focus,#851538);outline-offset:1px}
+.m3-select-empty {padding:12px;margin:0;color:#61576a;font-size:.9rem}
+.location-catalog-status {color:var(--dp-control-ink,#554a59);font-size:.75rem;line-height:1.3;overflow-wrap:anywhere}
+.location-postal-link {font-size:.8rem;line-height:1.3;color:var(--dp-mat-primary,#a51943);text-decoration:underline;align-self:flex-start}
