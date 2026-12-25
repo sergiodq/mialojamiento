@@ -67,11 +67,11 @@ function accessBadges(user) {
     { active: 'Cuenta activada', pending: 'Activación pendiente', reset: 'Cambiar contraseña' }[activation]);
 }
 
-function identity(user) {
+function identity(user, { mobile = false } = {}) {
   const name = user.nombre || 'Usuario sin nombre';
   const initials = name.trim().split(/\s+/).slice(0, 2).map(word => Array.from(word)[0] || '').join('').toLocaleUpperCase('es');
   return `<span class="users-avatar" aria-hidden="true">${escapeHtml(initials)}</span>
-    <span class="mobile-user-identity"><strong>${escapeHtml(name)}</strong><span>${escapeHtml(user.email || 'Sin correo')}</span></span>`;
+    <span class="mobile-user-identity"><strong>${escapeHtml(name)}</strong> ${mobile ? '' : `<span>${escapeHtml(user.email || 'Sin correo')}</span>`}</span>`;
 }
 
 function userActions(user, { mobile = false } = {}) {
@@ -103,7 +103,7 @@ function renderMobileList(filtered, searching) {
   qs('#mobileUsersList').innerHTML = filtered.map(user => `
     <li class="users-mobile-card">
       <button type="button" class="mobile-user-row" data-user-detail="${escapeHtml(user.id)}" aria-haspopup="dialog">
-        ${identity(user)}<span class="mobile-user-chevron" aria-hidden="true">›</span>
+        ${identity(user, { mobile: true })}<span class="mobile-user-chevron" aria-hidden="true">›</span>
         <span class="users-mobile-meta">${escapeHtml(roleLabel(user.rol))}${!isAdmin(currentProfile) && user.empresa_id ? ' · ' + escapeHtml(user.empresa_id) : ''}</span>
         <span class="users-mobile-access">${accessBadges(user)}</span>
       </button>
@@ -197,7 +197,13 @@ function updateFilterOptions() {
   const fill = (id, values, label) => {
     const select = qs('#' + id);
     const previous = select.value;
-    select.replaceChildren(new Option('Todos', ''), ...values.map(value => new Option(label(value), value)));
+    const option = (text, value) => {
+      const element = document.createElement('option');
+      element.textContent = text;
+      element.value = value;
+      return element;
+    };
+    select.replaceChildren(option('Todos', ''), ...values.map(value => option(label(value), value)));
     if (values.includes(previous)) select.value = previous;
   };
   fill('userRoleFilter', [...new Set(users.map(user => user.rol).filter(Boolean))].sort(), roleLabel);
@@ -380,6 +386,8 @@ async function init() {
     filterIds.forEach(id => qs('#' + id).value = '');
     qs('#verBajas').checked = false;
     qs('#filtroUsuario').value = '';
+    // Notify the shared Material controls when values are cleared programmatically.
+    filterIds.forEach(id => qs('#' + id).dispatchEvent(new window.Event('change', { bubbles: true })));
     applyFilters();
   });
   document.addEventListener('click', event => {
