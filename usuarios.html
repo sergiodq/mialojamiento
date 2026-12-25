@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="css/mobile-audit.css">
   <link rel="stylesheet" href="css/controles.css">
   <link rel="stylesheet" href="css/material-app-shell.css">
+  <link rel="stylesheet" href="css/usuarios.css">
 </head>
 <body class="users-page material-app-shell">
   <div class="page-shell">
@@ -26,37 +27,39 @@
       <div class="page-frame">
         <header id="topbar" class="topbar"></header>
 
-        <section class="section card pad users-list-panel">
-          <a class="btn owner-user-add" id="ownerUserAdd" hidden>+ Agregar usuario</a>
-          <div class="toolbar">
-            <div class="field" style="flex:1 1 320px;">
+        <section class="users-summary" id="userSummary" aria-label="Resumen de usuarios" hidden>
+          <div class="users-stat users-stat-total"><span>Usuarios</span><strong id="usersTotal">0</strong></div>
+          <div class="users-stat users-stat-enabled"><span>Habilitados</span><strong id="usersEnabled">0</strong></div>
+          <div class="users-stat users-stat-pending"><span>Por activar</span><strong id="usersPending">0</strong></div>
+        </section>
+        <section class="section card pad users-list-panel" aria-label="Gestión de usuarios">
+          <div class="users-toolbar">
+            <div class="users-search">
               <label for="filtroUsuario">Buscar usuario</label>
-              <input id="filtroUsuario" type="text" placeholder="Nombre, correo o rol">
+              <input id="filtroUsuario" type="search" placeholder="Nombre, correo, rol o ámbito" autocomplete="off">
             </div>
-
             <button class="btn-secondary" type="button" id="mobileUserFilters" aria-expanded="false" aria-controls="userFilterOptions">Filtros</button>
-            <label class="checkbox-chip" id="userFilterOptions" style="margin-top:28px;">
-              <input id="verBajas" type="checkbox">
-              <span>Ver desactivados</span>
-            </label>
+            <div id="userFilterOptions" class="users-filter-options">
+              <label>Rol<select id="userRoleFilter" data-native-select><option value="">Todos</option></select></label>
+              <label id="userScopeField">Ámbito<select id="userScopeFilter" data-native-select><option value="">Todos</option></select></label>
+              <label>Estado<select id="userStateFilter" data-native-select><option value="">Todos</option><option value="enabled">Habilitado</option><option value="disabled">Inactivo / desactivado</option></select></label>
+              <label>Activación<select id="userActivationFilter" data-native-select><option value="">Todas</option><option value="active">Activada</option><option value="pending">Pendiente</option><option value="reset">Cambiar contraseña</option></select></label>
+              <label class="users-show-deleted"><input id="verBajas" type="checkbox"> Incluir desactivados</label>
+              <button type="button" class="btn-ghost" id="clearUserFilters">Limpiar filtros</button>
+            </div>
           </div>
-
-          <p id="userListStatus" role="status" class="management-list-count"></p>
+          <p id="userListStatus" role="status" class="management-list-count">Cargando usuarios…</p>
           <ul id="mobileUsersList" aria-label="Lista de usuarios"></ul>
-          <div class="table-wrap" style="margin-top:18px;">
-            <table>
-              <thead>
-                <tr>
-                  <th>Usuario</th>
-                  <th>Email</th>
-                  <th>Rol</th>
-                  <th>Ámbito</th>
-                  <th>Propiedades</th>
-                  <th>Activación</th>
-                  <th>Estado</th>
-                  <th>Acciones</th>
-                </tr>
-              </thead>
+          <div class="table-wrap users-table-wrap">
+            <table class="users-table" aria-label="Usuarios">
+              <thead><tr>
+                <th scope="col">Usuario</th>
+                <th scope="col">Rol</th>
+                <th scope="col" id="userScopeHeader">Ámbito</th>
+                <th scope="col">Propiedades</th>
+                <th scope="col">Estado y activación</th>
+                <th scope="col">Acciones</th>
+              </tr></thead>
               <tbody id="usuariosBody"></tbody>
             </table>
           </div>
