@@ -30,7 +30,8 @@ body.users-page.material-app-shell .users-list-panel {
 .users-toolbar label { font-size: .82rem; font-weight: 650; color: var(--users-muted); }
 .users-search { display: grid; gap: 5px; min-width: 0; }
 body.users-page.material-app-shell #filtroUsuario,
-body.users-page.material-app-shell .users-filter-options select {
+body.users-page.material-app-shell .users-filter-options select:not(.m3-native-select),
+body.users-page.material-app-shell .users-filter-options .m3-select-trigger {
   box-sizing: border-box; width: 100% !important; min-width: 0 !important; height: 48px !important;
   min-height: 48px !important; border-radius: 12px !important; padding: 0 12px !important;
   border: 1px solid #cfc4ce !important; background: #fff !important; color: #29232d !important;
