@@ -24,6 +24,8 @@ function harness(rol) {
     qs, document:{body:{dataset:{usersMobile:'ready'}}},
     escapeHtml: value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
     isAdmin: actor => actor.rol === 'admin',
+    isSuperadmin: actor => actor.rol === 'superadmin',
+    isPendingCompanyAdmin: user => Boolean(user.rol === 'admin' && user.activo === false && user.eliminado === false && user.estado_registro === 'activo' && user.uid && user.empresa_id === '' && !(user.propiedad_id || user.propiedad_ids?.length)),
     canManageTargetUser: (actor,target) => actor.rol === 'superadmin' || (actor.rol === 'admin' && actor.empresa_id === target.empresa_id && !['superadmin','soporte'].includes(target.rol)),
     userMatchesFilter: (user,text) => [user.nombre,user.email,user.rol,user.empresa_id].join(' ').toLowerCase().includes(text.toLowerCase().trim()),
     fixtures: structuredClone(fixtures), profile: {rol, id:'me', empresa_id:'Patagonia'},
