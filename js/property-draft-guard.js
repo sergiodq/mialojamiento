@@ -33,7 +33,7 @@ export function restoreFormSnapshot(form, values = {}) {
   }
 }
 
-export function createPropertyDraftGuard({ form, keyPrefix, storage, confirm = null, confirmAsync = null, onRestore = () => {} }) {
+export function createPropertyDraftGuard({ form, keyPrefix, storage, confirm = null, confirmAsync = null, beforeRestore = () => {}, onRestore = () => {} }) {
   let key = '';
   let baseline = '';
   let active = false;
@@ -67,6 +67,7 @@ export function createPropertyDraftGuard({ form, keyPrefix, storage, confirm = n
     if (!draft) return;
     const applyDecision = accepted => {
       if (accepted) {
+        beforeRestore(draft.values);
         restoreFormSnapshot(form, draft.values);
         onRestore();
       } else clear();

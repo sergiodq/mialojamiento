@@ -37,7 +37,7 @@ jobs:
       - name: Auditoría de componentes y controles existentes
         run: npm run test:browser
         env:
-          QA_SCENARIOS: directorio,ficha,ingreso,activacion,recuperar,opciones-cuenta,usuario-alta,usuario-editar,super-opciones,habitaciones,detalle-reserva,picker-fechas,fotos-editor
+          QA_SCENARIOS: directorio,ficha,ingreso,activacion,recuperar,opciones-cuenta,usuario-alta,usuario-editar,super-opciones,habitaciones,detalle-reserva,picker-fechas,fotos-editor,ubicacion-alojamiento
           QA_SIZES: 390x844,768x1024,1366x768
           QA_STRICT: '1'
           QA_WORKERS: '2'

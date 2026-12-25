@@ -67,7 +67,12 @@ function build(select) {
   options.id = panelId + '-listbox';
   options.setAttribute('role','listbox');
   options.setAttribute('aria-label', headingText.textContent);
-  panel.append(header,options);
+  const search = select.hasAttribute('data-searchable') ? doc.createElement('input') : null;
+  if(search){
+    search.type='search'; search.className='m3-select-search'; search.placeholder='Buscar localidad…';
+    search.setAttribute('aria-label','Buscar opciones de '+labelText);
+    panel.append(header,search,options);
+  } else panel.append(header,options);
   host.append(button);
   // El panel va directo al body para evitar stacking contexts de cards,
   // transforms y contenedores con overflow (Safari / Chrome móvil).
@@ -96,8 +101,10 @@ function build(select) {
     if(state.open) renderOptions();
   }
   function renderOptions() {
-    const entries=optionData(select);
+    const query=String(search?.value||'').normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('es-AR').trim();
+    const entries=optionData(select).filter(opt=>!query||opt.label.normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('es-AR').includes(query));
     options.replaceChildren();
+    if(!entries.length){const empty=doc.createElement('p');empty.className='m3-select-empty';empty.textContent='No encontramos coincidencias.';options.append(empty);}
     for(const opt of entries) {
       const item=doc.createElement('button');
       item.type='button';
@@ -129,7 +136,7 @@ function build(select) {
     const left=Math.max(8,Math.min(rect.left,viewWidth-width-8));
     const below=viewHeight-rect.bottom-15;
     const above=rect.top-15;
-    const wanted=Math.min(400,viewHeight*.60,header.offsetHeight+options.scrollHeight+2);
+    const wanted=Math.min(400,viewHeight*.60,header.offsetHeight+(search?.offsetHeight||0)+options.scrollHeight+14);
     const showAbove=below<wanted && above>below;
     const limit=Math.max(0,Math.min(400,viewHeight*.60,showAbove?above:below));
     panel.style.setProperty('--m3-menu-left',left+'px');
@@ -153,6 +160,7 @@ function build(select) {
     if(anyOpen && anyOpen!==host) INSTANCES.get(anyOpen.previousElementSibling)?.close?.(false);
     // El trigger sigue en el formulario; el panel flota por encima del overlay.
     if(panel.parentElement!==doc.body)doc.body.appendChild(panel);
+    if(search) search.value='';
     sync();
     renderOptions();
     panel.hidden=false;
@@ -165,11 +173,17 @@ function build(select) {
     if(backdrop)backdrop.hidden=false;
     const chosen=options.querySelector('[aria-selected="true"]:not(:disabled)') ||
       options.querySelector('.m3-select-option:not(:disabled)');
-    chosen?.focus();
-    chosen?.scrollIntoView?.({block:'nearest'});
+    if(search) search.focus();
+    else {chosen?.focus(); chosen?.scrollIntoView?.({block:'nearest'});}
   }
   button.addEventListener('click',()=>state.open?closePanel():openPanel());
   close.addEventListener('click',()=>closePanel());
+  search?.addEventListener('input',()=>{renderOptions();positionPanel();});
+  search?.addEventListener('keydown',event=>{
+    if(event.key==='Escape'){event.preventDefault();closePanel();}
+    else if(event.key==='ArrowDown'){event.preventDefault();options.querySelector('.m3-select-option:not(:disabled)')?.focus();}
+    else if(event.key==='Enter'){event.preventDefault();options.querySelector('.m3-select-option:not(:disabled)')?.click();}
+  });
   options.addEventListener('click',event=>{
     const option=event.target.closest('.m3-select-option');
     if(!option || option.disabled)return;

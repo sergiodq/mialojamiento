@@ -247,6 +247,26 @@ const scenarios=[
    }
  }],
  ['alojamiento-editar','/propiedades.html?editar=pa','#propertyEditor:not([hidden]) #prop_nombre','admin'],
+ ['ubicacion-alojamiento','/propiedades.html','#propertyListCount','admin',async page=>{
+   await page.locator('#mobileNewProperty:visible, #btnNuevaPropiedad:visible').click();
+   await page.locator('#propertyEditor:not([hidden])').waitFor();
+   const province=page.locator('#prop_provincia + .m3-select-field .m3-select-trigger');
+   await province.click();
+   await page.getByRole('option',{name:'Río Negro',exact:true}).click();
+   await page.locator('#prop_ciudad + .m3-select-field .m3-select-trigger').click();
+   const search=page.locator('#m3-options-prop_ciudad .m3-select-search');
+   await search.fill('bariloche');
+   await page.getByRole('option',{name:'San Carlos de Bariloche',exact:true}).click();
+   assert.equal(await page.locator('#prop_ciudad').inputValue(),'San Carlos de Bariloche');
+   await page.locator('#prop_cp').fill('8400');
+   await province.click();
+   await page.getByRole('option',{name:'Buenos Aires',exact:true}).click();
+   assert.equal(await page.locator('#prop_ciudad').inputValue(),'');
+   assert.equal(await page.locator('#prop_cp').inputValue(),'');
+   await page.locator('#prop_ciudad + .m3-select-field .m3-select-trigger').click();
+   await search.fill('mar del plata');
+   await page.getByRole('option',{name:'Mar del Plata',exact:true}).waitFor();
+ }],
  ['habitaciones','/unidades.html?propiedad=pa','#unidadesBody tr','admin'],
  ['habitacion-editar','/unidades.html?propiedad=pa','#unidadesBody .btnEditUnit','admin', async page=>{
    await page.locator('#unidadesBody .btnEditUnit').first().click();await page.locator('#unitEditor:not([hidden])').waitFor();
