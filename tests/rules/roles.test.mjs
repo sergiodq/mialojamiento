@@ -313,3 +313,47 @@ test('owner date window reads only overlapping company reservations including ch
   assert.deepEqual(await ids({}),['cross']);
   assert.deepEqual(await ids({includeDeparturesOnStart:true}),['checkout','cross']);
 });
+
+test('privileged server downgrade is atomic, scoped and audited; reciprocal changes preserve one superadmin',async()=>{
+  const {initializeApp,deleteApp}=await import('firebase-admin/app');
+  const {getFirestore,FieldValue}=await import('firebase-admin/firestore');
+  const {changeSuperadminRole}=await import('../../server/superadmin-role-service.js');
+  const app=initializeApp({projectId:'demo-mialojamiento'},'role-change-emulator');
+  const db=getFirestore(app);
+  const ref=(collection,id)=>db.collection(collection).doc(id);
+  const invoke=(uid,userId,role='soporte',company='',properties=[])=>changeSuperadminRole({db,
+    actor:{uid,email:uid+'@example.com'},input:{userId,rol:role,nombre:userId,empresa_id:company,propiedad_ids:properties},
+    timestamp:()=>FieldValue.serverTimestamp()});
+  const seed=async uid=>{
+    const p=profile(uid,'superadmin','',{propiedad_id:'',propiedad_ids:[]});
+    await ref('usuarios',uid).set(p);
+    await ref('usuarios_auth',uid).set({...p,usuario_id:uid});
+    await ref('email_index',p.email).set({...p,usuario_id:uid});
+  };
+  try{
+    await seed('second');
+    await assert.rejects(invoke('admin','second'),/permiso/);
+    await assert.rejects(invoke('root','root'),/propio rol/);
+    await assert.rejects(invoke('root','second','recepcion','a',['pb']),/alojamientos activos/);
+    assert.equal((await ref('usuarios','second').get()).data().rol,'superadmin');
+    const result=await invoke('root','second','recepcion','a',['pa']);
+    assert.equal(result.ok,true);
+    for(const [col,id] of [['usuarios','second'],['usuarios_auth','second'],['email_index','second@example.com']]){
+      const data=(await ref(col,id).get()).data();
+      assert.equal(data.rol,'recepcion');assert.equal(data.empresa_id,'a');assert.equal(data.uid,'second');
+    }
+    assert.deepEqual((await ref('usuarios_auth','second').get()).data().propiedad_ids,['pa']);
+    const audit=(await ref('auditoria_roles',result.auditId).get()).data();
+    assert.equal(audit.actor_uid,'root');assert.equal(audit.rol_anterior,'superadmin');assert.equal(audit.rol_nuevo,'recepcion');
+    await assertFails(getDoc(doc(dbFor('root'),'auditoria_roles',result.auditId)));
+    await assertFails(setDoc(doc(dbFor('root'),'auditoria_roles','injected'),{actor_uid:'root'}));
+    await assertSucceeds(getDoc(doc(dbFor('second'),'propiedades','pa')));
+    await assertFails(getDoc(doc(dbFor('second'),'propiedades','pb')));
+    await assert.rejects(invoke('second','root'),/permiso/);
+    await seed('second');
+    const concurrent=await Promise.allSettled([invoke('root','second'),invoke('second','root')]);
+    assert.equal(concurrent.filter(x=>x.status==='fulfilled').length,1);
+    const active=(await db.collection('usuarios').where('rol','==','superadmin').get()).docs.filter(d=>d.data().activo&&!d.data().eliminado);
+    assert.equal(active.length,1);
+  }finally{await db.terminate();await deleteApp(app);}
+});

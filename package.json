@@ -17,5 +17,8 @@
     "firebase-tools": "^15.37.0",
     "jsdom": "^29.1.1",
     "playwright-core": "1.66.0"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.7.0"
   }
 }
