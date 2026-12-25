@@ -13,18 +13,22 @@ const props = [
 ];
 const ready = () => new Promise(resolve => setTimeout(resolve, 20));
 let seq = 0;
-async function load({ edit, actorEmpresa = '' } = {}) {
+async function load({ edit, actorEmpresa = '', superTarget=false, own=false } = {}) {
   const dom = new JSDOM(await read('nuevo_usuario.html'), {
     url: 'https://dondeparar.test/nuevo_usuario.html' + (edit ? '?id=invited' : ''),
     virtualConsole: new VirtualConsole(),
   });
+  dom.window.HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','');};
+  dom.window.HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');this.dispatchEvent(new dom.window.Event('close'));};
+  const requests=[];
+  dom.window.fetch=async (url,options)=>{requests.push({url,options});return {ok:true,json:async()=>({ok:true})};};
   globalThis.window = dom.window;
   globalThis.document = dom.window.document;
   const profile = { id: 'actor', uid: 'actor', rol: actorEmpresa ? 'admin' : 'superadmin', empresa_id: actorEmpresa, activo: true };
   const writes = [];
   const root = {
     profile, writes, props, user: edit ? {
-      id: 'invited', rol: 'recepcion', nombre: 'Invitada', empresa_id: 'empresa-a', propiedad_ids: ['p-a'],
+      id: 'invited', rol: superTarget?'superadmin':'recepcion', uid: own?'actor':superTarget?'other':'', nombre: 'Invitada', empresa_id: superTarget?'':'empresa-a', propiedad_ids: superTarget?[]:['p-a'],
       email: 'invitada@example.test', estado_registro: 'pendiente_auth', activo: true
     } : null,
   };
@@ -32,7 +36,7 @@ async function load({ edit, actorEmpresa = '' } = {}) {
   const sdk = uri(`
     // ${seq++}
     const env = globalThis.__onboarding;
-    export const db = {}, auth = { currentUser: { uid: 'actor' } }, authReady = Promise.resolve();
+    export const db = {}, auth = { currentUser: { uid: 'actor', getIdToken:async()=> 'mock-token' } }, authReady = Promise.resolve();
     export const collection = (_, ...path) => path.join('/');
     export const doc = (base, ...path) => path.length ? path.join('/') : { id:'generated-id', path:base + '/generated-id' };
     export const where = (_, __, value) => value;
@@ -85,7 +89,7 @@ async function load({ edit, actorEmpresa = '' } = {}) {
     await ready();
   };
   const close = () => { dom.window.close(); delete globalThis.__onboarding; delete globalThis.window; delete globalThis.document; };
-  return {field,change, choices, selectProp, submit, writes, close};
+  return {field,change, choices, selectProp, submit, writes, requests, close};
 }
 
 test('superadmin starts without an assigned role and sees only active company properties', async () => {
@@ -147,4 +151,38 @@ test('a pending account keeps its activation instructions and working link on re
     assert.deepEqual(app.choices(), ['p-a']);
     assert.equal(app.field('propiedad_ids').value, 'p-a');
   } finally { app.close(); }
+});
+
+test('changing another superadmin only calls the authenticated endpoint after confirmation',async()=>{
+  const app=await load({edit:true,superTarget:true});
+  try{
+    assert.equal(app.field('rol').disabled,false);
+    app.change('rol','soporte');
+    await app.submit();
+    assert.ok(app.field('dpAppDialog'));
+    assert.equal(app.requests.length,0);
+    app.field('dpAppDialogCancel').click();
+    await ready();
+    assert.equal(app.requests.length,0);
+    assert.equal(app.writes.length,0);
+    await app.submit();
+    app.field('dpAppDialogConfirm').click();
+    await ready();
+    assert.equal(app.requests.length,1);
+    assert.equal(app.requests[0].url,'/api/change-superadmin-role');
+    assert.equal(app.requests[0].options.headers.Authorization,'Bearer mock-token');
+    assert.equal(JSON.parse(app.requests[0].options.body).rol,'soporte');
+    assert.equal(app.writes.length,0);
+  }finally{app.close();}
+});
+test('another document linked to the acting superadmin UID cannot enable self-demotion',async()=>{
+  const app=await load({edit:true,superTarget:true,own:true});
+  try{
+    assert.equal(app.field('rol').disabled,true);
+    app.change('rol','soporte');
+    await app.submit();
+    assert.equal(app.requests.length,0);
+    assert.equal(app.writes.length,0);
+    assert.match(app.field('formFeedback').textContent,/propio rol/);
+  }finally{app.close();}
 });

@@ -1,4 +1,5 @@
 import {
+  auth,
   db,
   doc,
   setDoc,
@@ -195,9 +196,15 @@ function fillForm() {
   const roleSelect = qs('[name="rol"]');
   roleSelect.value = existingUser.rol || ROLES.RECEPCION;
   roleSelect.dispatchEvent(new window.Event('input', { bubbles: true }));
-  const ownSuperadmin = existingUser.rol === ROLES.SUPERADMIN;
-  qs('[name="rol"]').disabled = Boolean(ownSuperadmin);
-  qs('#roleLockHint').hidden = !ownSuperadmin;
+  const superTarget = existingUser.rol === ROLES.SUPERADMIN;
+  const ownSuperadmin = superTarget && (existingUser.id === currentProfile.id || (existingUser.uid && existingUser.uid === currentProfile.uid));
+  const protectedRole = superTarget && (ownSuperadmin || !isSuperadmin(currentProfile) || !existingUser.activo || existingUser.eliminado);
+  roleSelect.disabled = Boolean(protectedRole);
+  const roleHint = qs('#roleLockHint');
+  roleHint.hidden = !superTarget;
+  roleHint.textContent = protectedRole ? 'Este rol está protegido. No podés reducir tu propio acceso ni modificar una cuenta deshabilitada.' :
+    'Cambiar el rol de otro superadmin requiere confirmación y queda registrado en auditoría.';
+  roleSelect.dispatchEvent(new window.Event('m3:sync'));
   const emailInput = qs('[name="email"]');
   const lockHint = qs('#emailLockHint');
   if (existingUser.uid && emailInput) {
@@ -224,6 +231,34 @@ async function saveUser(event) {
 
     const role = qs('[name="rol"]', form).value;
     if (!role) throw new Error('Elegí un rol para el usuario.');
+    // The protected role transition must never use the ordinary client write path.
+    if (existingUser?.rol === ROLES.SUPERADMIN && role !== ROLES.SUPERADMIN) {
+      if (!isSuperadmin(currentProfile) || existingUser.id === currentProfile.id ||
+          (existingUser.uid && existingUser.uid === currentProfile.uid)) {
+        throw new Error('No podés cambiar tu propio rol de superadmin.');
+      }
+      const nombre = qs('[name="nombre"]', form).value.trim();
+      const empresa_id = qs('[name="empresa_id"]', form).value.trim();
+      const propiedad_ids = role === ROLES.RECEPCION ? getCheckedPropertyIds() : [];
+      if (!nombre) throw new Error('Ingresá el nombre del usuario.');
+      if ([ROLES.ADMIN, ROLES.RECEPCION].includes(role) && !empresa_id) throw new Error('Elegí la empresa del usuario.');
+      if (role === ROLES.RECEPCION && !propiedad_ids.length) throw new Error('Asigná al menos un alojamiento activo.');
+      const label = qs('[name="rol"]', form).selectedOptions[0]?.textContent || role;
+      const scope = empresa_id ? ' Empresa: ' + empresa_id + '.' : '';
+      if (!await confirmAppAction({title:'Cambiar rol de superadmin',
+        message:`${existingUser.nombre || existingUser.email} dejará de tener acceso de superadmin y pasará a ${label}.${scope} El cambio quedará registrado.`,
+        confirmLabel:'Cambiar rol',danger:true})) return;
+      const token = await auth.currentUser?.getIdToken(true);
+      if (!token) throw new Error('Volvé a iniciar sesión.');
+      const response = await window.fetch('/api/change-superadmin-role',{method:'POST',
+        headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
+        body:JSON.stringify({userId:existingUser.id,rol:role,nombre,empresa_id,propiedad_ids})});
+      const result = await response.json().catch(()=>null);
+      if (!response.ok || !result?.ok) throw new Error(result?.error || 'No se pudo cambiar el rol. Intentá nuevamente.');
+      showToast('Rol actualizado. El cambio quedó registrado.','success','Guardado correcto');
+      window.location.href = 'nuevo_usuario.html?id='+encodeURIComponent(existingUser.id)+'&ok=1';
+      return;
+    }
     const payload = buildUserPayloadFromForm(form, currentProfile, existingUser);
     if ([ROLES.ADMIN, ROLES.RECEPCION].includes(role)) {
       // The helper preserves old company values for legacy callers; this form
