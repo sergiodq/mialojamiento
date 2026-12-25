@@ -17,12 +17,13 @@ test('one final responsive layer is loaded after each screen theme on all seven 
  }
 });
 
-test('desktop tables preserve the 8 columns and actionable controls',async()=>{
+test('desktop tables preserve their information and actionable controls',async()=>{
  for(const page of ['propiedades.html','unidades.html','usuarios.html']){
   const dom=new JSDOM(await read(page));
   try {
    const headers=[...dom.window.document.querySelectorAll('table thead th')];
-   assert.equal(headers.length,8,page);
+   assert.equal(headers.length,page === 'usuarios.html' ? 6 : 8,page);
+   if(page === 'usuarios.html') assert.deepEqual(headers.map(th=>th.textContent.trim()),['Usuario','Rol','Ámbito','Propiedades','Estado y activación','Acciones']);
    assert.equal(headers.at(-1)?.textContent.trim(),'Acciones',page);
    assert.ok(dom.window.document.querySelector('.table-wrap'),page);
   }finally{dom.window.close()}

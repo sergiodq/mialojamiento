@@ -730,7 +730,10 @@ test('owner user list uses concise access columns without company internals', as
   try {
     const doc = dom.window.document;
     const rows = doc.querySelector('#usuariosBody');
-    assert.equal(doc.querySelector('#ownerUserAdd').hidden,false);
+    assert.ok(doc.querySelector('#topbar a[href="nuevo_usuario.html"]'));
+    assert.equal(doc.querySelector('#userScopeField').hidden,true);
+    assert.equal(doc.querySelector('#userScopeHeader'),null);
+    assert.equal(doc.querySelectorAll('table thead th').length,5);
     assert.equal(doc.querySelector('th[hidden]'),null);
     assert.doesNotMatch(rows.textContent,/Ámbito|Cuenta activada/);
   } finally {dom.window.close();}
@@ -835,6 +838,16 @@ test('mobile users list separates scannable rows from the read-only support deta
     filters.click();
     assert.equal(filters.getAttribute('aria-expanded'), 'true');
     assert.equal(doc.querySelector('#verBajas').checked, false);
+    const roleFilter = doc.querySelector('#userRoleFilter');
+    roleFilter.value = 'soporte';
+    roleFilter.dispatchEvent(new dom.window.Event('change', {bubbles:true}));
+    assert.equal(doc.querySelector('#userListStatus').textContent, '1 usuario');
+    const stateFilter = doc.querySelector('#userStateFilter');
+    stateFilter.value = 'disabled';
+    stateFilter.dispatchEvent(new dom.window.Event('change', {bubbles:true}));
+    assert.equal(doc.querySelector('#userListStatus').textContent, '0 usuarios');
+    doc.querySelector('#clearUserFilters').click();
+    assert.equal(doc.querySelector('#userListStatus').textContent, '1 usuario');
     filters.click();
     assert.equal(filters.getAttribute('aria-expanded'), 'false');
   } finally { dom.window.close(); }

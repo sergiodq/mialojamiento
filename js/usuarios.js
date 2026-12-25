@@ -39,19 +39,39 @@ function roleLabel(role = '') {
   }[role] || role || '—';
 }
 
-function accessLabel(state = '') {
-  return {
-    activo: 'Cuenta activada',
-    pendiente_auth: 'Pendiente',
-    requiere_reset: 'Debe cambiar la contraseña'
-  }[state] || 'Pendiente';
+function activationState(user) {
+  if (user.estado_registro === 'requiere_reset') return 'reset';
+  return user.estado_registro === 'activo' && user.uid ? 'active' : 'pending';
+}
+
+function isEnabled(user) {
+  return user.activo && !user.eliminado;
+}
+
+function userBadge(kind, label) {
+  return `<span class="users-badge users-badge-${kind}">${label}</span>`;
 }
 
 function ownerAccessBadge(user) {
-  if (user.eliminado || !user.activo) return '<span class="badge red">Desactivado</span>';
-  if (user.estado_registro === 'requiere_reset') return '<span class="badge orange">Cambiar contraseña</span>';
-  if (user.estado_registro === 'activo' && user.uid) return '<span class="badge green">Puede ingresar</span>';
-  return '<span class="badge orange">Falta activar</span>';
+  if (!isEnabled(user)) return userBadge('disabled', user.eliminado ? 'Desactivado' : 'Inactivo');
+  if (activationState(user) === 'reset') return userBadge('pending', 'Cambiar contraseña');
+  if (activationState(user) === 'active') return userBadge('enabled', 'Puede ingresar');
+  return userBadge('pending', 'Activación pendiente');
+}
+
+function accessBadges(user) {
+  if (isAdmin(currentProfile)) return ownerAccessBadge(user);
+  const state = isEnabled(user) ? userBadge('enabled', 'Habilitado') : userBadge('disabled', user.eliminado ? 'Desactivado' : 'Inactivo');
+  const activation = activationState(user);
+  return state + userBadge(activation === 'active' ? 'neutral' : 'pending',
+    { active: 'Cuenta activada', pending: 'Activación pendiente', reset: 'Cambiar contraseña' }[activation]);
+}
+
+function identity(user, { mobile = false } = {}) {
+  const name = user.nombre || 'Usuario sin nombre';
+  const initials = name.trim().split(/\s+/).slice(0, 2).map(word => Array.from(word)[0] || '').join('').toLocaleUpperCase('es');
+  return `<span class="users-avatar" aria-hidden="true">${escapeHtml(initials)}</span>
+    <span class="mobile-user-identity"><strong>${escapeHtml(name)}</strong> ${mobile ? '' : `<span>${escapeHtml(user.email || 'Sin correo')}</span>`}</span>`;
 }
 
 function userActions(user, { mobile = false } = {}) {
@@ -72,20 +92,24 @@ function userActions(user, { mobile = false } = {}) {
       : `<button type="button" class="btn-danger btnDeleteUser" data-id="${id}">Desactivar</button>`)
     : '';
   if (mobile) return `<div class="user-detail-primary">${edit}${copy}${recovery}</div>${accountAction ? `<div class="user-detail-account">${accountAction}</div>` : ''}`;
-  const additional = recovery + accountAction;
-  return edit + copy + (additional
-    ? `<details class="owner-row-more"><summary>Más opciones</summary>${additional}</details>`
+  const additional = copy + recovery + accountAction;
+  return edit + (additional
+    ? `<details class="owner-row-more"><summary aria-label="Más opciones para ${escapeHtml(user.nombre || user.email || 'usuario')}" title="Más opciones">⋮</summary><div class="users-action-menu">${additional}</div></details>`
     : '');
 }
 
 function renderMobileList(filtered, searching) {
   if (document.body.dataset.usersMobile !== 'ready') return;
   qs('#mobileUsersList').innerHTML = filtered.map(user => `
-    <li><button type="button" class="mobile-user-row" data-user-detail="${escapeHtml(user.id)}" aria-haspopup="dialog">
-      <span class="mobile-user-identity"><strong>${escapeHtml(user.nombre || '—')}</strong><span>${escapeHtml(roleLabel(user.rol))}</span></span>
-      ${ownerAccessBadge(user)}<span class="mobile-user-chevron" aria-hidden="true">›</span>
-    </button></li>
-  `).join('') || `<li class="mobile-users-empty">${searching ? 'No hay usuarios que coincidan con tu búsqueda.' : 'No hay usuarios para mostrar.'}</li>`;
+    <li class="users-mobile-card">
+      <button type="button" class="mobile-user-row" data-user-detail="${escapeHtml(user.id)}" aria-haspopup="dialog">
+        ${identity(user, { mobile: true })}<span class="mobile-user-chevron" aria-hidden="true">›</span>
+        <span class="users-mobile-meta">${escapeHtml(roleLabel(user.rol))}${!isAdmin(currentProfile) && user.empresa_id ? ' · ' + escapeHtml(user.empresa_id) : ''}</span>
+        <span class="users-mobile-access">${accessBadges(user)}</span>
+      </button>
+      ${canManageTargetUser(currentProfile, user) ? `<a class="users-mobile-edit" href="nuevo_usuario.html?id=${encodeURIComponent(user.id)}">Editar</a>` : ''}
+    </li>
+  `).join('') || `<li class="mobile-users-empty">${searching ? 'No hay usuarios que coincidan con los filtros.' : 'No hay usuarios para mostrar.'}</li>`;
 }
 
 async function findProperty(id) {
@@ -103,7 +127,7 @@ function renderMobileDetail(user) {
   const requestId = ++propertyRequest;
   const renderField = (label, value) => `<div><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>`;
   qs('#mobileUserDetailTitle').textContent = user.nombre || 'Usuario sin nombre';
-  qs('#mobileUserDetailAccess').innerHTML = ownerAccessBadge(user);
+  qs('#mobileUserDetailAccess').innerHTML = accessBadges(user);
   const ids = [...new Set(user.propiedad_ids || [])];
   qs('#mobileUserFields').innerHTML =
     renderField('Correo', user.email || 'Sin correo') +
@@ -124,7 +148,7 @@ function setupMobileUsers() {
   const detail = qs('#mobileUserDetail');
   if (typeof detail?.showModal !== 'function') return;
   document.body.dataset.usersMobile = 'ready';
-  const media = window.matchMedia('(max-width: 839px)');
+  const media = window.matchMedia('(max-width: 1059px)');
   media.addEventListener?.('change', event => {
     if (!event.matches && detail.open) detail.close();
   });
@@ -148,55 +172,68 @@ function setupMobileUsers() {
     mobileDetailOrigin = null;
     focus?.focus({preventScroll: true});
   });
-  qs('#mobileUserFilters').addEventListener('click', event => {
-    const button = event.currentTarget;
-    button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') !== 'true'));
-  });
 }
 
 function renderTable(filtered = users, searching = false) {
   const tbody = qs('#usuariosBody');
   if (!tbody) return;
-
-  const status = qs('#userListStatus');
-  if (status) status.textContent = filtered.length === 1 ? '1 usuario' : filtered.length + ' usuarios';
-
-  if (!filtered.length) {
-    const emptyText = searching ? 'No hay usuarios que coincidan con tu búsqueda.' : 'No hay usuarios para mostrar.';
-    tbody.innerHTML = `<tr><td colspan="${isAdmin(currentProfile) ? 6 : 8}" class="table-empty">${emptyText}</td></tr>`;
-    return;
-  }
-
   const owner = isAdmin(currentProfile);
-  tbody.innerHTML = filtered
-    .map((user) => `
-      <tr>
-        <td data-label="Usuario"><strong>${escapeHtml(user.nombre || '—')}</strong></td>
-        <td data-label="Email">${escapeHtml(user.email)}</td>
-        <td data-label="Rol">${escapeHtml(roleLabel(user.rol))}</td>
-        ${owner ? '' : `<td data-label="Ámbito">${escapeHtml(user.empresa_id || '—')}</td>`}
-        <td data-label="Propiedades">${user.propiedad_ids?.length ? `${user.propiedad_ids.length} asignada${user.propiedad_ids.length === 1 ? '' : 's'}` : '—'}</td>
-        ${owner ? '' : `<td data-label="Activación">${accessLabel(user.estado_registro)}</td>`}
-        <td data-label="Estado">${owner ? ownerAccessBadge(user) : user.eliminado ? '<span class="badge red">Desactivado</span>' : (user.activo ? '<span class="badge green">Activo</span>' : '<span class="badge orange">Inactivo</span>')}</td>
-        <td data-label="Acciones">
-          <div class="table-actions">
-            ${userActions(user)}
-          </div>
-        </td>
-      </tr>
-    `)
-    .join('');
+  qs('#userListStatus').textContent = filtered.length === 1 ? '1 usuario' : filtered.length + ' usuarios';
+  tbody.innerHTML = filtered.map(user => `
+    <tr>
+      <td data-label="Usuario"><div class="users-identity">${identity(user)}</div></td>
+      <td data-label="Rol">${escapeHtml(roleLabel(user.rol))}</td>
+      ${owner ? '' : `<td data-label="Ámbito">${escapeHtml(user.empresa_id || '—')}</td>`}
+      <td data-label="Propiedades">${user.propiedad_ids?.length || '—'}</td>
+      <td data-label="Estado y activación"><div class="users-access">${accessBadges(user)}</div></td>
+      <td data-label="Acciones"><div class="users-actions">${userActions(user) || '<span class="users-readonly">Solo lectura</span>'}</div></td>
+    </tr>
+  `).join('') || `<tr><td colspan="${owner ? 5 : 6}" class="table-empty">${searching ? 'No hay usuarios que coincidan con los filtros.' : 'No hay usuarios para mostrar.'}</td></tr>`;
+}
+
+const filterIds = ['userRoleFilter', 'userScopeFilter', 'userStateFilter', 'userActivationFilter'];
+
+function updateFilterOptions() {
+  const fill = (id, values, label) => {
+    const select = qs('#' + id);
+    const previous = select.value;
+    const option = (text, value) => {
+      const element = document.createElement('option');
+      element.textContent = text;
+      element.value = value;
+      return element;
+    };
+    select.replaceChildren(option('Todos', ''), ...values.map(value => option(label(value), value)));
+    if (values.includes(previous)) select.value = previous;
+  };
+  fill('userRoleFilter', [...new Set(users.map(user => user.rol).filter(Boolean))].sort(), roleLabel);
+  fill('userScopeFilter', [...new Set(users.map(user => user.empresa_id).filter(Boolean))].sort((a,b) => a.localeCompare(b, 'es')), value => value);
+}
+
+function renderSummary() {
+  const enabled = users.filter(isEnabled);
+  qs('#usersTotal').textContent = users.filter(user => !user.eliminado).length;
+  qs('#usersEnabled').textContent = enabled.length;
+  qs('#usersPending').textContent = enabled.filter(user => activationState(user) === 'pending').length;
+  qs('#userSummary').hidden = false;
 }
 
 function applyFilters() {
-  const text = qs('#filtroUsuario')?.value || '';
-  const includeDeleted = qs('#verBajas')?.checked || false;
-  const filtered = users.filter((item) => userMatchesFilter(item, text) && (includeDeleted ? true : !item.eliminado));
-  const searching = Boolean(text.trim());
+  const text = qs('#filtroUsuario').value;
+  const includeDeleted = qs('#verBajas').checked;
+  const [role, scope, state, activation] = filterIds.map(id => qs('#' + id).value);
+  const filtered = users.filter(user =>
+    (userMatchesFilter(user, text) || roleLabel(user.rol).toLocaleLowerCase('es').includes(text.trim().toLocaleLowerCase('es'))) &&
+    (includeDeleted || !user.eliminado) &&
+    (!role || user.rol === role) &&
+    (!scope || user.empresa_id === scope) &&
+    (!state || (state === 'enabled') === Boolean(isEnabled(user))) &&
+    (!activation || activationState(user) === activation));
+  const count = [role, scope, state, activation, includeDeleted].filter(Boolean).length;
+  const searching = Boolean(text.trim() || count);
   renderTable(filtered, searching);
   renderMobileList(filtered, searching);
-  const filterButton = qs('#mobileUserFilters');
-  if (filterButton) filterButton.textContent = includeDeleted ? 'Filtros (1)' : 'Filtros';
+  qs('#mobileUserFilters').textContent = count ? `Filtros (${count})` : 'Filtros';
 }
 
 async function handleDelete(userId) {
@@ -309,6 +346,8 @@ function bindUserActions(container) {
 
 async function loadUsers() {
   users = await listScopedUsers(currentProfile, { includeDeleted: true });
+  updateFilterOptions();
+  renderSummary();
   applyFilters();
   const selected = users.find(user => user.id === mobileUserId);
   if (selected) renderMobileDetail(selected);
@@ -321,33 +360,53 @@ async function init() {
   if (!currentProfile || !canReadUsers(currentProfile)) return;
 
   if (isAdmin(currentProfile)) {
-    const headers = qs('.table-wrap thead').querySelectorAll('th');
-    headers[2].textContent = 'Qué puede hacer';
-    headers[6].textContent = 'Acceso';
-    headers[5].remove();
-    headers[3].remove();
-    qs('#ownerUserAdd').href = 'nuevo_usuario.html';
-    qs('#ownerUserAdd').hidden = false;
+    qs('#userScopeHeader').remove();
+    qs('#userScopeField').hidden = true;
   }
   renderTopbar({
     title: 'Usuarios',
     subtitle: canManageUsers(currentProfile) ? 'Administrá los accesos de tu equipo.' : 'Consulta global de usuarios. Los accesos solo pueden modificarse por un administrador autorizado.',
     actionsHtml: canManageUsers(currentProfile)
-      ? `<a class="btn ${isAdmin(currentProfile) ? 'mobile-user-create' : 'global-user-create'}" href="nuevo_usuario.html"><span class="user-create-plus" aria-hidden="true">+ </span>Nuevo usuario</a>`
+      ? `<a class="btn global-user-create" href="nuevo_usuario.html"><span class="user-create-plus" aria-hidden="true">+ </span>Nuevo usuario</a>`
       : ''
   });
 
   bindCommonActions();
   setupMobileUsers();
+  qs('#mobileUserFilters').addEventListener('click', event => {
+    const button = event.currentTarget;
+    button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') !== 'true'));
+  });
   bindUserActions(qs('#usuariosBody'));
   bindUserActions(qs('#mobileUserActions'));
   qs('#filtroUsuario')?.addEventListener('input', applyFilters);
   qs('#verBajas')?.addEventListener('change', applyFilters);
+  filterIds.forEach(id => qs('#' + id).addEventListener('change', applyFilters));
+  qs('#clearUserFilters').addEventListener('click', () => {
+    filterIds.forEach(id => qs('#' + id).value = '');
+    qs('#verBajas').checked = false;
+    qs('#filtroUsuario').value = '';
+    // Notify the shared Material controls when values are cleared programmatically.
+    filterIds.forEach(id => qs('#' + id).dispatchEvent(new window.Event('change', { bubbles: true })));
+    applyFilters();
+  });
+  document.addEventListener('click', event => {
+    document.querySelectorAll('.owner-row-more[open]').forEach(menu => {
+      if (!menu.contains(event.target)) menu.open = false;
+    });
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') document.querySelectorAll('.owner-row-more[open]').forEach(menu => {
+      menu.open = false;
+      menu.querySelector('summary').focus();
+    });
+  });
 
   try {
     await loadUsers();
   } catch (error) {
     console.error('[MiAlojamiento] No se pudieron cargar los usuarios:', error);
+    qs('#userListStatus').textContent = 'No se pudieron cargar los usuarios.';
     showToast('No pudimos cargar los usuarios. Intentá nuevamente.', 'error', 'No se pudo cargar');
   }
 }
