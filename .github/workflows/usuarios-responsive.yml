@@ -1,0 +1,41 @@
+name: Usuarios · responsive
+
+on:
+  pull_request:
+    paths:
+      - 'usuarios.html'
+      - 'css/usuarios.css'
+      - 'js/usuarios.js'
+      - 'tests/browser/**'
+      - '.github/workflows/usuarios-responsive.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  responsive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Instalar Chromium de prueba
+        run: npx playwright-core install --with-deps chromium
+      - name: Verificar Usuarios en escritorio y mobile
+        run: npm run test:browser
+        env:
+          QA_SCENARIOS: usuarios,usuarios-superadmin
+          QA_SIZES: 320x568,390x844,768x1024,1024x1366,1280x720,1366x768,1920x1080
+          QA_STRICT: '1'
+          QA_WORKERS: '2'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: usuarios-responsive
+          path: qa-output/
+          retention-days: 7

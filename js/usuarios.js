@@ -68,17 +68,20 @@ function accessBadges(user) {
 }
 
 function identity(user, { mobile = false } = {}) {
-  const name = user.nombre || 'Usuario sin nombre';
+  const originalName = user.nombre || 'Usuario sin nombre';
+  const demoPrefix = /^DEMO\s*[·:–—-]\s*/iu;
+  const demo = demoPrefix.test(originalName);
+  const name = demo ? originalName.replace(demoPrefix, '').trim() || originalName : originalName;
   const initials = name.trim().split(/\s+/).slice(0, 2).map(word => Array.from(word)[0] || '').join('').toLocaleUpperCase('es');
   return `<span class="users-avatar" aria-hidden="true">${escapeHtml(initials)}</span>
-    <span class="mobile-user-identity"><strong>${escapeHtml(name)}</strong> ${mobile ? '' : `<span>${escapeHtml(user.email || 'Sin correo')}</span>`}</span>`;
+    <span class="mobile-user-identity"><span class="users-name-line"><strong>${escapeHtml(name)}</strong>${demo ? '<span class="users-demo-tag">DEMO</span>' : ''}</span> ${mobile ? '' : `<span>${escapeHtml(user.email || 'Sin correo')}</span>`}</span>`;
 }
 
 function userActions(user, { mobile = false } = {}) {
   if (!canManageTargetUser(currentProfile, user)) return '';
   const owner = isAdmin(currentProfile);
   const self = user.id === currentProfile?.id || (user.uid && user.uid === currentProfile?.uid);
-  const edit = `<a class="btn-secondary" href="nuevo_usuario.html?id=${encodeURIComponent(user.id)}">Editar</a>`;
+  const edit = `<a class="btn-secondary users-edit" href="nuevo_usuario.html?id=${encodeURIComponent(user.id)}">Editar</a>`;
   const copy = owner && user.activo && !user.eliminado && !user.uid && user.estado_registro === 'pendiente_auth'
     ? '<button type="button" class="btn-ghost owner-copy-activation">Copiar enlace de activación</button>' : '';
   // El administrador nunca puede ver ni asignar la contraseña existente:
@@ -148,7 +151,7 @@ function setupMobileUsers() {
   const detail = qs('#mobileUserDetail');
   if (typeof detail?.showModal !== 'function') return;
   document.body.dataset.usersMobile = 'ready';
-  const media = window.matchMedia('(max-width: 1059px)');
+  const media = window.matchMedia('(max-width: 1199px)');
   media.addEventListener?.('change', event => {
     if (!event.matches && detail.open) detail.close();
   });

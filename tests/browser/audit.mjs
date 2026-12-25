@@ -68,6 +68,48 @@ async function mobileDashboardNavigation(page, owner) {
    await agenda.waitFor();
    assert.equal(await calendar.getAttribute('aria-current'), 'page');
 }
+// Regression for the compact user directory: check the real CSS cascade, not only markup.
+async function compactUserLayout(page) {
+  await page.locator('#userSummary:not([hidden])').waitFor();
+  const width = page.viewportSize().width;
+  const desktop = width >= 1200;
+  assert.equal(await page.locator('.users-table-wrap').isVisible(), desktop);
+  assert.equal(await page.locator('#mobileUsersList').isVisible(), !desktop);
+  const geometry = await page.evaluate(desktop => {
+    const visible = e => e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().height > 0;
+    const edit = [...document.querySelectorAll(desktop?'.users-actions .users-edit':'.users-mobile-edit')].filter(visible);
+    const badges = [...document.querySelectorAll(desktop?'.users-access .users-badge':'.users-mobile-access .users-badge')].filter(visible);
+    const summaries = [...document.querySelectorAll('.users-actions summary')].filter(visible);
+    const headers= [...document.querySelectorAll('.users-table th')].filter(visible);
+    const rangeWidth = element => { const range = document.createRange(); range.selectNodeContents(element); return range.getBoundingClientRect().width; };
+    const singleLine = el => getComputedStyle(el).whiteSpace === 'nowrap' && rangeWidth(el) <= el.clientWidth + 2;
+    const summaryRect = document.querySelector('#userSummary').getBoundingClientRect();
+    const panelRect = document.querySelector('.users-list-panel').getBoundingClientRect();
+    return { edit: edit.length, badEdit: edit.filter(e=>!singleLine(e)).length, badges: badges.length,
+      badBadges: badges.filter(e=>!singleLine(e)).length,
+      badMenus: summaries.filter(e=>getComputedStyle(e,'::after').content !== 'none').length,
+      badHeaders: headers.filter(e=>!singleLine(e)).length,
+      gap: panelRect.top-summaryRect.bottom, overflow: document.documentElement.scrollWidth > innerWidth+2 };
+  }, desktop);
+  assert.ok(geometry.edit && geometry.badges, JSON.stringify(geometry));
+  assert.equal(geometry.badEdit + geometry.badBadges + geometry.badMenus + geometry.badHeaders, 0, JSON.stringify(geometry));
+  assert.ok(geometry.gap >= 4, JSON.stringify(geometry));
+  assert.equal(geometry.overflow,false,JSON.stringify(geometry));
+  if(desktop){
+    const menu = page.locator('.users-actions details summary').first();
+    await menu.click();
+    assert.equal(await menu.evaluate(el=>el.parentElement.open), true);
+    await page.keyboard.press('Escape');
+    assert.equal(await menu.evaluate(el=>el.parentElement.open), false);
+    assert.equal(await menu.evaluate(el=>document.activeElement===el), true);
+  }else{
+    const row=page.locator('#mobileUsersList .mobile-user-row').first();
+    await row.click();
+    await page.locator('#mobileUserDetail[open]').waitFor();
+    await page.locator('#mobileUserBack').click();
+    await page.locator('#mobileUserDetail').waitFor({state:'hidden'});
+  }
+}
 const scenarios=[
  ['directorio','/','#destination','superadmin'],
  ['resultados','/','#destination','superadmin',async page=>{
@@ -116,7 +158,8 @@ const scenarios=[
    await page.locator('#plannerReservationDetail [role=dialog]').waitFor();
  }],
  ['actividad','/dashboard.html#actividad','#superadminSummarySection:not([hidden])','superadmin'],
- ['usuarios','/usuarios.html','#userListStatus','admin'],
+ ['usuarios','/usuarios.html','#userSummary:not([hidden])','admin',compactUserLayout],
+ ['usuarios-superadmin','/usuarios.html','#userSummary:not([hidden])','superadmin',compactUserLayout],
  ['opciones-cuenta','/usuarios.html','#userListStatus','admin',async page=>{
    const account=page.locator('.m3-account-button');
    if(await account.isVisible()){await account.click();await page.locator('#m3-options-drawer:not([hidden])').waitFor();}
