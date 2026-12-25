@@ -1,5 +1,6 @@
 import {
   requireAuth,
+  confirmAppAction,
   isAdmin,
   copyUserActivationLink,
   canManageUsers,
@@ -248,7 +249,7 @@ async function handleDelete(userId) {
     return;
   }
 
-  if (!window.confirm(`¿Querés desactivar a ${target.nombre || target.email}?`)) return;
+  if (!await confirmAppAction({title:'Desactivar usuario', message:`¿Querés desactivar a ${target.nombre || target.email}? La cuenta dejará de tener acceso hasta que la reactives.`, confirmLabel:'Desactivar', danger:true})) return;
 
   try {
     await markUserAsDeleted(currentProfile, target);
@@ -266,7 +267,7 @@ async function handleReactivate(userId) {
   const target = users.find((item) => item.id === userId);
   if (!target) return;
 
-  if (!window.confirm(`¿Querés reactivar a ${target.nombre || target.email}?`)) return;
+  if (!await confirmAppAction({title:'Reactivar usuario', message:`¿Querés reactivar a ${target.nombre || target.email}?`, confirmLabel:'Reactivar'})) return;
 
   try {
     await reactivateUser(currentProfile, target);
@@ -287,7 +288,7 @@ async function handlePasswordRecovery(userId, button) {
     showToast('Este usuario no tiene una cuenta activa habilitada para recuperación.', 'error', 'Acción no disponible');
     return false;
   }
-  if (!window.confirm(`¿Enviar un enlace para restablecer la contraseña a ${target.email}? La persona deberá crear su nueva contraseña desde el correo recibido.`)) return;
+  if (!await confirmAppAction({title:'Recuperación de contraseña', message:`¿Enviar un enlace a ${target.email}? La persona deberá crear su nueva contraseña desde el correo recibido.`, confirmLabel:'Enviar enlace'})) return;
   const oldText = button?.textContent;
   if (button) {
     button.disabled = true;
@@ -399,7 +400,7 @@ async function init() {
     });
   });
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') document.querySelectorAll('.owner-row-more[open]').forEach(menu => {
+    if (event.key === 'Escape' && !document.querySelector('#dpAppDialog[open]')) document.querySelectorAll('.owner-row-more[open]').forEach(menu => {
       menu.open = false;
       menu.querySelector('summary').focus();
     });

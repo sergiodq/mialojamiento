@@ -19,7 +19,7 @@ async function mount() {
   window.clearTimeout = timer => timers.delete(timer);
   const sdk = 'export const db = {}, doc = (_, ...segments) => segments, getDoc = () => {}, writeBatch = () => {throw Error("Unexpected write");};';
   const file = (await read('js/directory-photo-editor.js'))
-    .replace("'./app-helpers.js'", JSON.stringify(uri('export const requireAuth = () => ({rol:"superadmin"});')))
+    .replace("'./app-helpers.js'", JSON.stringify(uri('export const requireAuth = () => ({rol:"superadmin"}); export const confirmAppAction = async () => false;')))
     .replace("'./firebase-config.js'", JSON.stringify(uri(sdk)))
     .replace("'./directory-photos.js'", JSON.stringify(new URL('../js/directory-photos.js', import.meta.url).href));
   await import(uri(file + '\n// mount ' + (++counter)));

@@ -110,6 +110,22 @@ async function compactUserLayout(page) {
     await page.locator('#mobileUserDetail').waitFor({state:'hidden'});
   }
 }
+async function checkSharedDialog(page, title) {
+  const dialog = page.locator('#dpAppDialog[open]');
+  await dialog.waitFor();
+  assert.equal(await dialog.locator('h2').textContent(), title);
+  assert.equal(await page.locator('#dpAppDialogCancel:focus').count(), 1);
+  const geometry = await dialog.evaluate(el => {
+    const rect=el.getBoundingClientRect(), style=getComputedStyle(el);
+    return {left:rect.left,right:rect.right,top:rect.top,bottom:rect.bottom,w:innerWidth,h:innerHeight,
+      position:style.position, radius:parseFloat(style.borderTopLeftRadius)};
+  });
+  assert.ok(geometry.left>=-1&&geometry.right<=geometry.w+1&&geometry.top>=-1&&geometry.bottom<=geometry.h+1,JSON.stringify(geometry));
+  assert.equal(geometry.position,'fixed');
+  assert.ok(geometry.radius>=16);
+  if(geometry.w<600) assert.ok(Math.abs(geometry.h-geometry.bottom)<=2,JSON.stringify(geometry));
+  else assert.ok(Math.abs((geometry.top+geometry.bottom)/2-geometry.h/2)<=2,JSON.stringify(geometry));
+}
 const scenarios=[
  ['directorio','/','#destination','superadmin'],
  ['resultados','/','#destination','superadmin',async page=>{
@@ -160,6 +176,33 @@ const scenarios=[
  ['actividad','/dashboard.html#actividad','#superadminSummarySection:not([hidden])','superadmin'],
  ['usuarios','/usuarios.html','#userSummary:not([hidden])','admin',compactUserLayout],
  ['usuarios-superadmin','/usuarios.html','#userSummary:not([hidden])','superadmin',compactUserLayout],
+ ['usuarios-confirmacion','/usuarios.html','#userSummary:not([hidden])','superadmin',async page=>{
+   const open=async()=>{
+     if(page.viewportSize().width>=1200){
+       const menu=page.locator('.users-actions details:has(.btnDeleteUser)').first();
+       await menu.locator('summary').click();
+       await menu.locator('.btnDeleteUser').click();
+     }else{
+       if(!await page.locator('#mobileUserDetail[open]').count()) await page.locator('#mobileUsersList [data-user-detail="pending"]').click();
+       await page.locator('#mobileUserActions .btnDeleteUser').click();
+     }
+   };
+   await open(); await checkSharedDialog(page,'Desactivar usuario');
+   await page.keyboard.press('Escape');
+   await page.locator('#dpAppDialog').waitFor({state:'detached'});
+   if(page.viewportSize().width<1200) assert.equal(await page.locator('#mobileUserDetail[open]').count(),1);
+   else if(await page.locator('.users-actions details[open]').count()) await page.keyboard.press('Escape');
+   await open(); await checkSharedDialog(page,'Desactivar usuario');
+ }],
+ ['alojamiento-confirmacion','/propiedades.html','[data-property-options="pa"]','superadmin',async page=>{
+   await page.locator('[data-property-options="pa"]').click();
+   await page.locator('#propertyOptionsSheet .btnPropertyState').click();
+   await checkSharedDialog(page,'Desactivar alojamiento');
+ }],
+ ['habitacion-confirmacion','/unidades.html?propiedad=pa','#unidadesBody tr','admin',async page=>{
+   await page.locator('.btnDeleteUnit:visible').first().click();
+   await checkSharedDialog(page,'Desactivar habitación');
+ }],
  ['opciones-cuenta','/usuarios.html','#userListStatus','admin',async page=>{
    const account=page.locator('.m3-account-button');
    if(await account.isVisible()){await account.click();await page.locator('#m3-options-drawer:not([hidden])').waitFor();}

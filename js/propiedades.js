@@ -8,6 +8,7 @@ import {
 } from './firebase-config.js';
 import {
   requireAuth,
+  confirmAppAction,
   escapeHtml,
   canManageProperties,
   canReadProperties,
@@ -374,7 +375,7 @@ async function setPropertyActiveState(propertyId) {
   const message = activate
     ? `¿Reactivar "${property.nombre}"? Volverá a aparecer entre los alojamientos activos.`
     : `¿Desactivar "${property.nombre}"? No se borrarán sus datos ni sus reservas. Dejará de figurar como alojamiento activo.`;
-  if (!window.confirm(message)) return;
+  if (!await confirmAppAction({title:activate ? 'Reactivar alojamiento' : 'Desactivar alojamiento', message, confirmLabel:activate ? 'Reactivar' : 'Desactivar', danger:!activate})) return;
   try {
     if (!activate) await assertPropertyCanBeDeactivated(currentProfile, property);
     await updateDoc(doc(db, 'propiedades', property.id), {
