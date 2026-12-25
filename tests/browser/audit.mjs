@@ -194,6 +194,50 @@ const scenarios=[
    else if(await page.locator('.users-actions details[open]').count()) await page.keyboard.press('Escape');
    await open(); await checkSharedDialog(page,'Desactivar usuario');
  }],
+ ['asignar-empresa','/usuarios.html','#userSummary:not([hidden])','superadmin',async page=>{
+   const original = await page.evaluate(() => localStorage.getItem('qa-db'));
+   try {
+     await page.evaluate(() => {
+       const data = globalThis.qaRead();
+       data['usuarios/qa'] = {...data['usuarios/qa'],rol:'superadmin'};
+       const pending = {uid:'assign-pending',nombre:'Administrador pendiente',email:'assign@example.invalid',
+         email_normalizado:'assign@example.invalid',rol:'admin',empresa_id:'',propiedad_id:'',propiedad_ids:[],
+         activo:false,eliminado:false,estado_registro:'activo'};
+       data['usuarios/assign-pending']=pending;
+       data['usuarios_auth/assign-pending']={...pending,usuario_id:'assign-pending'};
+       data['email_index/assign@example.invalid']={...pending,usuario_id:'assign-pending'};
+       localStorage.setItem('qa-db',JSON.stringify(data));
+     });
+     await page.reload();
+     const mobile = page.viewportSize().width < 1200;
+     const trigger = page.locator((mobile?'#mobileUsersList':'#usuariosBody')+' .btnAssignCompany[data-id="assign-pending"]');
+     const dialog = page.locator('#assignCompanyDialog');
+     await trigger.click();
+     await dialog.locator('input[type="radio"]').first().waitFor();
+     assert.equal(await dialog.locator('#assignCompanySubmit').isDisabled(),true);
+     const bounds=await dialog.boundingBox();
+     const size=page.viewportSize();
+     assert.ok(bounds.x>=0 && bounds.y>=0 && bounds.x+bounds.width<=size.width+1 && bounds.y+bounds.height<=size.height+1);
+     assert.equal(await dialog.evaluate(el=>el.scrollWidth>el.clientWidth+1),false);
+     await dialog.locator('#assignCompanyCancel').click();
+     assert.equal(await page.evaluate(()=>globalThis.qaRead()['usuarios/assign-pending'].activo),false);
+     if(mobile){
+       await page.locator('#mobileUsersList [data-user-detail="assign-pending"]').click();
+       await page.locator('#mobileUserActions .btnAssignCompany').click();
+     } else await trigger.click();
+     await dialog.locator('input[type="radio"]').first().check();
+     const selected=await dialog.locator('input:checked + span strong').textContent();
+     await dialog.locator('#assignCompanySubmit').click();
+     await dialog.waitFor({state:'hidden'});
+     const state=await page.evaluate(()=>globalThis.qaRead());
+     for(const path of ['usuarios/assign-pending','usuarios_auth/assign-pending','email_index/assign@example.invalid']){
+       assert.equal(state[path].empresa_id,selected);
+       assert.equal(state[path].activo,true);
+     }
+   } finally {
+     await page.evaluate(original=>{if(original===null)localStorage.removeItem('qa-db');else localStorage.setItem('qa-db',original);},original);
+   }
+ }],
  ['alojamiento-confirmacion','/propiedades.html','[data-property-options="pa"]','superadmin',async page=>{
    await page.locator('[data-property-options="pa"]').click();
    await page.locator('#propertyOptionsSheet .btnPropertyState').click();

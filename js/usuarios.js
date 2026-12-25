@@ -2,6 +2,11 @@ import {
   requireAuth,
   confirmAppAction,
   isAdmin,
+  isSuperadmin,
+  isPendingCompanyAdmin,
+  companyAssignmentOptions,
+  assignCompanyAndActivatePendingAdmin,
+  listScopedProperties,
   copyUserActivationLink,
   canManageUsers,
   canAccessProperty,
@@ -62,6 +67,7 @@ function ownerAccessBadge(user) {
 
 function accessBadges(user) {
   if (isAdmin(currentProfile)) return ownerAccessBadge(user);
+  if (isPendingCompanyAdmin(user)) return userBadge('pending', 'Empresa pendiente') + userBadge('disabled', 'Inactivo');
   const state = isEnabled(user) ? userBadge('enabled', 'Habilitado') : userBadge('disabled', user.eliminado ? 'Desactivado' : 'Inactivo');
   const activation = activationState(user);
   return state + userBadge(activation === 'active' ? 'neutral' : 'pending',
@@ -78,8 +84,17 @@ function identity(user, { mobile = false } = {}) {
     <span class="mobile-user-identity"><span class="users-name-line"><strong>${escapeHtml(name)}</strong>${demo ? '<span class="users-demo-tag">DEMO</span>' : ''}</span> ${mobile ? '' : `<span>${escapeHtml(user.email || 'Sin correo')}</span>`}</span>`;
 }
 
+function pendingAssignmentAction(user, mobile = false) {
+  return isSuperadmin(currentProfile) && isPendingCompanyAdmin(user)
+    ? '<button type="button" class="btn-secondary btnAssignCompany ' + (mobile ? 'users-mobile-edit' : '') +
+       '" data-id="' + escapeHtml(user.id) + '" aria-haspopup="dialog">' +
+       (mobile ? 'Asignar' : 'Asignar empresa') + '</button>'
+    : '';
+}
+
 function userActions(user, { mobile = false } = {}) {
   if (!canManageTargetUser(currentProfile, user)) return '';
+  if (isPendingCompanyAdmin(user)) return pendingAssignmentAction(user);
   const owner = isAdmin(currentProfile);
   const self = user.id === currentProfile?.id || (user.uid && user.uid === currentProfile?.uid);
   const edit = `<a class="btn-secondary users-edit" href="nuevo_usuario.html?id=${encodeURIComponent(user.id)}">Editar</a>`;
@@ -91,7 +106,7 @@ function userActions(user, { mobile = false } = {}) {
     ? `<button type="button" class="btn-ghost btnSendPasswordReset" data-id="${escapeHtml(user.id)}">Enviar recuperación de contraseña</button>` : '';
   const id = escapeHtml(user.id);
   const accountAction = user.rol !== 'superadmin' && !self
-    ? (user.eliminado
+    ? (!isEnabled(user)
       ? `<button type="button" class="btn btnReactivateUser" data-id="${id}">Reactivar</button>`
       : `<button type="button" class="btn-danger btnDeleteUser" data-id="${id}">Desactivar</button>`)
     : '';
@@ -111,7 +126,7 @@ function renderMobileList(filtered, searching) {
         <span class="users-mobile-meta">${escapeHtml(roleLabel(user.rol))}${!isAdmin(currentProfile) && user.empresa_id ? ' · ' + escapeHtml(user.empresa_id) : ''}</span>
         <span class="users-mobile-access">${accessBadges(user)}</span>
       </button>
-      ${canManageTargetUser(currentProfile, user) ? `<a class="users-mobile-edit" href="nuevo_usuario.html?id=${encodeURIComponent(user.id)}">Editar</a>` : ''}
+      ${isPendingCompanyAdmin(user) ? pendingAssignmentAction(user, true) : canManageTargetUser(currentProfile, user) ? `<a class="users-mobile-edit" href="nuevo_usuario.html?id=${encodeURIComponent(user.id)}">Editar</a>` : ''}
     </li>
   `).join('') || `<li class="mobile-users-empty">${searching ? 'No hay usuarios que coincidan con los filtros.' : 'No hay usuarios para mostrar.'}</li>`;
 }
@@ -136,7 +151,7 @@ function renderMobileDetail(user) {
   qs('#mobileUserFields').innerHTML =
     renderField('Correo', user.email || 'Sin correo') +
     renderField('Rol', roleLabel(user.rol)) +
-    (!isAdmin(currentProfile) && user.empresa_id ? renderField('Empresa', user.empresa_id) : '') +
+    (!isAdmin(currentProfile) && (user.empresa_id || isPendingCompanyAdmin(user)) ? renderField('Empresa', user.empresa_id || 'Sin asignar') : '') +
     `<div><dt>Alojamientos asignados</dt><dd id="mobileUserProperties">${ids.length ? 'Cargando alojamientos…' : 'Sin asignaciones específicas'}</dd></div>`;
   qs('#mobileUserActions').innerHTML = userActions(user, {mobile: true});
   if (!ids.length) return;
@@ -187,7 +202,7 @@ function renderTable(filtered = users, searching = false) {
     <tr>
       <td data-label="Usuario"><div class="users-identity">${identity(user)}</div></td>
       <td data-label="Rol">${escapeHtml(roleLabel(user.rol))}</td>
-      ${owner ? '' : `<td data-label="Ámbito">${escapeHtml(user.empresa_id || '—')}</td>`}
+      ${owner ? '' : `<td data-label="Ámbito">${escapeHtml(user.empresa_id || (isPendingCompanyAdmin(user) ? 'Sin asignar' : '—'))}</td>`}
       <td data-label="Propiedades">${user.propiedad_ids?.length || '—'}</td>
       <td data-label="Estado y activación"><div class="users-access">${accessBadges(user)}</div></td>
       <td data-label="Acciones"><div class="users-actions">${userActions(user) || '<span class="users-readonly">Solo lectura</span>'}</div></td>
@@ -240,6 +255,115 @@ function applyFilters() {
   qs('#mobileUserFilters').textContent = count ? `Filtros (${count})` : 'Filtros';
 }
 
+let assignment = null;
+let assignmentBusy = false;
+let assignmentOrigin = null;
+
+function renderCompanyOptions(companies) {
+  const options = qs('#assignCompanyOptions');
+  options.replaceChildren();
+  companies.forEach((company, index) => {
+    const label = document.createElement('label');
+    label.className = 'assign-company-option';
+    const radio = document.createElement('input');
+    radio.type = 'radio';
+    radio.name = 'assignmentCompany';
+    radio.value = String(index);
+    const text = document.createElement('span');
+    const name = document.createElement('strong');
+    name.textContent = company.id;
+    const detail = document.createElement('small');
+    detail.textContent = company.properties.length
+      ? company.properties.join(' · ')
+      : 'Sin alojamientos activos';
+    text.append(name, detail);
+    label.append(radio, text);
+    options.append(label);
+  });
+  if (!companies.length) options.textContent = 'No hay empresas existentes disponibles.';
+}
+
+async function openCompanyAssignment(userId, origin) {
+  const user = users.find(item => item.id === userId);
+  const dialog = qs('#assignCompanyDialog');
+  if (!isSuperadmin(currentProfile) || !isPendingCompanyAdmin(user) || dialog.open ||
+      typeof dialog.showModal !== 'function') return;
+  assignment = { user, companies: [] };
+  const request = assignment;
+  assignmentOrigin = origin;
+  qs('#assignCompanyDescription').textContent = (user.nombre || user.email) +
+    ' podrá administrar los alojamientos, reservas y usuarios de la empresa elegida.';
+  qs('#assignCompanyFeedback').textContent = 'Cargando empresas…';
+  qs('#assignCompanySubmit').disabled = true;
+  qs('#assignCompanyCancel').disabled = false;
+  renderCompanyOptions([]);
+  dialog.showModal();
+  qs('#assignCompanyCancel').focus();
+  try {
+    const properties = await listScopedProperties(currentProfile, {includeInactive: true});
+    if (assignment !== request || !dialog.open) return;
+    request.companies = companyAssignmentOptions(properties, users);
+    renderCompanyOptions(request.companies);
+    qs('#assignCompanyFeedback').textContent = request.companies.length ? '' : 'Creá primero una empresa desde la gestión de usuarios o alojamientos.';
+  } catch (error) {
+    if (assignment !== request) return;
+    qs('#assignCompanyFeedback').textContent = 'No pudimos cargar las empresas. Cerrá y volvé a intentar.';
+    console.error('No se pudieron cargar empresas', error);
+  }
+}
+
+function setupCompanyAssignment() {
+  const dialog = qs('#assignCompanyDialog');
+  const form = qs('#assignCompanyForm');
+  const submit = qs('#assignCompanySubmit');
+  const cancel = qs('#assignCompanyCancel');
+  const feedback = qs('#assignCompanyFeedback');
+  const chosen = () => {
+    const option = form.querySelector('input[name="assignmentCompany"]:checked');
+    return option && assignment?.companies[Number(option.value)];
+  };
+  form.addEventListener('change', () => { submit.disabled = !chosen() || assignmentBusy; });
+  cancel.addEventListener('click', () => { if (!assignmentBusy) dialog.close(); });
+  dialog.addEventListener('cancel', event => { if (assignmentBusy) event.preventDefault(); });
+  dialog.addEventListener('close', () => {
+    assignment = null;
+    const focus = assignmentOrigin?.isConnected ? assignmentOrigin :
+      qs('#mobileUserDetail').open ? qs('#mobileUserBack') : qs('#filtroUsuario');
+    assignmentOrigin = null;
+    focus?.focus({preventScroll:true});
+  });
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const company = chosen();
+    if (!company || !assignment || assignmentBusy || !dialog.open) return;
+    assignmentBusy = true;
+    submit.disabled = cancel.disabled = true;
+    form.querySelectorAll('input').forEach(input => input.disabled = true);
+    feedback.textContent = 'Asignando empresa y habilitando…';
+    try {
+      await assignCompanyAndActivatePendingAdmin(currentProfile, assignment.user, company);
+    } catch (error) {
+      console.error('No se pudo asignar empresa', error);
+      feedback.textContent = error.message || 'No se pudo completar. Volvé a intentar.';
+      assignmentBusy = false;
+      submit.disabled = cancel.disabled = false;
+      form.querySelectorAll('input').forEach(input => input.disabled = false);
+      return;
+    }
+    assignmentBusy = false;
+    dialog.close();
+    showToast('Empresa asignada. El usuario ya puede ingresar.', 'success', 'Usuario habilitado');
+    try {
+      await loadUsers();
+      (qs('#mobileUserDetail').open ? qs('#mobileUserBack') : qs('#filtroUsuario'))?.focus({preventScroll:true});
+    }
+    catch (error) {
+      console.error('Cambios guardados, listado no actualizado', error);
+      showToast('Los cambios se guardaron. Actualizá la página para ver el resultado.', 'success', 'Usuario habilitado');
+    }
+  });
+}
+
 async function handleDelete(userId) {
   const target = users.find((item) => item.id === userId);
   if (!target) return;
@@ -266,6 +390,7 @@ async function handleDelete(userId) {
 async function handleReactivate(userId) {
   const target = users.find((item) => item.id === userId);
   if (!target) return;
+  if (isPendingCompanyAdmin(target)) return openCompanyAssignment(userId, null);
 
   if (!await confirmAppAction({title:'Reactivar usuario', message:`¿Querés reactivar a ${target.nombre || target.email}?`, confirmLabel:'Reactivar'})) return;
 
@@ -312,6 +437,8 @@ async function handlePasswordRecovery(userId, button) {
 
 function bindUserActions(container) {
   container?.addEventListener('click', async (event) => {
+    const assignButton = event.target.closest('.btnAssignCompany');
+    if (assignButton) { await openCompanyAssignment(assignButton.dataset.id, assignButton); return; }
     const feedback = container.id === 'mobileUserActions' ? qs('#mobileUserFeedback') : null;
     if (event.target.closest('.owner-copy-activation')) {
       const copied = await copyUserActivationLink({announce: !feedback});
@@ -377,6 +504,8 @@ async function init() {
 
   bindCommonActions();
   setupMobileUsers();
+  setupCompanyAssignment();
+  bindUserActions(qs('#mobileUsersList'));
   qs('#mobileUserFilters').addEventListener('click', event => {
     const button = event.currentTarget;
     button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') !== 'true'));
@@ -408,6 +537,8 @@ async function init() {
 
   try {
     await loadUsers();
+    const assignId = new URLSearchParams(window.location.search).get('asignar');
+    if (assignId) await openCompanyAssignment(assignId, null);
   } catch (error) {
     console.error('[MiAlojamiento] No se pudieron cargar los usuarios:', error);
     qs('#userListStatus').textContent = 'No se pudieron cargar los usuarios.';
