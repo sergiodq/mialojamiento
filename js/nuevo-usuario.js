@@ -12,6 +12,7 @@ import {
   escapeHtml,
   canManageTargetUser,
   isSuperadmin,
+  isPendingCompanyAdmin,
   isAdmin,
   copyUserActivationLink,
   ROLES,
@@ -348,6 +349,10 @@ async function init() {
     existingUser = await getUserById(userId);
     if (!existingUser) {
       setFeedback(qs('#formFeedback'), 'El usuario que querés editar no existe.', 'error');
+      return;
+    }
+    if (isSuperadmin(currentProfile) && isPendingCompanyAdmin(existingUser)) {
+      window.location.href = 'usuarios.html?asignar=' + encodeURIComponent(existingUser.id);
       return;
     }
     if (!canManageTargetUser(currentProfile, existingUser)) {

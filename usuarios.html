@@ -83,6 +83,22 @@
     </div>
   </dialog>
 
+  <dialog id="assignCompanyDialog" class="dp-app-dialog" aria-labelledby="assignCompanyTitle" aria-describedby="assignCompanyDescription">
+    <form id="assignCompanyForm" class="dp-app-dialog-content">
+      <h2 id="assignCompanyTitle">Asignar empresa y habilitar</h2>
+      <p id="assignCompanyDescription"></p>
+      <fieldset class="assign-company-fieldset">
+        <legend>Empresa existente</legend>
+        <div id="assignCompanyOptions" class="assign-company-options"></div>
+      </fieldset>
+      <p id="assignCompanyFeedback" role="status" aria-live="polite"></p>
+      <div class="dp-app-dialog-actions">
+        <button type="button" id="assignCompanyCancel" class="btn-ghost" autofocus>Cancelar</button>
+        <button type="submit" id="assignCompanySubmit" class="btn" disabled>Asignar y habilitar</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="env.js"></script>
   <script type="module" src="js/usuarios.js"></script>
   <script type="module" src="js/material-selects.js"></script>

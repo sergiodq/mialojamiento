@@ -313,3 +313,38 @@ test('owner date window reads only overlapping company reservations including ch
   assert.deepEqual(await ids({}),['cross']);
   assert.deepEqual(await ids({includeDeparturesOnStart:true}),['checkout','cross']);
 });
+
+test('pending administrator cannot access any company until superadmin atomically assigns one', async () => {
+  const pending = profile('pending-company','admin','',{activo:false,propiedad_id:'',propiedad_ids:[]});
+  await env.withSecurityRulesDisabled(async ctx => {
+    const db = ctx.firestore();
+    await setDoc(doc(db,'usuarios',pending.uid),pending);
+    await setDoc(doc(db,'usuarios_auth',pending.uid),{...pending,usuario_id:pending.uid});
+    await setDoc(doc(db,'email_index',pending.email),{...pending,usuario_id:pending.uid});
+  });
+  const pendingDb = dbFor(pending.uid);
+  await assertFails(getDoc(doc(pendingDb,'propiedades','pa')));
+  await assertFails(getDoc(doc(pendingDb,'propiedades','pb')));
+  await assertFails(updateDoc(doc(pendingDb,'usuarios',pending.uid),{activo:true,empresa_id:'a'}));
+  const root = dbFor('root');
+  await assertFails(updateDoc(doc(root,'usuarios',pending.uid),{activo:true}));
+  await assertFails(updateDoc(doc(dbFor('admin'),'usuarios',pending.uid),{activo:true,empresa_id:'a'}));
+  const helpers = await realHelpers(root,'root-assignment');
+  await assertSucceeds(helpers.assignCompanyAndActivatePendingAdmin(
+    {...profile('root','superadmin',''),id:'root'},
+    {...pending,id:pending.uid},
+    {id:'a',source:{collection:'propiedades',id:'pa'}}
+  ));
+  for (const path of [
+    ['usuarios',pending.uid],['usuarios_auth',pending.uid],['email_index',pending.email]
+  ]) {
+    const record = (await getDoc(doc(root,...path))).data();
+    assert.equal(record.activo,true);
+    assert.equal(record.empresa_id,'a');
+    assert.equal(record.rol,'admin');
+  }
+  await assertSucceeds(getDoc(doc(pendingDb,'propiedades','pa')));
+  await assertFails(getDoc(doc(pendingDb,'propiedades','pb')));
+  await assertSucceeds(getDoc(doc(pendingDb,'reservas','ra')));
+  await assertFails(getDoc(doc(pendingDb,'reservas','rb')));
+});

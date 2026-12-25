@@ -1279,7 +1279,85 @@ export async function markUserAsDeleted(actorProfile, userProfile) {
   });
 }
 
+// An inactive linked administrator without a company is waiting for assignment,
+// not deleted. Never reactivate it through the ordinary account action.
+export function isPendingCompanyAdmin(user) {
+  return Boolean(user && user.rol === ROLES.ADMIN && user.activo === false &&
+    user.eliminado === false && user.estado_registro === REGISTRATION_STATES.ACTIVO &&
+    user.uid && user.empresa_id === '' && !(user.propiedad_id || user.propiedad_ids?.length));
+}
+
+export function companyAssignmentOptions(properties, users) {
+  const companies = new Map();
+  const add = (item, collection) => {
+    const id = item.empresa_id;
+    if (typeof id !== 'string' || !id.trim() || typeof item.id !== 'string' || !item.id) return;
+    let company = companies.get(id);
+    if (!company) {
+      company = { id, source: { collection, id: item.id }, properties: [] };
+      companies.set(id, company);
+    }
+    if (collection === 'propiedades' && item.activo) company.properties.push(item.nombre || item.id);
+  };
+  properties.forEach(item => add(item, 'propiedades'));
+  users.filter(item => !item.eliminado).forEach(item => add(item, 'usuarios'));
+  return [...companies.values()].sort((a, b) => a.id.localeCompare(b.id, 'es'));
+}
+
+export async function assignCompanyAndActivatePendingAdmin(actor, target, company) {
+  if (!isSuperadmin(actor) || !actor.uid || !actor.id || !isPendingCompanyAdmin(target) ||
+      target.id === actor.id || target.uid === actor.uid || !target.id ||
+      !company?.id || !['usuarios','propiedades'].includes(company.source?.collection) ||
+      !company.source.id || (company.source.id === target.id && company.source.collection === 'usuarios')) {
+    throw new Error('No tenés permiso para asignar esta empresa a ese usuario.');
+  }
+
+  await runTransaction(db, async tx => {
+    const actorRef = doc(db, 'usuarios', actor.id);
+    const targetRef = doc(db, 'usuarios', target.id);
+    const mirrorRef = doc(db, 'usuarios_auth', target.uid);
+    const indexRef = doc(db, 'email_index', target.email);
+    const sourceRef = doc(db, company.source.collection, company.source.id);
+    const [actorSnap, targetSnap, mirrorSnap, indexSnap, sourceSnap] = await Promise.all(
+      [actorRef, targetRef, mirrorRef, indexRef, sourceRef].map(ref => tx.get(ref))
+    );
+    const currentActor = actorSnap.data();
+    const current = targetSnap.data();
+    if (!actorSnap.exists() || currentActor.uid !== actor.uid || currentActor.rol !== ROLES.SUPERADMIN ||
+        currentActor.activo !== true || currentActor.eliminado !== false ||
+        currentActor.estado_registro !== REGISTRATION_STATES.ACTIVO) {
+      throw new Error('Tu sesión ya no tiene permiso de superadmin.');
+    }
+    if (!targetSnap.exists() || !isPendingCompanyAdmin(current) ||
+        current.uid !== target.uid || current.email !== target.email ||
+        current.email_normalizado !== target.email || current.eliminacion_en_curso) {
+      throw new Error('El usuario cambió desde que abriste la pantalla. Actualizá y volvé a intentar.');
+    }
+    for (const snap of [mirrorSnap, indexSnap]) {
+      const linked = snap.data();
+      if (!snap.exists() || linked.usuario_id !== target.id || linked.uid !== current.uid ||
+          linked.email !== current.email || linked.email_normalizado !== current.email ||
+          linked.rol !== current.rol || linked.empresa_id !== '' || linked.activo !== false ||
+          linked.eliminado !== false || linked.estado_registro !== current.estado_registro) {
+        throw new Error('Los registros vinculados del usuario no coinciden. No se realizó ningún cambio.');
+      }
+    }
+    if (!sourceSnap.exists() || sourceSnap.data().empresa_id !== company.id ||
+        (company.source.collection === 'usuarios' && sourceSnap.data().eliminado === true)) {
+      throw new Error('La empresa seleccionada ya no está disponible. Actualizá el listado.');
+    }
+    const next = { ...current, empresa_id: company.id, propiedad_id: '', propiedad_ids: [],
+      activo: true, eliminado: false, actualizado_por: actor.uid, updated_at: serverTimestamp() };
+    tx.update(targetRef, { empresa_id: next.empresa_id, propiedad_id: '', propiedad_ids: [],
+      activo: true, eliminado: false, actualizado_por: actor.uid, updated_at: next.updated_at });
+    stageUserSupportDocs(tx, target.id, next);
+  });
+}
+
 export async function reactivateUser(actorProfile, userProfile) {
+  if ([ROLES.ADMIN, ROLES.RECEPCION].includes(userProfile?.rol) && !userProfile.empresa_id) {
+    throw new Error('Asigná una empresa antes de habilitar el usuario.');
+  }
   if (!canManageTargetUser(actorProfile, userProfile)) throw new Error('No tenés permisos para reactivar este usuario.');
   if (!userProfile?.id) {
     throw new Error('No se pudo identificar el usuario a reactivar.');
