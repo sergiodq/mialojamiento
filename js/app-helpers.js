@@ -558,7 +558,7 @@ export function canManageUsers(profile) {
 }
 
 export function canManageProperties(profile) {
-  return isSuperadmin(profile) || isAdmin(profile);
+  return isAdmin(profile);
 }
 
 export function canCreateReservations(profile) {
@@ -579,7 +579,7 @@ export function canAccessProperty(profile, propiedad) {
   if (isAdmin(profile)) return profile.empresa_id === propiedad.empresa_id;
   if (!isRecepcion(profile)) return false;
   const allowed = new Set(profile.propiedad_ids || []);
-  return allowed.has(propiedad.id);
+  return profile.empresa_id === propiedad.empresa_id && allowed.has(propiedad.id);
 }
 
 export function canAccessReservation(profile, reserva) {
@@ -588,7 +588,7 @@ export function canAccessReservation(profile, reserva) {
   if (isAdmin(profile)) return profile.empresa_id === reserva.empresa_id;
   if (!isRecepcion(profile)) return false;
   const allowed = new Set(profile.propiedad_ids || []);
-  return allowed.has(reserva.propiedad_id);
+  return profile.empresa_id === reserva.empresa_id && allowed.has(reserva.propiedad_id);
 }
 
 export function getNavItems(profile) {
@@ -1307,22 +1307,26 @@ export async function listCompanies(profile) {
   }
 }
 
+async function newCompanyId(company) {
+  if (!company?.nombre?.trim() || company.nombre.trim().length > 100) throw new Error('Ingresá un nombre de empresa válido.');
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(normalizeText(company.nombre)));
+  return 'empresa-' + Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,'0')).join('');
+}
+
 export async function createUserWithSupportDocs(payload, company = null) {
   const userRef = doc(collection(db, 'usuarios'));
   if (company) {
     if (payload.rol !== ROLES.ADMIN || !company.nombre?.trim()) throw new Error('Definí la empresa y su administrador.');
-    const normalized = normalizeText(company.nombre);
-    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(normalized));
-    const companyId = 'empresa-' + Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,'0')).join('');
+    const companyId = await newCompanyId(company);
     const companyRef = doc(db, 'empresas', companyId);
     const emailRef = doc(db, 'email_index', payload.email);
     payload = { ...payload, empresa_id: companyId };
     await runTransaction(db, async tx => {
       const [existing, email] = await Promise.all([tx.get(companyRef), tx.get(emailRef)]);
-      if (existing.exists()) throw new Error('Ya existe una empresa con ese nombre. Seleccionala en vez de crear otra.');
+      if (existing.exists()) throw new Error('Ya existe una empresa con ese nombre. No se puede incorporar un administrador desde el superadmin.');
       if (email.exists()) throw new Error('Ya existe una cuenta con ese correo.');
       tx.set(companyRef, { nombre: company.nombre.trim(), activo: true,
-        telefono: company.telefono || '', created_at: serverTimestamp(), creado_por: payload.creado_por });
+        telefono: company.telefono || '', admin_inicial_id: userRef.id, created_at: serverTimestamp(), creado_por: payload.creado_por });
       tx.set(userRef, payload);
       stageUserSupportDocs(tx, userRef.id, payload);
     });
@@ -1371,37 +1375,20 @@ export function isPendingCompanyAdmin(user) {
     user.uid && user.empresa_id === '' && !(user.propiedad_id || user.propiedad_ids?.length));
 }
 
-export function companyAssignmentOptions(properties, users) {
-  const companies = new Map();
-  const add = (item, collection) => {
-    const id = item.empresa_id;
-    if (typeof id !== 'string' || !id.trim() || typeof item.id !== 'string' || !item.id) return;
-    let company = companies.get(id);
-    if (!company) {
-      company = { id, source: { collection, id: item.id }, properties: [] };
-      companies.set(id, company);
-    }
-    if (collection === 'propiedades' && item.activo) company.properties.push(item.nombre || item.id);
-  };
-  properties.forEach(item => add(item, 'propiedades'));
-  users.filter(item => !item.eliminado).forEach(item => add(item, 'usuarios'));
-  return [...companies.values()].sort((a, b) => a.id.localeCompare(b.id, 'es'));
-}
-
 export async function assignCompanyAndActivatePendingAdmin(actor, target, company) {
   if (!isSuperadmin(actor) || !actor.uid || !actor.id || !isPendingCompanyAdmin(target) ||
       target.id === actor.id || target.uid === actor.uid || !target.id ||
-      !company?.id || !['usuarios','propiedades','empresas'].includes(company.source?.collection) ||
-      !company.source.id || (company.source.id === target.id && company.source.collection === 'usuarios')) {
+      !company?.nombre?.trim() || company.id || company.source) {
     throw new Error('No tenés permiso para asignar esta empresa a ese usuario.');
   }
 
+  const companyId = await newCompanyId(company);
   await runTransaction(db, async tx => {
     const actorRef = doc(db, 'usuarios', actor.id);
     const targetRef = doc(db, 'usuarios', target.id);
     const mirrorRef = doc(db, 'usuarios_auth', target.uid);
     const indexRef = doc(db, 'email_index', target.email);
-    const sourceRef = doc(db, company.source.collection, company.source.id);
+    const sourceRef = doc(db, 'empresas', companyId);
     const [actorSnap, targetSnap, mirrorSnap, indexSnap, sourceSnap] = await Promise.all(
       [actorRef, targetRef, mirrorRef, indexRef, sourceRef].map(ref => tx.get(ref))
     );
@@ -1426,11 +1413,10 @@ export async function assignCompanyAndActivatePendingAdmin(actor, target, compan
         throw new Error('Los registros vinculados del usuario no coinciden. No se realizó ningún cambio.');
       }
     }
-    if (!sourceSnap.exists() || (company.source.collection === 'empresas' ? sourceSnap.id !== company.id || sourceSnap.data().activo !== true : sourceSnap.data().empresa_id !== company.id) ||
-        (company.source.collection === 'usuarios' && sourceSnap.data().eliminado === true)) {
-      throw new Error('La empresa seleccionada ya no está disponible. Actualizá el listado.');
-    }
-    const next = { ...current, empresa_id: company.id, propiedad_id: '', propiedad_ids: [],
+    if (sourceSnap.exists()) throw new Error('Ya existe esa empresa. Creá una empresa independiente.');
+    tx.set(sourceRef, {nombre: company.nombre.trim(), telefono: company.telefono || '',
+      activo: true, admin_inicial_id: target.id, created_at: serverTimestamp(), creado_por: actor.uid});
+    const next = { ...current, empresa_id: companyId, propiedad_id: '', propiedad_ids: [],
       activo: true, eliminado: false, actualizado_por: actor.uid, updated_at: serverTimestamp() };
     tx.update(targetRef, { empresa_id: next.empresa_id, propiedad_id: '', propiedad_ids: [],
       activo: true, eliminado: false, actualizado_por: actor.uid, updated_at: next.updated_at });
@@ -1628,6 +1614,10 @@ export function buildUserPayloadFromForm(form, actorProfile, existingUser = null
   if (existingUser?.rol === ROLES.SUPERADMIN && rol !== ROLES.SUPERADMIN) {
     throw new Error('La degradación de un superadmin requiere un procedimiento privilegiado.');
   }
+  if (isSuperadmin(actorProfile) && existingUser &&
+      (['admin','recepcion'].includes(existingUser.rol) || ['admin','recepcion'].includes(rol)) &&
+      rol !== existingUser.rol) throw new Error('El rol local lo gestiona el administrador de la empresa.');
+  if (isSuperadmin(actorProfile) && !existingUser && rol === ROLES.RECEPCION) throw new Error('La recepción debe crearla el administrador de la empresa.');
   const email = normalizeEmail(qs('[name="email"]', form)?.value);
   const propertyIds = rol === ROLES.RECEPCION
     ? uniqueStrings(getMultiSelectValues(qs('[name="propiedad_ids"]', form)))
