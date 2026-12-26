@@ -324,6 +324,7 @@ async function saveUser(event) {
         ? 'Se reactivó el usuario, pero no podrá entrar hasta usar “Olvidé mi clave” y definir una nueva contraseña.'
         : 'Se reactivó el usuario. Quedó pendiente de registrarse en la pantalla de login.';
     } else {
+      if (company && companies.unavailable) throw new Error('No se pudo consultar empresas. Revisá las reglas de Firebase antes de crear un cliente.');
       savedId = await createUserWithSupportDocs(payload, company);
       infoMessage = 'Usuario creado. Puede solicitar el enlace de activación.';
       try {
