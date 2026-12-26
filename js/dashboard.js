@@ -159,14 +159,16 @@ function configureDashboardMode() {
   const hash = window.location.hash;
   const canSeeActivity = isSuperadmin(currentProfile);
   const owner = isAdmin(currentProfile);
-  const calendar = hash === '#planningBoard' || hash === '#calendario' || (canCreateReservations(currentProfile) && hash === '#reservas');
+  const canBook = canCreateReservations(currentProfile);
+  const homeCalendar = hash === '#planningBoard' || hash === '#calendario';
+  const managing = canBook && (hash === '#reservas' || hash === '#reservas-calendario' || (owner && homeCalendar));
+  const calendar = homeCalendar || managing;
   dashboardView = calendar ? 'calendario' : hash === '#actividad' && canSeeActivity ? 'actividad' : 'inicio';
   const views = qs('#dashboardViews');
-  const managing = calendar && canCreateReservations(currentProfile);
   views.hidden = owner || managing;
   qs('#bookingViews').hidden = !managing;
   for (const tab of qs('#bookingViews').querySelectorAll('a')) {
-    if (tab.hash === (isBookingList() ? '#reservas' : '#calendario')) tab.setAttribute('aria-current', 'page');
+    if ((tab.hash === '#reservas') === isBookingList()) tab.setAttribute('aria-current', 'page');
     else tab.removeAttribute('aria-current');
   }
   const create = qs('#quickNuevaReserva');
@@ -182,12 +184,12 @@ function configureDashboardMode() {
     else link.removeAttribute('aria-current');
   }
   const title = qs('#topbar .title-block h2');
-  if (title) title.textContent = calendar ? (owner || isBookingList() ? 'Reservas' : 'Calendario') : dashboardView === 'actividad' ? 'Actividad' : 'Inicio';
+  if (title) title.textContent = calendar ? (managing ? 'Reservas' : 'Calendario') : dashboardView === 'actividad' ? 'Actividad' : 'Inicio';
   const activityShortcut = qs('#mobileDashboardActivity');
   if (dashboardView === 'actividad') activityShortcut?.setAttribute('aria-current', 'page');
   else activityShortcut?.removeAttribute('aria-current');
   if (canCreateReservations(currentProfile)) {
-    const sidebarKey = calendar ? 'reservas' : 'dashboard';
+    const sidebarKey = managing ? 'reservas' : 'dashboard';
     for (const link of document.querySelectorAll('#sidebar :is([data-nav-key="dashboard"], [data-nav-key="reservas"])')) {
       const active = link.dataset.navKey === sidebarKey;
       link.classList.toggle('active', active);
