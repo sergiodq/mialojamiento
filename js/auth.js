@@ -106,7 +106,7 @@ export async function loginUser(email, password) {
 export async function sendActivationInvitation(email) {
   const { sendSignInLinkToEmail } = await import('./firebase-config.js');
   await sendSignInLinkToEmail(auth, normalizeEmail(email), {
-    url: new URL('login.html?mode=register', window.location.href).href,
+    url: new URL('login.html', window.location.href).href,
     handleCodeInApp: true
   });
 }

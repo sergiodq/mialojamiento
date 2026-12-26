@@ -739,3 +739,13 @@ body .toast-wrap .toast-title { font-size: .9rem; font-weight: 750; color: var(-
 .company-item > div { display:grid; gap:4px; min-width:0; flex:1; overflow-wrap:anywhere; }
 .company-item small { color:var(--m3-on-surface-variant,#625b64); }
 .company-item button { flex-shrink:0; }
+.new-client-form #newCompanyField { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); column-gap:16px; align-items:center; }
+.new-client-form #newCompanyField label[for=newCompanyId] { grid-area:1/1; }
+.new-client-form #newCompanyId { grid-area:2/1; }
+.new-client-form #newCompanyField label[for=newCompanyPhone] { grid-area:1/2; }
+.new-client-form #newCompanyPhone { grid-area:2/2; }
+@media(max-width:600px) {
+  .new-client-form #newCompanyField { grid-template-columns:minmax(0,1fr); }
+  .new-client-form #newCompanyField :is(label,input) { grid-area:auto; }
+}
+.new-client-form #newCompanyField[hidden] { display:none !important; }

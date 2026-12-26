@@ -206,7 +206,7 @@ test('real discovery and repair preserve legacy property assignment without requ
   const helpers=await realHelpers(db,'legacy');
   const candidate=await helpers.findUserCandidateByEmail('legacy@example.com');
   if(candidate?.id !== 'legacy-id') throw new Error('El invitado debe descubrir su perfil sin conocer el ID.');
-  const resolved=await helpers.resolveProfileFromAuthenticatedUser({uid:'legacy',email:'legacy@example.com'});
+  const resolved=await helpers.resolveProfileFromAuthenticatedUser({uid:'legacy',email:'legacy@example.com',emailVerified:true});
   if(resolved?.id !== 'legacy-id') throw new Error('El invitado legacy debe activar su perfil.');
   const p=(await getDoc(doc(db,'usuarios','legacy-id'))).data();
   if(p.uid !== 'legacy' || p.propiedad_id !== 'pa' || p.propiedad_ids !== undefined) throw new Error('La reparación no debe reescribir asignaciones.');

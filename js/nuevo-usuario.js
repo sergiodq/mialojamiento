@@ -367,7 +367,7 @@ async function init() {
   const clientMode = !userId && isSuperadmin(currentProfile) && new URLSearchParams(window.location.search).get('cliente') === '1';
   renderTopbar({
     title: userId ? 'Editar usuario' : clientMode ? 'Nuevo cliente' : 'Nuevo usuario',
-    subtitle: owner ? 'Definí a qué puede acceder la persona.' : 'Creá perfiles, reactivá correos dados de baja y definí el alcance por empresa y propiedades.',
+    subtitle: clientMode ? 'Registrá la empresa y su primer administrador.' : owner ? 'Definí a qué puede acceder la persona.' : 'Creá perfiles, reactivá correos dados de baja y definí el alcance por empresa y propiedades.',
     actionsHtml: `<a class="btn-ghost ${owner ? 'owner-back-link' : ''}" href="usuarios.html">${owner ? '‹ Usuarios' : 'Volver al listado'}</a>`
   });
 
@@ -394,7 +394,13 @@ async function init() {
   else if (clientMode) {
     qs('[name="rol"]').value = ROLES.ADMIN;
     qs('[name="rol"]').disabled = true;
-    qs('#userFormTitle').textContent = 'Empresa y administrador';
+    const form=qs('#usuarioForm');
+    form.classList.add('new-client-form');
+    qs('#empresaField').classList.add('full');
+    form.prepend(qs('#empresaField'));
+    qs('[name="rol"]').closest('.field').hidden=true;
+    qs('#userFormTitle').textContent = 'Datos del cliente';
+    qs('#userFormTitle').nextElementSibling.textContent = 'El usuario recibirá una invitación para activar su acceso de administrador.';
     qs('#usuarioForm button[type="submit"]').textContent = 'Crear empresa y acceso';
     updateRoleUI({selectedCompany: newCompanyChoice});
   } else updateRoleUI();
@@ -426,7 +432,7 @@ async function init() {
   }
 
   qs('[name="rol"]')?.addEventListener('change', () => updateRoleUI());
-  qs('#empresaChoice')?.addEventListener('change', () => updateRoleUI());
+  qs('#empresaChoice')?.addEventListener('change', () => { updateRoleUI(); if(clientMode) qs('#usuarioForm button[type=submit]').textContent = qs('#empresaChoice').value === newCompanyChoice ? 'Crear empresa y acceso' : 'Crear acceso'; });
   qs('#newCompanyId')?.addEventListener('input', () => updateRoleUI());
   qs('#propiedadIdsChips')?.addEventListener('change', () => {
     syncPropertySelectFromChecks();

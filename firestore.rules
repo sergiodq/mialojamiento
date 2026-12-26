@@ -11,8 +11,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() {
-      return request.auth != null && request.auth.token.get('auth_time', 0) is int &&
-        request.time.toMillis() < (request.auth.token.get('auth_time', 0) + 28800) * 1000;
+      return request.auth != null && request.time.toMillis() < (request.auth.token.auth_time + 28800) * 1000;
     }
     function verifiedEmail() { return signedIn() && request.auth.token.get('email_verified', false) == true; }
     function registeredCompany(id) { return id is string && id.matches('^empresa-[a-f0-9]{64}$'); }
@@ -63,7 +62,10 @@ service cloud.firestore {
     }
     function localRole(role) { return role in ['admin', 'recepcion']; }
     function manageable(data) {
-      return isSuper() || (isAdmin() && sameCompany(data.empresa_id) && localRole(data.rol));
+      let actor = me();
+      let actorRole = roleFor(actor);
+      return actorRole == 'superadmin' || (actorRole == 'admin' && actor.empresa_id != '' &&
+        actor.empresa_id == data.empresa_id && localRole(data.rol));
     }
     function manageUserUpdate() {
       let actor = me();
