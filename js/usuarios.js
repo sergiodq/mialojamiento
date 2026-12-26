@@ -490,7 +490,8 @@ function renderCompanies() {
   panel.hidden=false;
   const list=qs('#companyList');
   list.replaceChildren();
-  if (!companies.length) list.textContent = 'Todavía no hay empresas registradas con el nuevo modelo.';
+  if (companies.unavailable) list.textContent = 'No se pudo consultar empresas. Revisá la configuración de Firebase.';
+  else if (!companies.length) list.textContent = 'Todavía no hay empresas registradas con el nuevo modelo.';
   for (const company of companies) {
     const item=document.createElement('div'); item.className='company-item';
     const name=document.createElement('strong'); name.textContent=company.nombre;
