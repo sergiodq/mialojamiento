@@ -628,7 +628,7 @@ body.material-app-shell #plannerFilters .field :is(input,.m3-select-trigger) {
     display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px;
     width:100%; margin:8px 0 6px !important; padding:0; background:transparent !important;
   }
-  body.material-app-shell.dashboard-page #dashboardViews:has([data-dashboard-view="actividad"]:not([hidden])) {
+  body.material-app-shell.dashboard-page #dashboardViews:not([hidden]):has([data-dashboard-view="actividad"]:not([hidden])) {
     grid-template-columns:repeat(3,minmax(0,1fr));
   }
   body.material-app-shell.dashboard-page :is(#dashboardViews,#bookingViews) > a:not([hidden]) {
