@@ -31,14 +31,19 @@ import {
   setFeedback,
   setButtonLoading,
   upsertUserSupportDocs,
-  createUserWithSupportDocs
+  createUserWithSupportDocs,
+  updateUserWithSupportDocs,
+  listCompanies,
+  normalizeText
 } from './app-helpers.js';
-import { logoutUser, sendReset } from './auth.js';
+import { logoutUser, sendReset, sendActivationInvitation } from './auth.js';
 
 let currentProfile = null;
 let existingUser = null;
 let scopedProperties = [];
 let companyIds = [];
+let companies = [];
+const companyLabel = id => companies.find(company => company.id === id)?.nombre || id;
 let availableProperties = [];
 let newCompanyChoice = '__nueva_empresa__';
 
@@ -125,7 +130,7 @@ function updateRoleUI({ selectedCompany, selectedProperties = getCheckedProperty
 
   const previous = selectedCompany ?? company.value;
   const choices = [
-    ...companyIds.map(id => [id, id]),
+    ...companyIds.map(id => [id, companyLabel(id)]),
     ...(role === ROLES.ADMIN ? [[newCompanyChoice, 'Nueva empresa…']] : []),
   ];
   const optionValues = ['', ...choices.map(([id]) => id)];
@@ -167,16 +172,19 @@ function populateRoleOptions() {
 }
 
 async function loadCompanyAndPropertyOptions() {
-  const [properties, users] = await Promise.all([
+  const [properties, users, registeredCompanies] = await Promise.all([
     listScopedProperties(currentProfile, { includeInactive: true }),
     isSuperadmin(currentProfile) ? listScopedUsers(currentProfile) : [],
+    listCompanies(currentProfile),
   ]);
+  companies = registeredCompanies;
   scopedProperties = properties.filter(property => property.activo);
   companyIds = [...new Set([
+    ...companies.filter(company => company.activo).map(company => company.id),
     ...properties.map(property => property.empresa_id),
     ...users.map(user => user.empresa_id),
     existingUser?.empresa_id,
-  ].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+  ].filter(id => id && !companies.some(company => company.id === id && !company.activo)))].sort((a, b) => a.localeCompare(b, 'es'));
   while (companyIds.includes(newCompanyChoice)) newCompanyChoice += '_';
 }
 
@@ -184,7 +192,8 @@ function renderActivationInstructions() {
   const pending = existingUser?.activo && !existingUser.eliminado && !existingUser.uid &&
     existingUser.estado_registro === REGISTRATION_STATES.PENDIENTE_AUTH;
   qs('#userActivation').hidden = !pending;
-  qs('#userActivationCopy').hidden = !pending || !isAdmin(currentProfile);
+  qs('#userActivationCopy').hidden = !pending || !canManageUsers(currentProfile);
+  qs('#sendActivationInvitation').hidden = !pending || !canManageUsers(currentProfile);
   if (pending) qs('#userActivationEmail').textContent = existingUser.email;
 }
 
@@ -224,6 +233,12 @@ async function saveUser(event) {
     setButtonLoading(submit, true, existingUser ? 'Guardando...' : 'Creando...');
 
     const role = qs('[name="rol"]', form).value;
+    const addingCompany = isSuperadmin(currentProfile) && role === ROLES.ADMIN && qs('#empresaChoice').value === newCompanyChoice;
+    const newCompanyName = qs('#newCompanyId').value.trim();
+    const company = addingCompany ? { nombre: newCompanyName, telefono: qs('#newCompanyPhone').value.trim() } : null;
+    if (company && (!company.nombre || companyIds.some(id => normalizeText(companyLabel(id)) === normalizeText(company.nombre)))) {
+      throw new Error('Ingresá un nombre de empresa nuevo o seleccioná la empresa existente.');
+    }
     if (!role) throw new Error('Elegí un rol para el usuario.');
     const payload = buildUserPayloadFromForm(form, currentProfile, existingUser);
     if ([ROLES.ADMIN, ROLES.RECEPCION].includes(role)) {
@@ -260,20 +275,17 @@ async function saveUser(event) {
     let savedId = existingUser?.id || '';
     let infoMessage = '';
 
+    if (company && (existingUser || reusableUser || index?.usuario_id)) throw new Error('Para crear una empresa con un nuevo administrador, usá un correo que no esté registrado.');
+
     if (existingUser) {
       if (index && index.usuario_id && index.usuario_id !== existingUser.id) {
         throw new Error('Ese correo ya pertenece a otro usuario del sistema.');
       }
 
       payload.uid = existingUser.uid || '';
-      payload.estado_registro = existingUser.uid ? REGISTRATION_STATES.ACTIVO : REGISTRATION_STATES.PENDIENTE_AUTH;
+      payload.estado_registro = existingUser.estado_registro;
 
-      await updateDoc(doc(db, 'usuarios', existingUser.id), {
-        ...payload,
-        updated_at: serverTimestamp()
-      });
-
-      await upsertUserSupportDocs(existingUser.id, payload, { previousEmail: existingUser.email });
+      await updateUserWithSupportDocs(existingUser.id, payload, { previousEmail: existingUser.email });
       savedId = existingUser.id;
       infoMessage = existingUser.uid
         ? 'Usuario actualizado. Conserva su cuenta de acceso actual.'
@@ -306,15 +318,22 @@ async function saveUser(event) {
         throw new Error('No se pudo determinar qué usuario reactivar.');
       }
 
-      await setDoc(doc(db, 'usuarios', savedId), reactivatedPayload, { merge: true });
-      await upsertUserSupportDocs(savedId, reactivatedPayload, { previousEmail: sourceUser?.email || payload.email });
+      await updateUserWithSupportDocs(savedId, reactivatedPayload, { previousEmail: sourceUser?.email || payload.email });
 
       infoMessage = reactivatedPayload.uid
         ? 'Se reactivó el usuario, pero no podrá entrar hasta usar “Olvidé mi clave” y definir una nueva contraseña.'
         : 'Se reactivó el usuario. Quedó pendiente de registrarse en la pantalla de login.';
     } else {
-      savedId = await createUserWithSupportDocs(payload);
-      infoMessage = 'Usuario creado. Ahora debe usar “Activar cuenta”.';
+      savedId = await createUserWithSupportDocs(payload, company);
+      infoMessage = 'Usuario creado. Puede solicitar el enlace de activación.';
+      try {
+        await sendActivationInvitation(payload.email);
+        infoMessage = 'Usuario creado. Se solicitó el envío de la invitación.';
+      } catch {
+        // Creation stays committed so an operator can retry sending without duplicates.
+        window.location.href = 'nuevo_usuario.html?id=' + encodeURIComponent(savedId) + '&invitacion=pendiente';
+        return;
+      }
     }
 
     showToast(infoMessage, 'success', 'Guardado correcto');
@@ -332,13 +351,22 @@ async function init() {
   if (!currentProfile || !canManageUsers(currentProfile)) return;
 
   const owner = isAdmin(currentProfile);
-  if (owner) {
-    qs('label[for="rol"]').textContent = 'Qué puede hacer';
-    qs('#userActivationCopy').addEventListener('click', copyUserActivationLink);
-  }
+  if (owner) qs('label[for="rol"]').textContent = 'Qué puede hacer';
+  qs('#userActivationCopy').addEventListener('click', copyUserActivationLink);
+  qs('#sendActivationInvitation').addEventListener('click',async () => {
+    const button=qs('#sendActivationInvitation');
+    button.disabled=true;
+    try {
+      await sendActivationInvitation(existingUser.email);
+      setFeedback(qs('#activationFeedback'),'Se solicitó el envío. Pedile que revise su correo.','success');
+    } catch {
+      setFeedback(qs('#activationFeedback'),'No pudimos enviar el enlace. Revisá la configuración de Firebase o reintentá.','error');
+    } finally { button.disabled=false; }
+  });
   const userId = getUserIdFromUrl();
+  const clientMode = !userId && isSuperadmin(currentProfile) && new URLSearchParams(window.location.search).get('cliente') === '1';
   renderTopbar({
-    title: userId ? 'Editar usuario' : 'Nuevo usuario',
+    title: userId ? 'Editar usuario' : clientMode ? 'Nuevo cliente' : 'Nuevo usuario',
     subtitle: owner ? 'Definí a qué puede acceder la persona.' : 'Creá perfiles, reactivá correos dados de baja y definí el alcance por empresa y propiedades.',
     actionsHtml: `<a class="btn-ghost ${owner ? 'owner-back-link' : ''}" href="usuarios.html">${owner ? '‹ Usuarios' : 'Volver al listado'}</a>`
   });
@@ -363,7 +391,13 @@ async function init() {
 
   await loadCompanyAndPropertyOptions();
   if (existingUser) fillForm();
-  else updateRoleUI();
+  else if (clientMode) {
+    qs('[name="rol"]').value = ROLES.ADMIN;
+    qs('[name="rol"]').disabled = true;
+    qs('#userFormTitle').textContent = 'Empresa y administrador';
+    qs('#usuarioForm button[type="submit"]').textContent = 'Crear empresa y acceso';
+    updateRoleUI({selectedCompany: newCompanyChoice});
+  } else updateRoleUI();
 
   const recovery = qs('#userPasswordRecovery');
   const recoveryButton = qs('#sendUserPasswordReset');
@@ -402,6 +436,7 @@ async function init() {
   qs('#usuarioForm button[type="submit"]').disabled = false;
 
   const params = new URLSearchParams(window.location.search);
+  if (params.get('invitacion') === 'pendiente') setFeedback(qs('#activationFeedback'), 'El usuario fue creado. No se pudo enviar la invitación; usá Enviar invitación para reintentar.', 'warning');
   if (params.get('ok')) {
     showToast('Los cambios quedaron guardados.', 'success', 'Hecho');
   }

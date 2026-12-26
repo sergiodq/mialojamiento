@@ -38,9 +38,9 @@ const lodging=[{osm_type:'way',osm_id:900001,place_id:900001,lat:'-31.4254',lon:
 async function mobileDashboardNavigation(page, owner) {
    const menu = page.locator('.m3-bottom-nav');
    if (!(await menu.isVisible())) return;
-   const calendar = menu.getByRole('link', {name: owner ? 'Reservas' : 'Calendario', exact:true});
+   const calendar = menu.getByRole('link', {name: 'Reservas', exact:true});
    const home = menu.getByRole('link', {name:'Inicio', exact:true});
-   const agenda = page.locator(owner ? '#bookingList' : '#dashboardCalendarContent');
+   const agenda = page.locator('#bookingList');
    const summary = page.locator('#dashboardOverviewDetails');
    await page.evaluate(() => { window.qaMenuDocument = true; });
    await calendar.click();
@@ -58,9 +58,8 @@ async function mobileDashboardNavigation(page, owner) {
    await calendar.click();
    await agenda.waitFor();
    assert.equal(await calendar.getAttribute('aria-current'), 'page');
-   if (owner) assert.equal(await page.locator('#dashboardCalendarContent').isVisible(), false, 'El listado ocupa su propia vista');
-   else assert.equal(await page.evaluate(() => window.qaMenuHides.length), 0, 'Un calendario ya cargado no debe ocultarse al volver');
-   assert.equal(new URL(page.url()).hash, owner ? '#reservas' : '#calendario', 'El enlace no desplaza a un ancla del contenido');
+   assert.equal(await page.locator('#dashboardCalendarContent').isVisible(), false, 'El listado ocupa su propia vista');
+   assert.equal(new URL(page.url()).hash, '#reservas', 'El enlace no desplaza a un ancla del contenido');
    await page.goBack();
    await summary.waitFor();
    assert.equal(await home.getAttribute('aria-current'), 'page');
@@ -137,6 +136,17 @@ const scenarios=[
    await page.locator('#lodging-results li button').first().click();await page.locator('#lodging-detail[open]').waitFor();
  }],
  ['ingreso','/login.html','#login_email','admin'],
+ ['cliente-alta','/nuevo_usuario.html?cliente=1','#newCompanyId','superadmin',async page=>{
+   await page.locator('#usuarioForm button[type=submit]:not([disabled])').waitFor();
+   assert.equal(await page.locator('#rol').inputValue(),'admin');
+   await page.fill('#newCompanyId','Hotel QA Exclusivo');
+   await page.fill('#nombre','Cliente de prueba');
+   await page.fill('#email','cliente-qa@example.invalid');
+ }],
+ ['empresas','/usuarios.html','#companyManagement','superadmin',async page=>{
+   await page.locator('#companyManagement summary').click();
+   await page.locator('#companyList').waitFor();
+ }],
  ['activacion','/login.html?mode=register','#register_email','admin'],
  ['recuperar','/login.html?mode=reset','#reset_email','admin'],
  ['menu-propietario','/dashboard.html#inicio','#ownerArrivals','admin',page=>mobileDashboardNavigation(page,true)],

@@ -4,9 +4,12 @@ import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 
 const sdk = [
-  'export const auth = {}, db = {};',
+  'export const auth = {}, db = {}, authReady = Promise.resolve();',
   "export const signInWithEmailAndPassword = async (_, email) => ({ user: { uid: globalThis.__authMock.uid, getIdToken: async () => globalThis.__authMock.refreshToken?.() } });",
   'export const sendPasswordResetEmail = async (_, email) => { globalThis.__authMock.sent.push(email); };',
+  'export const sendSignInLinkToEmail = async (_, email) => { globalThis.__authMock.sent.push(email); };',
+  'export const isSignInWithEmailLink = () => !!globalThis.__authMock.invite, signInWithEmailLink = async () => ({user:{uid:globalThis.__authMock.uid,emailVerified:globalThis.__authMock.verified,getIdToken:async()=>{}}});',
+  'export const updatePassword = async (_, password) => {globalThis.__authMock.passwordChanged = true;};',
   "export const createUserWithEmailAndPassword = async () => { throw new Error('not used'); };",
   'export const signOut = async () => { globalThis.__authMock.signedOut++; };',
   'export const deleteUser = async () => {};',
@@ -28,9 +31,9 @@ const helpers = [
 
 const asDataUri = source => 'data:text/javascript;base64,' + Buffer.from(source).toString('base64');
 const source = readFileSync(new URL('../js/auth.js', import.meta.url), 'utf8')
-  .replace("'./firebase-config.js'", JSON.stringify(asDataUri(sdk)))
+  .replaceAll("'./firebase-config.js'", JSON.stringify(asDataUri(sdk)))
   .replace("'./app-helpers.js'", JSON.stringify(asDataUri(helpers)));
-const { loginUser, sendReset, initLoginPage } = await import(asDataUri(source));
+const { loginUser, sendReset, initLoginPage, registerPendingUser } = await import(asDataUri(source));
 
 function resetMock(override = {}) {
   globalThis.__authMock = {
@@ -111,4 +114,26 @@ test('login tabs expose panels, move selection with arrow keys, and preserve rec
     Object.assign(globalThis,previous);
     dom.window.close();
   }
+});
+
+test('activation requests a link without creating a password; verified invitation sets it only for pending access',async()=>{
+  const dom=new JSDOM('',{url:'https://example.test/login.html?mode=register'});
+  const prior=globalThis.window;
+  globalThis.window=dom.window;
+  try {
+    resetMock();
+    const result=await registerPendingUser({email:'USER@example.com',password:'not-used'});
+    assert.equal(result.verificationPending,true);
+    assert.deepEqual(globalThis.__authMock.sent,['user@example.com']);
+    assert.equal(globalThis.__authMock.passwordChanged,undefined);
+    resetMock({invite:true,verified:false});
+    await assert.rejects(registerPendingUser({email:'USER@example.com',password:'not-used'}),/verificar/);
+    assert.equal(globalThis.__authMock.passwordChanged,undefined);
+    resetMock({invite:true,verified:true,legacy:{uid:'',activo:true,eliminado:false,estado_registro:'pendiente_auth'},profiles:[{id:'p1'}]});
+    await registerPendingUser({email:'USER@example.com',password:'test-password'});
+    assert.equal(globalThis.__authMock.passwordChanged,true);
+    resetMock({invite:true,verified:true,legacy:{uid:'existing',activo:true,estado_registro:'activo'}});
+    await assert.rejects(registerPendingUser({email:'USER@example.com',password:'not-used'}),/pendiente/);
+    assert.equal(globalThis.__authMock.passwordChanged,undefined);
+  } finally {globalThis.window=prior;dom.window.close();}
 });

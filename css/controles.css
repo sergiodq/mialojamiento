@@ -731,3 +731,11 @@ body .toast-wrap .toast-title { font-size: .9rem; font-weight: 750; color: var(-
   .dp-app-dialog-actions { display: flex; flex-direction: column-reverse; gap: 8px; }
   body #dpAppDialog .dp-dialog-button { width: 100%; }
 }
+
+/* Companies share the Material 3 surface and controls of the users page. */
+#companyManagement > summary { cursor:pointer; font-weight:700; padding-block:8px; }
+.company-list { display:grid; gap:8px; }
+.company-item { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid var(--m3-outline-variant,#e4dce3); }
+.company-item > div { display:grid; gap:4px; min-width:0; flex:1; overflow-wrap:anywhere; }
+.company-item small { color:var(--m3-on-surface-variant,#625b64); }
+.company-item button { flex-shrink:0; }

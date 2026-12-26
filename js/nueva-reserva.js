@@ -115,6 +115,8 @@ function setupOwnerBooking() {
   qs('#reservationAvailability').after(reviseDates);
   reviseDates.addEventListener('click', () => qs('#reservationWizardBack').click());
   const guest = qs('#cliente').closest('.field');
+  const count = qs('#huespedes').closest('.field');
+  steps[0].querySelector('.form-grid').append(count);
   steps[2].querySelector('.form-grid').prepend(guest);
   for (const [step, id] of [[1, 'ownerBookingDates'], [2, 'ownerBookingReview']]) {
     const summary = document.createElement('p');
@@ -391,13 +393,14 @@ function renderAvailability() {
   for (const option of select.options) {
     const unit = units.find(item => item.id === option.value);
     if (!unit) continue;
-    const occupied = ready && hasReservationConflict({ reservations: availability.reservations, ...input, unit });
+    const incompatible = Number(qs('#huespedes').value || 1) > Number(unit.capacidad_max);
+    const occupied = (ready && hasReservationConflict({ reservations: availability.reservations, ...input, unit })) || incompatible;
     if (!occupied) availableCount++;
     if (occupied && option.value === select.value) selectedOccupied = true;
     // Keep the selected room selected when dates change, so the user sees why it needs attention.
     option.disabled = occupied && option.value !== select.value;
     option.dataset.occupied = String(Boolean(occupied));
-    const label = `${unit.codigo || unit.nombre} · ${unit.nombre}${occupied ? ' (ocupada)' : ''}`;
+    const label = `${unit.codigo || unit.nombre} · ${unit.nombre}${incompatible ? ' (capacidad insuficiente)' : occupied ? ' (ocupada)' : ''}`;
     if (option.textContent !== label) option.textContent = label;
   }
   // The native selector and its Material wrapper reflect the same ordering.
@@ -458,7 +461,7 @@ async function refreshAvailability() {
 }
 
 function bindFormInteractions() {
-  qs('#huespedes').addEventListener('input', updateCapacityHint);
+  qs('#huespedes').addEventListener('input', () => { updateCapacityHint(); renderAvailability(); });
   qs('#requiredGuide').hidden = isSoporte(currentProfile);
   const datesChanged = () => {
     updateDateLimits();
@@ -551,7 +554,7 @@ async function saveReservation(event) {
       };
       let reservations;
       try {
-        reservations = await listReservationsForAvailability(currentProfile, propertyId);
+        reservations = await listReservationsForAvailability(currentProfile, propertyId, { requireFresh: true });
       } catch {
         throw new Error('No se pudo comprobar la disponibilidad. Reintentá antes de guardar.');
       }
@@ -592,7 +595,7 @@ async function init() {
     return;
   }
 
-  if (isAdmin(currentProfile)) {
+  if (canCreateReservations(currentProfile)) {
     setupOwnerReservationFields();
     if (!reservationId) setupOwnerBooking();
   }

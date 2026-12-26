@@ -637,7 +637,7 @@ async function init() {
   draftGuard = createPropertyDraftGuard({
     form,
     keyPrefix: 'dp:property-draft:v1:' + identity + ':' + String(currentProfile.empresa_id || 'global'),
-    storage: window.localStorage,
+    storage: window.sessionStorage,
     confirmAsync: askPropertyDraft,
     beforeRestore: values => propertyLocation.setValues(values, {readonly:isSoporte(currentProfile)}),
     onRestore: () => {

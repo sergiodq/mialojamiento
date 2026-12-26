@@ -10,7 +10,18 @@ rules_version = '2';
 // Retain business records. Only obsolete technical indexes and locks can be deleted.
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
+    function signedIn() {
+      return request.auth != null && request.auth.token.get('auth_time', 0) is int &&
+        request.time.toMillis() < (request.auth.token.get('auth_time', 0) + 28800) * 1000;
+    }
+    function verifiedEmail() { return signedIn() && request.auth.token.get('email_verified', false) == true; }
+    function registeredCompany(id) { return id is string && id.matches('^empresa-[a-f0-9]{64}$'); }
+    function companyEnabled(id) {
+      return !registeredCompany(id) || get(/databases/$(database)/documents/empresas/$(id)).data.activo == true;
+    }
+    function companyEnabledAfter(id) {
+      return !registeredCompany(id) || getAfter(/databases/$(database)/documents/empresas/$(id)).data.activo == true;
+    }
     function authEmail() { return request.auth.token.get('email', ''); }
     function mirror() {
       let path = /databases/$(database)/documents/usuarios_auth/$(request.auth.uid);
@@ -27,7 +38,7 @@ service cloud.firestore {
     }
     function roleFor(user) {
       return signedIn() && user.get('uid', '') == request.auth.uid && enabled(user) &&
-        user.get('estado_registro', '') == 'activo' ? user.get('rol','') : '';
+        user.get('estado_registro', '') == 'activo' && companyEnabled(user.get('empresa_id','')) ? user.get('rol','') : '';
     }
     function authorized() { return signedIn() && role() in ['superadmin','soporte','admin','recepcion']; }
     function isSuper() { return signedIn() && role() == 'superadmin'; }
@@ -44,11 +55,11 @@ service cloud.firestore {
     }
     function ownRead(data) {
       return signedIn() && (data.get('uid', '') == request.auth.uid ||
-        (authEmail() != '' && (data.get('email','') == authEmail() || data.get('email_normalizado','') == authEmail())));
+        (verifiedEmail() && data.get('uid','') == '' && authEmail() != '' && (data.get('email','') == authEmail() || data.get('email_normalizado','') == authEmail())));
     }
     function own(data) {
       return signedIn() && (data.get('uid', '') == request.auth.uid ||
-        (data.get('uid', '') == '' && authEmail() != '' && data.email == authEmail()));
+        (verifiedEmail() && data.get('uid', '') == '' && authEmail() != '' && data.email == authEmail()));
     }
     function localRole(role) { return role in ['admin', 'recepcion']; }
     function manageable(data) {
@@ -78,6 +89,7 @@ service cloud.firestore {
     function validUser(data) {
       return data.rol in ['superadmin','soporte','admin','recepcion'] &&
         data.empresa_id is string && (data.rol in ['superadmin','soporte'] || data.empresa_id != '') &&
+        (!data.activo || companyEnabledAfter(data.empresa_id)) &&
         data.uid is string && data.email is string && data.email.size() > 0 && data.email.size() <= 320 &&
         data.email_normalizado == data.email && data.nombre is string && data.nombre.size() <= 320 &&
         data.activo is bool && data.eliminado is bool &&
@@ -146,13 +158,31 @@ service cloud.firestore {
         data.capacidad_ninos >= 0 && data.capacidad_adultos + data.capacidad_ninos <= data.capacidad_max;
     }
     function activeReservation(data) { return data.estado in ['confirmada','pendiente','pendiente de pago','bloqueada','mantenimiento']; }
+    function validInventory(data) {
+      let property = propertyData(data.propiedad_id);
+      let unitId = data.get('unidad_id','');
+      return property.activo == true && property.empresa_id == data.empresa_id &&
+        (unitId == '' ? !registeredCompany(data.empresa_id) :
+          unitId == data.unidad_key &&
+          get(/databases/$(database)/documents/propiedades/$(data.propiedad_id)/unidades/$(unitId)).data.activa == true &&
+          data.huespedes <= get(/databases/$(database)/documents/propiedades/$(data.propiedad_id)/unidades/$(unitId)).data.capacidad_max);
+    }
+    function preservesInventory() {
+      return activeReservation(resource.data) && request.resource.data.empresa_id == resource.data.empresa_id &&
+        request.resource.data.propiedad_id == resource.data.propiedad_id &&
+        request.resource.data.get('unidad_id','') == resource.data.get('unidad_id','') &&
+        request.resource.data.unidad_key == resource.data.unidad_key &&
+        request.resource.data.fecha_inicio >= resource.data.fecha_inicio &&
+        request.resource.data.fecha_fin <= resource.data.fecha_fin &&
+        request.resource.data.huespedes <= resource.data.huespedes;
+    }
     function validReservation(data) {
       return data.empresa_id is string && data.propiedad_id is string && data.unidad_key is string && data.unidad_key.size() > 0 &&
         data.cliente is string && data.cliente.size() > 0 && data.cliente.size() <= 320 &&
         data.fecha_inicio is string && data.fecha_fin is string &&
         data.fecha_inicio.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && data.fecha_fin.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
         data.fecha_inicio < data.fecha_fin && (activeReservation(data) || data.estado == 'cancelada') &&
-        data.huespedes is number && data.huespedes > 0 && data.total is number && data.total >= 0 && optionalText(data,'observaciones',10000);
+        data.huespedes is int && data.huespedes > 0 && data.total is number && data.total >= 0 && optionalText(data,'observaciones',10000);
     }
     function supportUpdate(fields) {
       return isSupport() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields.concat([
@@ -172,6 +202,19 @@ service cloud.firestore {
       let reservation = lockReservation(data);
       return writeReservation(reservation) && (!activeReservation(reservation) || data.propiedad_id != reservation.propiedad_id ||
         data.unidad_key != reservation.unidad_key || data.fecha < reservation.fecha_inicio || data.fecha >= reservation.fecha_fin);
+    }
+    match /empresas/{companyId} {
+      allow get: if globalRead() || (signedIn() && me().get('uid','') == request.auth.uid && me().get('empresa_id','') == companyId);
+      allow list: if globalRead();
+      allow create: if isSuper() && registeredCompany(companyId) &&
+        request.resource.data.keys().hasOnly(['nombre','activo','telefono','created_at','creado_por']) &&
+        request.resource.data.nombre is string && request.resource.data.nombre.size() > 0 &&
+        request.resource.data.nombre.size() <= 100 && request.resource.data.activo == true &&
+        request.resource.data.telefono is string && request.resource.data.telefono.size() <= 80 &&
+        request.resource.data.created_at == request.time && request.resource.data.creado_por == request.auth.uid;
+      allow update: if isSuper() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['activo']) &&
+        request.resource.data.activo is bool;
+      allow delete: if false;
     }
     match /usuarios/{userId} {
       allow get, list: if signedIn() && (ownRead(resource.data) || globalRead() || (isAdmin() && sameCompany(resource.data.empresa_id)));
@@ -195,7 +238,7 @@ service cloud.firestore {
       allow delete: if false;
     }
     match /email_index/{emailKey} {
-      allow get: if signedIn() && (emailKey == authEmail() || isSuper() ||
+      allow get: if signedIn() && ((emailKey == authEmail() && (verifiedEmail() || resource.data.get('uid','') == request.auth.uid)) || isSuper() ||
         (isAdmin() && (!exists(/databases/$(database)/documents/email_index/$(emailKey)) || sameCompany(resource.data.empresa_id))));
       allow list: if false;
       allow create: if signedIn() && request.resource.data.email == emailKey && validMirror(request.resource.data) && matchingIndex(request.resource.data);
@@ -253,9 +296,10 @@ service cloud.firestore {
     }
     match /reservas/{reservationId} {
       allow get, list: if signedIn() && readReservation(resource.data);
-      allow create: if validReservation(request.resource.data) && writeReservation(request.resource.data);
+      allow create: if validReservation(request.resource.data) && activeReservation(request.resource.data) && writeReservation(request.resource.data) && validInventory(request.resource.data);
       allow update: if validReservation(request.resource.data) && (
-        (writeReservation(resource.data) && writeReservation(request.resource.data)) || supportUpdate(['observaciones']));
+        (writeReservation(resource.data) && writeReservation(request.resource.data) &&
+          (!activeReservation(request.resource.data) || preservesInventory() || validInventory(request.resource.data))) || supportUpdate(['observaciones']));
       allow delete: if false;
     }
     match /reserva_ocupacion/{lockId} {

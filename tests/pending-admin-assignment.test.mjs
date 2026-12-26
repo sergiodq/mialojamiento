@@ -21,14 +21,14 @@ async function fixture({session=actor, mobile=false, render=false}={}) {
   const state={records,session,commits:[]};
   globalThis.__assignTest=state;
   const sdk=uri(`// ${n++}
-    export const auth={currentUser:{uid:globalThis.__assignTest.session.uid,email:globalThis.__assignTest.session.email}},authReady=Promise.resolve(),db={};
+    export const auth={currentUser:{uid:globalThis.__assignTest.session.uid,email:globalThis.__assignTest.session.email,metadata:{lastSignInTime:new Date().toISOString()},emailVerified:true}},authReady=Promise.resolve(),db={};
     export const collection=(_, ...parts)=>parts.join('/'),doc=collection,query=p=>p,where=()=>{},orderBy=()=>{},limit=()=>{};
     const snap=p=>({id:p.split('/').at(-1),exists:()=>globalThis.__assignTest.records.has(p),data:()=>globalThis.__assignTest.records.get(p)});
     export const getDoc=async p=>snap(p),getDocs=async p=>({docs:[...globalThis.__assignTest.records.keys()].filter(key=>key.startsWith(p+'/')&&key.split('/').length===2).map(snap)});
     export const updateDoc=async()=>{throw Error('Not atomic')},setDoc=()=>{},addDoc=()=>{},deleteDoc=()=>{},serverTimestamp=()=>null,writeBatch=()=>{},onAuthStateChanged=()=>{},signOut=async()=>{};
     export const runTransaction=async (_,fn)=>{const staged=[];await fn({get:async p=>snap(p),update:(p,d)=>staged.push([p,d]),set:(p,d)=>staged.push([p,d])});globalThis.__assignTest.commits.push(staged);for(const [p,d] of staged)globalThis.__assignTest.records.set(p,{...globalThis.__assignTest.records.get(p),...d});};
   `);
-  const helper=uri((await readFile(new URL('../js/app-helpers.js',import.meta.url),'utf8')).replace("'./firebase-config.js'",JSON.stringify(sdk)));
+  const helper=uri((await readFile(new URL('../js/app-helpers.js',import.meta.url),'utf8')).replace("'./firebase-config.js'",JSON.stringify(sdk)).replace("'./session-policy.js'",JSON.stringify(new URL("../js/session-policy.js",import.meta.url).href)));
   const h=await import(helper);
   if (!render) return {...state,h};
   const dom=new JSDOM(await readFile(new URL('../usuarios.html',import.meta.url),'utf8'),{url:'https://example.test/usuarios.html'});

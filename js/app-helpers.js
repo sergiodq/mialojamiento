@@ -180,6 +180,13 @@ export function clearCachedChromeProfile() {
 export function primeSidebarFromCache(pageKey = 'dashboard') {
   const cached = readCachedChromeProfile();
   if (!cached) return null;
+  try {
+    const session=JSON.parse(safeSessionGet('dp.session.v1'));
+    const now=Date.now();
+    if (!session || session.uid !== cached.uid || now >= session.started+28800000 || now >= session.activity+1800000) {
+      clearCachedChromeProfile(); return null;
+    }
+  } catch { clearCachedChromeProfile(); return null; }
   renderSidebar(cached, pageKey);
   return cached;
 }
@@ -1085,7 +1092,7 @@ export async function resolveProfileFromAuthenticatedUser(currentUser) {
     return null;
   }
 
-  if (!profile.activo || profile.eliminado) {
+  if (!profile.activo || profile.eliminado || !await isCompanyEnabled(profile)) {
     return null;
   }
 
@@ -1095,6 +1102,11 @@ export async function resolveProfileFromAuthenticatedUser(currentUser) {
       profile.estado_registro === REGISTRATION_STATES.PENDIENTE_AUTH ||
       !profile.estado_registro
     );
+
+  // A matching email string alone does not prove ownership of the mailbox.
+  if ((!profile.uid || shouldActivate) && currentUser.emailVerified !== true) return null;
+
+  if (profile.estado_registro !== REGISTRATION_STATES.ACTIVO && !shouldActivate) return null;
 
   const needsRepair =
     shouldActivate ||
@@ -1107,6 +1119,16 @@ export async function resolveProfileFromAuthenticatedUser(currentUser) {
     !Array.isArray(profile.propiedad_ids);
 
   if (needsRepair) {
+    if (!profile.uid && shouldActivate) {
+      const patch = { uid: currentUser.uid, email_normalizado: normalizedEmail,
+        estado_registro: REGISTRATION_STATES.ACTIVO, activo:true, eliminado:false,
+        updated_at:serverTimestamp(), actualizado_por:currentUser.uid };
+      const batch = writeBatch(db);
+      batch.update(doc(db,'usuarios',profile.id), patch);
+      stageUserSupportDocs(batch, profile.id, { ...profile, ...patch });
+      await batch.commit();
+      return { ...profile, uid: currentUser.uid, estado_registro: REGISTRATION_STATES.ACTIVO };
+    }
     if (shouldActivate || !profile.uid || profile.email_normalizado !== normalizedEmail || !Array.isArray(profile.propiedad_ids)) {
       await repairUserDocumentForAuthUser(profile, currentUser, { activate: shouldActivate });
     }
@@ -1163,6 +1185,7 @@ export async function getCurrentProfileWithRetry({ attempts = 3, delayMs = 250 }
 }
 
 export async function requireAuth({ roles = [], pageKey = 'dashboard' } = {}) {
+  await authReady;
   const currentUser = auth.currentUser || await waitForAuthUser();
   if (!currentUser) {
     clearCachedChromeProfile();
@@ -1186,6 +1209,18 @@ export async function requireAuth({ roles = [], pageKey = 'dashboard' } = {}) {
     return null;
   }
 
+  const { installSessionPolicy } = await import('./session-policy.js');
+  if (!installSessionPolicy({ user: currentUser, profile,
+    readProfile: async () => {
+      const latest = await getUserById(profile.id);
+      return latest && await isCompanyEnabled(latest) ? latest : null;
+    },
+    logout: async () => {
+      clearCachedChromeProfile();
+      await signOut(auth).catch(() => {});
+      window.location.replace('login.html?error=sesion-vencida');
+    }
+  })) return null;
   cacheChromeProfile(profile);
   renderSidebar(profile, pageKey);
   return profile;
@@ -1239,13 +1274,56 @@ export async function upsertUserSupportDocs(userId, payload, { previousEmail = '
   await batch.commit();
 }
 
-export async function createUserWithSupportDocs(payload) {
-  // The rules use getAfter() to validate that the index refers to the new profile.
-  const userRef = doc(collection(db, 'usuarios'));
+export async function updateUserWithSupportDocs(userId, payload, { previousEmail = '' } = {}) {
   const batch = writeBatch(db);
-  batch.set(userRef, payload);
-  stageUserSupportDocs(batch, userRef.id, payload);
+  batch.set(doc(db, 'usuarios', userId), payload, { merge: true });
+  stageUserSupportDocs(batch, userId, payload, previousEmail);
   await batch.commit();
+}
+
+export async function isCompanyEnabled(profile) {
+  const id = profile?.empresa_id || '';
+  if (!/^empresa-[a-f0-9]{64}$/.test(id)) return true;
+  const snap = await safeGetDoc(doc(db, 'empresas', id));
+  return snap?.exists?.() && snap.data().activo === true;
+}
+
+export async function setCompanyEnabled(actor, company, enabled) {
+  if (!isSuperadmin(actor) || !company?.id || typeof enabled !== 'boolean') throw new Error('Operación no permitida.');
+  await updateDoc(doc(db, 'empresas', company.id), { activo: enabled });
+}
+
+export async function listCompanies(profile) {
+  if (!isSuperadmin(profile) && !isSoporte(profile)) return [];
+  const snapshot = await getDocs(collection(db, 'empresas'));
+  return snapshot.docs.map(item => ({ id: item.id, ...item.data() }));
+}
+
+export async function createUserWithSupportDocs(payload, company = null) {
+  const userRef = doc(collection(db, 'usuarios'));
+  if (company) {
+    if (payload.rol !== ROLES.ADMIN || !company.nombre?.trim()) throw new Error('Definí la empresa y su administrador.');
+    const normalized = normalizeText(company.nombre);
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(normalized));
+    const companyId = 'empresa-' + Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,'0')).join('');
+    const companyRef = doc(db, 'empresas', companyId);
+    const emailRef = doc(db, 'email_index', payload.email);
+    payload = { ...payload, empresa_id: companyId };
+    await runTransaction(db, async tx => {
+      const [existing, email] = await Promise.all([tx.get(companyRef), tx.get(emailRef)]);
+      if (existing.exists()) throw new Error('Ya existe una empresa con ese nombre. Seleccionala en vez de crear otra.');
+      if (email.exists()) throw new Error('Ya existe una cuenta con ese correo.');
+      tx.set(companyRef, { nombre: company.nombre.trim(), activo: true,
+        telefono: company.telefono || '', created_at: serverTimestamp(), creado_por: payload.creado_por });
+      tx.set(userRef, payload);
+      stageUserSupportDocs(tx, userRef.id, payload);
+    });
+  } else {
+    const batch = writeBatch(db);
+    batch.set(userRef, payload);
+    stageUserSupportDocs(batch, userRef.id, payload);
+    await batch.commit();
+  }
   return userRef.id;
 }
 
@@ -1260,7 +1338,6 @@ export async function markUserAsDeleted(actorProfile, userProfile) {
     throw new Error('No podés darte de baja a vos mismo.');
   }
 
-  const targetRef = doc(db, 'usuarios', userProfile.id);
   const nextPayload = {
     activo: false,
     eliminado: true,
@@ -1270,8 +1347,7 @@ export async function markUserAsDeleted(actorProfile, userProfile) {
     actualizado_por: actorProfile.uid || actorProfile.id || ''
   };
 
-  await updateDoc(targetRef, nextPayload);
-  await upsertUserSupportDocs(userProfile.id, {
+  await updateUserWithSupportDocs(userProfile.id, {
     ...userProfile,
     ...nextPayload,
     email: userProfile.email,
@@ -1307,7 +1383,7 @@ export function companyAssignmentOptions(properties, users) {
 export async function assignCompanyAndActivatePendingAdmin(actor, target, company) {
   if (!isSuperadmin(actor) || !actor.uid || !actor.id || !isPendingCompanyAdmin(target) ||
       target.id === actor.id || target.uid === actor.uid || !target.id ||
-      !company?.id || !['usuarios','propiedades'].includes(company.source?.collection) ||
+      !company?.id || !['usuarios','propiedades','empresas'].includes(company.source?.collection) ||
       !company.source.id || (company.source.id === target.id && company.source.collection === 'usuarios')) {
     throw new Error('No tenés permiso para asignar esta empresa a ese usuario.');
   }
@@ -1342,7 +1418,7 @@ export async function assignCompanyAndActivatePendingAdmin(actor, target, compan
         throw new Error('Los registros vinculados del usuario no coinciden. No se realizó ningún cambio.');
       }
     }
-    if (!sourceSnap.exists() || sourceSnap.data().empresa_id !== company.id ||
+    if (!sourceSnap.exists() || (company.source.collection === 'empresas' ? sourceSnap.id !== company.id || sourceSnap.data().activo !== true : sourceSnap.data().empresa_id !== company.id) ||
         (company.source.collection === 'usuarios' && sourceSnap.data().eliminado === true)) {
       throw new Error('La empresa seleccionada ya no está disponible. Actualizá el listado.');
     }
@@ -1363,7 +1439,6 @@ export async function reactivateUser(actorProfile, userProfile) {
     throw new Error('No se pudo identificar el usuario a reactivar.');
   }
 
-  const targetRef = doc(db, 'usuarios', userProfile.id);
   const nextPayload = {
     activo: true,
     eliminado: false,
@@ -1376,8 +1451,7 @@ export async function reactivateUser(actorProfile, userProfile) {
     actualizado_por: actorProfile.uid || actorProfile.id || ''
   };
 
-  await updateDoc(targetRef, nextPayload);
-  await upsertUserSupportDocs(userProfile.id, {
+  await updateUserWithSupportDocs(userProfile.id, {
     ...userProfile,
     ...nextPayload,
     email: userProfile.email,
@@ -1562,8 +1636,8 @@ export function buildUserPayloadFromForm(form, actorProfile, existingUser = null
       : (isSuperadmin(actorProfile) ? (qs('[name="empresa_id"]', form)?.value.trim() || existingUser?.empresa_id || '') : actorProfile.empresa_id || ''),
     propiedad_id: propertyId,
     propiedad_ids: propertyIds,
-    activo: true,
-    eliminado: false,
+    activo: existingUser ? existingUser.activo === true : true,
+    eliminado: existingUser ? existingUser.eliminado === true : false,
     uid: existingUser?.uid || '',
     estado_registro: existingUser?.uid
       ? (existingUser?.estado_registro || REGISTRATION_STATES.ACTIVO)
@@ -1572,8 +1646,8 @@ export function buildUserPayloadFromForm(form, actorProfile, existingUser = null
     updated_at: serverTimestamp(),
     creado_por: existingUser?.creado_por || actorProfile.uid || actorProfile.id || '',
     actualizado_por: actorProfile.uid || actorProfile.id || '',
-    eliminado_at: null,
-    eliminado_por: ''
+    eliminado_at: existingUser?.eliminado_at || null,
+    eliminado_por: existingUser?.eliminado_por || ''
   };
 }
 
@@ -1747,11 +1821,24 @@ export async function saveReservationWithLocks(reservationPayload, reservationId
     const preservesRoomAndNights = previous && ACTIVE_RESERVATION_STATUSES.has(previous.estado) &&
       previous.propiedad_id === reservationPayload.propiedad_id && previous.unidad_id === reservationPayload.unidad_id &&
       previous.fecha_inicio <= reservationPayload.fecha_inicio && previous.fecha_fin >= reservationPayload.fecha_fin;
-    if (reservationPayload.unidad_id && ACTIVE_RESERVATION_STATUSES.has(reservationPayload.estado) && !preservesRoomAndNights) {
+    if (ACTIVE_RESERVATION_STATUSES.has(reservationPayload.estado)) {
+      const propertySnap = await transaction.get(doc(db, 'propiedades', reservationPayload.propiedad_id));
+      if (!propertySnap.exists() || propertySnap.data().empresa_id !== reservationPayload.empresa_id ||
+          (!preservesRoomAndNights && propertySnap.data().activo !== true)) {
+        throw new Error('El alojamiento quedó inactivo, cambió de empresa o ya no existe.');
+      }
+    }
+    if (reservationPayload.unidad_id && ACTIVE_RESERVATION_STATUSES.has(reservationPayload.estado)) {
       const unit = await transaction.get(doc(db, 'propiedades', reservationPayload.propiedad_id, 'unidades', reservationPayload.unidad_id));
-      if (!unit.exists() || !normalizeUnitDoc(unit.data(), unit.id).activa) {
+      const currentUnit = unit.exists() && normalizeUnitDoc(unit.data(), unit.id);
+      if (!currentUnit || (!preservesRoomAndNights && !currentUnit.activa)) {
         throw new Error('La habitación quedó inactiva o ya no existe. Elegí otra habitación.');
       }
+      if (reservationPayload.huespedes > currentUnit.capacidad_max &&
+          (!preservesRoomAndNights || reservationPayload.huespedes > previous.huespedes)) {
+        throw new Error('La cantidad de huéspedes supera la capacidad actual de la habitación.');
+      }
+      reservationPayload = { ...reservationPayload, capacidad_unidad: currentUnit.capacidad_max };
     }
 
     const previousLocks = new Set(reservationLockIdsFromData(previous || {}));

@@ -5,6 +5,8 @@ import {
   isSuperadmin,
   isPendingCompanyAdmin,
   companyAssignmentOptions,
+  listCompanies,
+  setCompanyEnabled,
   assignCompanyAndActivatePendingAdmin,
   listScopedProperties,
   copyUserActivationLink,
@@ -27,6 +29,8 @@ import { logoutUser, sendReset } from './auth.js';
 
 let currentProfile = null;
 let users = [];
+let companies = [];
+const companyLabel = id => companies.find(item => item.id === id)?.nombre || id || '';
 let mobileUserId = null;
 let mobileDetailOrigin = null;
 let propertyRequest = 0;
@@ -123,7 +127,7 @@ function renderMobileList(filtered, searching) {
     <li class="users-mobile-card">
       <button type="button" class="mobile-user-row" data-user-detail="${escapeHtml(user.id)}" aria-haspopup="dialog">
         ${identity(user, { mobile: true })}<span class="mobile-user-chevron" aria-hidden="true">›</span>
-        <span class="users-mobile-meta">${escapeHtml(roleLabel(user.rol))}${!isAdmin(currentProfile) && user.empresa_id ? ' · ' + escapeHtml(user.empresa_id) : ''}</span>
+        <span class="users-mobile-meta">${escapeHtml(roleLabel(user.rol))}${!isAdmin(currentProfile) && user.empresa_id ? ' · ' + escapeHtml(companyLabel(user.empresa_id)) : ''}</span>
         <span class="users-mobile-access">${accessBadges(user)}</span>
       </button>
       ${isPendingCompanyAdmin(user) ? pendingAssignmentAction(user, true) : canManageTargetUser(currentProfile, user) ? `<a class="users-mobile-edit" href="nuevo_usuario.html?id=${encodeURIComponent(user.id)}">Editar</a>` : ''}
@@ -151,7 +155,7 @@ function renderMobileDetail(user) {
   qs('#mobileUserFields').innerHTML =
     renderField('Correo', user.email || 'Sin correo') +
     renderField('Rol', roleLabel(user.rol)) +
-    (!isAdmin(currentProfile) && (user.empresa_id || isPendingCompanyAdmin(user)) ? renderField('Empresa', user.empresa_id || 'Sin asignar') : '') +
+    (!isAdmin(currentProfile) && (user.empresa_id || isPendingCompanyAdmin(user)) ? renderField('Empresa', companyLabel(user.empresa_id) || 'Sin asignar') : '') +
     `<div><dt>Alojamientos asignados</dt><dd id="mobileUserProperties">${ids.length ? 'Cargando alojamientos…' : 'Sin asignaciones específicas'}</dd></div>`;
   qs('#mobileUserActions').innerHTML = userActions(user, {mobile: true});
   if (!ids.length) return;
@@ -202,7 +206,7 @@ function renderTable(filtered = users, searching = false) {
     <tr>
       <td data-label="Usuario"><div class="users-identity">${identity(user)}</div></td>
       <td data-label="Rol">${escapeHtml(roleLabel(user.rol))}</td>
-      ${owner ? '' : `<td data-label="Ámbito">${escapeHtml(user.empresa_id || (isPendingCompanyAdmin(user) ? 'Sin asignar' : '—'))}</td>`}
+      ${owner ? '' : `<td data-label="Ámbito">${escapeHtml(companyLabel(user.empresa_id) || (isPendingCompanyAdmin(user) ? 'Sin asignar' : '—'))}</td>`}
       <td data-label="Propiedades">${user.propiedad_ids?.length || '—'}</td>
       <td data-label="Estado y activación"><div class="users-access">${accessBadges(user)}</div></td>
       <td data-label="Acciones"><div class="users-actions">${userActions(user) || '<span class="users-readonly">Solo lectura</span>'}</div></td>
@@ -226,7 +230,7 @@ function updateFilterOptions() {
     if (values.includes(previous)) select.value = previous;
   };
   fill('userRoleFilter', [...new Set(users.map(user => user.rol).filter(Boolean))].sort(), roleLabel);
-  fill('userScopeFilter', [...new Set(users.map(user => user.empresa_id).filter(Boolean))].sort((a,b) => a.localeCompare(b, 'es')), value => value);
+  fill('userScopeFilter', [...new Set(users.map(user => user.empresa_id).filter(Boolean))].sort((a,b) => a.localeCompare(b, 'es')), companyLabel);
 }
 
 function renderSummary() {
@@ -242,7 +246,7 @@ function applyFilters() {
   const includeDeleted = qs('#verBajas').checked;
   const [role, scope, state, activation] = filterIds.map(id => qs('#' + id).value);
   const filtered = users.filter(user =>
-    (userMatchesFilter(user, text) || roleLabel(user.rol).toLocaleLowerCase('es').includes(text.trim().toLocaleLowerCase('es'))) &&
+    (userMatchesFilter(user, text) || companyLabel(user.empresa_id).toLocaleLowerCase('es').includes(text.trim().toLocaleLowerCase('es')) || roleLabel(user.rol).toLocaleLowerCase('es').includes(text.trim().toLocaleLowerCase('es'))) &&
     (includeDeleted || !user.eliminado) &&
     (!role || user.rol === role) &&
     (!scope || user.empresa_id === scope) &&
@@ -271,7 +275,7 @@ function renderCompanyOptions(companies) {
     radio.value = String(index);
     const text = document.createElement('span');
     const name = document.createElement('strong');
-    name.textContent = company.id;
+    name.textContent = companyLabel(company.id);
     const detail = document.createElement('small');
     detail.textContent = company.properties.length
       ? company.properties.join(' · ')
@@ -302,7 +306,12 @@ async function openCompanyAssignment(userId, origin) {
   try {
     const properties = await listScopedProperties(currentProfile, {includeInactive: true});
     if (assignment !== request || !dialog.open) return;
-    request.companies = companyAssignmentOptions(properties, users);
+    request.companies = companyAssignmentOptions(properties, users).filter(item => !companies.some(c=>c.id===item.id && !c.activo));
+    for (const company of companies.filter(c=>c.activo)) {
+      const found = request.companies.find(item=>item.id===company.id);
+      if(found) found.source={collection:'empresas',id:company.id};
+      else request.companies.push({id:company.id,source:{collection:'empresas',id:company.id},properties:[]});
+    }
     renderCompanyOptions(request.companies);
     qs('#assignCompanyFeedback').textContent = request.companies.length ? '' : 'Creá primero una empresa desde la gestión de usuarios o alojamientos.';
   } catch (error) {
@@ -475,8 +484,32 @@ function bindUserActions(container) {
   });
 }
 
+function renderCompanies() {
+  const panel = qs('#companyManagement');
+  if (!panel || !isSuperadmin(currentProfile)) return;
+  panel.hidden=false;
+  const list=qs('#companyList');
+  list.replaceChildren();
+  if (!companies.length) list.textContent = 'Todavía no hay empresas registradas con el nuevo modelo.';
+  for (const company of companies) {
+    const item=document.createElement('div'); item.className='company-item';
+    const name=document.createElement('strong'); name.textContent=company.nombre;
+    const count=document.createElement('small'); count.textContent=users.filter(u=>u.empresa_id===company.id && !u.eliminado).length+' usuarios · '+(company.activo?'Activa':'Suspendida');
+    const info=document.createElement('div'); info.append(name,count);
+    const button=document.createElement('button'); button.type='button'; button.className='btn-secondary';
+    button.textContent=company.activo?'Suspender':'Habilitar';
+    button.addEventListener('click',async()=>{
+      if(!await confirmAppAction({title:button.textContent+' empresa',message:company.activo?'Se bloqueará el acceso de los usuarios de '+company.nombre+' sin borrar sus datos.':'Se habilitarán los accesos individuales que estén activos.',confirmLabel:button.textContent,danger:company.activo}))return;
+      button.disabled=true;
+      try { await setCompanyEnabled(currentProfile,company,!company.activo); await loadUsers(); }
+      catch { qs('#companyFeedback').textContent='No pudimos cambiar el estado. Reintentá.'; button.disabled=false; }
+    });
+    item.append(info,button); list.append(item);
+  }
+}
 async function loadUsers() {
-  users = await listScopedUsers(currentProfile, { includeDeleted: true });
+  [users, companies] = await Promise.all([listScopedUsers(currentProfile, { includeDeleted: true }),listCompanies(currentProfile)]);
+  renderCompanies();
   updateFilterOptions();
   renderSummary();
   applyFilters();
@@ -498,7 +531,7 @@ async function init() {
     title: 'Usuarios',
     subtitle: canManageUsers(currentProfile) ? 'Administrá los accesos de tu equipo.' : 'Consulta global de usuarios. Los accesos solo pueden modificarse por un administrador autorizado.',
     actionsHtml: canManageUsers(currentProfile)
-      ? `<a class="btn global-user-create" href="nuevo_usuario.html"><span class="user-create-plus" aria-hidden="true">+ </span>Nuevo usuario</a>`
+      ? `<a class="btn global-user-create" href="nuevo_usuario.html${isSuperadmin(currentProfile) ? '?cliente=1' : ''}"><span class="user-create-plus" aria-hidden="true">+ </span>${isSuperadmin(currentProfile) ? 'Nuevo cliente' : 'Nuevo usuario'}</a>${isSuperadmin(currentProfile) ? '<a class="btn-ghost" href="nuevo_usuario.html">Nuevo usuario</a>' : ''}`
       : ''
   });
 
