@@ -114,7 +114,8 @@ test('superadmin has global functional control but active superadmins cannot be 
 test('business records are never physically deleted, including units and by superadmin',async()=>{
   const db=dbFor('root');
   for (const path of [['usuarios','desk'],['propiedades','pa'],['propiedades','pa','unidades','u1'],['reservas','ra']]) await assertFails(deleteDoc(doc(db,...path)));
-  await assertSucceeds(updateDoc(doc(db,'propiedades','pa','unidades','u1'),{activa:false}));
+  await assertFails(updateDoc(doc(db,'propiedades','pa','unidades','u1'),{activa:false}));
+  await assertSucceeds(updateDoc(doc(dbFor('admin'),'propiedades','pa','unidades','u1'),{activa:false}));
 });
 test('occupancy locks cannot be deleted or stolen while reservation stays active',async()=>{
   const db=dbFor('desk');
@@ -330,23 +331,27 @@ test('pending administrator cannot access any company until superadmin atomicall
   const root = dbFor('root');
   await assertFails(updateDoc(doc(root,'usuarios',pending.uid),{activo:true}));
   await assertFails(updateDoc(doc(dbFor('admin'),'usuarios',pending.uid),{activo:true,empresa_id:'a'}));
+  await assertFails(updateDoc(doc(root,'usuarios',pending.uid),{activo:true,empresa_id:'a'}));
   const helpers = await realHelpers(root,'root-assignment');
+  await assert.rejects(helpers.assignCompanyAndActivatePendingAdmin({...profile('root','superadmin',''),id:'root'}, {...pending,id:pending.uid}, {id:'a',source:{collection:'propiedades',id:'pa'}}));
   await assertSucceeds(helpers.assignCompanyAndActivatePendingAdmin(
     {...profile('root','superadmin',''),id:'root'},
     {...pending,id:pending.uid},
-    {id:'a',source:{collection:'propiedades',id:'pa'}}
+    {nombre:'Nueva empresa pendiente'}
   ));
+  const companyId=(await getDoc(doc(root,'usuarios',pending.uid))).data().empresa_id;
+  assert.match(companyId,/^empresa-/);
   for (const path of [
     ['usuarios',pending.uid],['usuarios_auth',pending.uid],['email_index',pending.email]
   ]) {
     const record = (await getDoc(doc(root,...path))).data();
     assert.equal(record.activo,true);
-    assert.equal(record.empresa_id,'a');
+    assert.equal(record.empresa_id,companyId);
     assert.equal(record.rol,'admin');
   }
-  await assertSucceeds(getDoc(doc(pendingDb,'propiedades','pa')));
+  await assertFails(getDoc(doc(pendingDb,'propiedades','pa')));
   await assertFails(getDoc(doc(pendingDb,'propiedades','pb')));
-  await assertSucceeds(getDoc(doc(pendingDb,'reservas','ra')));
+  await assertFails(getDoc(doc(pendingDb,'reservas','ra')));
   await assertFails(getDoc(doc(pendingDb,'reservas','rb')));
 });
 
@@ -369,13 +374,34 @@ test('new bookings reject a stale room capacity and disabled inventory',async()=
 test('company and first administrator are atomic; only superadmin can suspend company',async()=>{
   const root=dbFor('root');
   const helpers=await realHelpers(root,'company-root');
-  const pending=profile('first-client','admin','placeholder',{uid:'',estado_registro:'pendiente_auth',creado_por:'root'});
+  const pending=profile('first-client','admin','placeholder',{uid:'',estado_registro:'pendiente_auth',creado_por:'root',propiedad_id:'',propiedad_ids:[]});
   const id=await helpers.createUserWithSupportDocs(pending,{nombre:'Hotel QA',telefono:''});
   const data=(await getDoc(doc(root,'usuarios',id))).data();
   const co=doc(root,'empresas',data.empresa_id);
   assert.equal((await getDoc(co)).data().nombre,'Hotel QA');
+  assert.equal((await getDoc(co)).data().admin_inicial_id,id);
+  await assertFails(setDoc(doc(root,'usuarios','extra-registered'),profile('extra-registered','admin',data.empresa_id,{propiedad_id:'',propiedad_ids:[]})));
+  await assertFails(updateDoc(co,{admin_inicial_id:'extra-registered'}));
   assert.equal((await getDoc(doc(root,'email_index',pending.email))).data().empresa_id,data.empresa_id);
   await assert.rejects(helpers.createUserWithSupportDocs({...pending,email:'other@example.com',email_normalizado:'other@example.com'},{nombre:' hotel QA ',telefono:''}),/Ya existe/);
   await assertFails(updateDoc(doc(dbFor('admin'),'empresas',data.empresa_id),{activo:false}));
   await assertSucceeds(updateDoc(co,{activo:false}));
+});
+
+
+test('superadmin cannot add accounts to existing tenants, move identities or mutate their inventory',async()=>{
+  const root=dbFor('root'), admin=dbFor('admin');
+  await assertFails(setDoc(doc(root,'usuarios','extra-admin'),profile('extra-admin','admin','a')));
+  await assertFails(setDoc(doc(root,'usuarios','extra-desk'),profile('extra-desk','recepcion','a')));
+  await assertFails(updateDoc(doc(root,'usuarios','admin'),{empresa_id:'b'}));
+  await assertFails(updateDoc(doc(root,'usuarios','support'),{rol:'admin',empresa_id:'a'}));
+  await assertFails(updateDoc(doc(root,'usuarios','desk'),{rol:'admin'}));
+  await assertFails(updateDoc(doc(root,'usuarios','desk'),{propiedad_ids:['pb'],propiedad_id:'pb'}));
+  await assertFails(setDoc(doc(root,'propiedades','extra'),property('a')));
+  await assertFails(updateDoc(doc(root,'propiedades','pa'),{empresa_id:'b'}));
+  await assertFails(updateDoc(doc(root,'propiedades','pa'),{nombre:'Cambio externo'}));
+  await assertSucceeds(setDoc(doc(admin,'usuarios','extra-admin'),profile('extra-admin','admin','a')));
+  await assertSucceeds(setDoc(doc(admin,'usuarios','extra-desk'),profile('extra-desk','recepcion','a')));
+  await assertSucceeds(setDoc(doc(admin,'propiedades','extra'),property('a')));
+  await assertFails(updateDoc(doc(admin,'usuarios','extra-admin'),{empresa_id:'b'}));
 });

@@ -67,12 +67,39 @@ service cloud.firestore {
       return actorRole == 'superadmin' || (actorRole == 'admin' && actor.empresa_id != '' &&
         actor.empresa_id == data.empresa_id && localRole(data.rol));
     }
-    function manageUserUpdate() {
+    // A platform operator may introduce exactly one administrator in a brand-new
+    // tenant, in the same atomic write that creates its immutable bootstrap marker.
+    function bootstrapCompany(data, userId) {
+      let id = data.empresa_id;
+      let path = /databases/$(database)/documents/empresas/$(id);
+      return data.rol == 'admin' && data.activo == true && data.eliminado == false &&
+        propertyIds(data).size() == 0 && registeredCompany(id) && !exists(path) &&
+        getAfter(path).data.admin_inicial_id == userId && getAfter(path).data.activo == true;
+    }
+    function pendingCompanyAdmin(data) {
+      return data.rol == 'admin' && data.empresa_id == '' && data.activo == false &&
+        data.eliminado == false && data.get('uid','') != '' && data.estado_registro == 'activo' &&
+        propertyIds(data).size() == 0;
+    }
+    function createManagedUser(data, userId) {
       let actor = me();
       let actorRole = roleFor(actor);
-      return actorRole == 'superadmin' || (actorRole == 'admin' && actor.empresa_id != '' &&
-        resource.data.empresa_id == actor.empresa_id && request.resource.data.empresa_id == actor.empresa_id &&
-        localRole(resource.data.rol) && localRole(request.resource.data.rol));
+      return (actorRole == 'superadmin' && ((!localRole(data.rol) && data.empresa_id == '') || bootstrapCompany(data,userId))) ||
+        (actorRole == 'admin' && actor.empresa_id != '' && actor.empresa_id == data.empresa_id && localRole(data.rol));
+    }
+    function manageUserUpdate(userId) {
+      let before = resource.data;
+      let after = request.resource.data;
+      let actor = me();
+      let actorRole = roleFor(actor);
+      return (actorRole == 'superadmin' && (
+        (before.empresa_id == after.empresa_id &&
+          ((!localRole(before.rol) && !localRole(after.rol)) ||
+           (before.rol == after.rol && before.uid == after.uid && before.email == after.email && propertyIds(before).toSet() == propertyIds(after).toSet()))) ||
+        (pendingCompanyAdmin(before) && bootstrapCompany(after,userId) && after.uid == before.uid &&
+          after.estado_registro == before.estado_registro))) ||
+        (actorRole == 'admin' && actor.empresa_id != '' && actor.empresa_id == before.empresa_id && before.empresa_id == after.empresa_id &&
+          localRole(before.rol) && localRole(after.rol));
     }
     function stringAt(ids, i) {
       return ids.size() <= i || ids[i] is string;
@@ -137,7 +164,7 @@ service cloud.firestore {
     function readProperty(data, id) {
       return globalRead() || (isAdmin() && sameCompany(data.empresa_id)) || (assigned(id) && sameCompany(data.empresa_id));
     }
-    function manageProperty(id) { return isSuper() || (isAdmin() && sameCompany(propertyData(id).empresa_id)); }
+    function manageProperty(id) { return isAdmin() && sameCompany(propertyData(id).empresa_id); }
     function readReservation(data) {
       return globalRead() || (isAdmin() && sameCompany(data.empresa_id)) ||
         (assigned(data.propiedad_id) && sameCompany(data.empresa_id));
@@ -209,7 +236,12 @@ service cloud.firestore {
       allow get: if globalRead() || (signedIn() && me().get('uid','') == request.auth.uid && me().get('empresa_id','') == companyId);
       allow list: if globalRead();
       allow create: if isSuper() && registeredCompany(companyId) &&
-        request.resource.data.keys().hasOnly(['nombre','activo','telefono','created_at','creado_por']) &&
+        request.resource.data.keys().hasOnly(['nombre','activo','telefono','created_at','creado_por','admin_inicial_id']) &&
+         request.resource.data.admin_inicial_id is string && request.resource.data.admin_inicial_id.size() > 0 &&
+         getAfter(/databases/$(database)/documents/usuarios/$(request.resource.data.admin_inicial_id)).data.empresa_id == companyId &&
+         getAfter(/databases/$(database)/documents/usuarios/$(request.resource.data.admin_inicial_id)).data.rol == 'admin' &&
+         (!exists(/databases/$(database)/documents/usuarios/$(request.resource.data.admin_inicial_id)) ||
+          pendingCompanyAdmin(get(/databases/$(database)/documents/usuarios/$(request.resource.data.admin_inicial_id)).data)) &&
         request.resource.data.nombre is string && request.resource.data.nombre.size() > 0 &&
         request.resource.data.nombre.size() <= 100 && request.resource.data.activo == true &&
         request.resource.data.telefono is string && request.resource.data.telefono.size() <= 80 &&
@@ -220,12 +252,12 @@ service cloud.firestore {
     }
     match /usuarios/{userId} {
       allow get, list: if signedIn() && (ownRead(resource.data) || globalRead() || (isAdmin() && sameCompany(resource.data.empresa_id)));
-      allow create: if signedIn() && validUser(request.resource.data) && manageable(request.resource.data) &&
+      allow create: if signedIn() && validUser(request.resource.data) && createManagedUser(request.resource.data,userId) &&
         !request.resource.data.keys().hasAny(['eliminacion_en_curso']);
       allow update: if signedIn() && validUser(request.resource.data) && linkedIdentityUnchanged() && keepSuper() &&
         !resource.data.get('eliminacion_en_curso', false) &&
         !request.resource.data.diff(resource.data).affectedKeys().hasAny(['eliminacion_en_curso']) && (
-        selfUpdate() || (manageUserUpdate() &&
+        selfUpdate() || (manageUserUpdate(userId) &&
           (resource.data.get('uid','') != request.auth.uid || enabled(request.resource.data)))
       );
       allow delete: if false;
@@ -285,8 +317,8 @@ service cloud.firestore {
 
     match /propiedades/{propertyId} {
       allow get, list: if signedIn() && readProperty(resource.data,propertyId);
-      allow create: if validProperty(request.resource.data) && (isSuper() || (isAdmin() && sameCompany(request.resource.data.empresa_id)));
-      allow update: if validProperty(request.resource.data) && (isSuper() ||
+      allow create: if validProperty(request.resource.data) && (isAdmin() && sameCompany(request.resource.data.empresa_id));
+      allow update: if validProperty(request.resource.data) && request.resource.data.empresa_id == resource.data.empresa_id && (
         (isAdmin() && sameCompany(resource.data.empresa_id) && sameCompany(request.resource.data.empresa_id)) ||
         supportUpdate(['telefono','email_contacto','observaciones_internas']));
       allow delete: if false;
@@ -299,7 +331,7 @@ service cloud.firestore {
     match /reservas/{reservationId} {
       allow get, list: if signedIn() && readReservation(resource.data);
       allow create: if validReservation(request.resource.data) && activeReservation(request.resource.data) && writeReservation(request.resource.data) && validInventory(request.resource.data);
-      allow update: if validReservation(request.resource.data) && (
+      allow update: if validReservation(request.resource.data) && request.resource.data.empresa_id == resource.data.empresa_id && (
         (writeReservation(resource.data) && writeReservation(request.resource.data) &&
           (!activeReservation(request.resource.data) || preservesInventory() || validInventory(request.resource.data))) || supportUpdate(['observaciones']));
       allow delete: if false;

@@ -167,7 +167,7 @@ test('global support consultation includes reservations from inactive inventory'
 
 
 test('property management starts with list and opens creation or selected editing explicitly',async()=>{
-  const dom=await openPage('propiedades.html','propiedades.js','',{...support,rol:'superadmin'});
+  const dom=await openPage('propiedades.html','propiedades.js','',{...support,rol:'admin',empresa_id:'a'});
   try{
     const doc=dom.window.document;
     assert.equal(doc.querySelector('#propertyEditor').hidden,true);
@@ -186,10 +186,9 @@ test('property management starts with list and opens creation or selected editin
 });
 
 test('deactivating a property without a current or future stay only changes active state',async()=>{
-  const dom=await openPage('propiedades.html','propiedades.js','',{...support,rol:'superadmin'},{emptyReservations:true});
+  const dom=await openPage('propiedades.html','propiedades.js','',{...support,rol:'admin',empresa_id:'a'},{emptyReservations:true});
   try{
-    document.querySelector('[data-property-options="pa"]').click();
-    document.querySelector('#propertyOptionsSheet .btnPropertyState').click();
+    document.querySelector('#propiedadesBody .btnPropertyState').click();
     answerAppDialog(document,true);
     await new Promise(resolve=>setTimeout(resolve,25));
     assert.equal(globalThis.__rolePage.writes.length,1);
@@ -199,7 +198,7 @@ test('deactivating a property without a current or future stay only changes acti
 });
 
 test('unit management opens the form only when requested and labels deactivation clearly',async()=>{
-  const dom=await openPage('unidades.html','unidades.js','?propiedad=pa',{...support,rol:'superadmin'});
+  const dom=await openPage('unidades.html','unidades.js','?propiedad=pa',{...support,rol:'admin',empresa_id:'a'});
   try{
     const doc=dom.window.document;
     assert.equal(doc.querySelector('#unitEditor').hidden,true);
@@ -346,7 +345,7 @@ test('reservation units follow the most recently selected accommodation', async 
 });
 
 test('property editor keeps reception hours when toggling round-the-clock service and saving', async () => {
-  const dom = await openPage('propiedades.html', 'propiedades.js', '', {...support, rol:'superadmin'});
+  const dom = await openPage('propiedades.html', 'propiedades.js', '', {...support, rol:'admin',empresa_id:'a'});
   try {
     const {document, Event} = dom.window;
     document.querySelector('.btnEditProperty').click();
@@ -395,7 +394,7 @@ test('an empty dashboard offers inventory setup only to users who can manage it'
       const {document, HashChangeEvent} = dom.window;
       assert.equal(document.querySelector('#dashboardOverviewContent').hidden, true);
       assert.equal(document.querySelector('#dashboardEmpty').hidden, false);
-      assert.equal(document.querySelector('#dashboardEmptyAction').hidden, role === 'soporte');
+      assert.equal(document.querySelector('#dashboardEmptyAction').hidden, true);
       assert.equal(document.querySelector('#quickNuevaReserva').hidden, true);
       dom.window.location.hash = '#calendario';
       dom.window.dispatchEvent(new HashChangeEvent('hashchange'));
@@ -948,19 +947,9 @@ test('superadmin mobile has direct room and edit actions, and a separate options
     doc.querySelector('#propertyOptionsClose').click();
     assert.equal(sheet.open,false);
     assert.equal(doc.activeElement,trigger);
-    const edit = link.parentElement.querySelector('.btnEditProperty');
-    edit.focus();
-    edit.click();
-    await new Promise(resolve=>setTimeout(resolve,20));
-    assert.equal(sheet.open,false);
-    assert.equal(doc.querySelector('#propertyEditor').hidden,false);
-    doc.querySelector('#btnCancelarEdicionPropiedad').click();
-    assert.equal(doc.activeElement,edit);
-    const create = doc.querySelector('#mobileNewProperty');
-    create.click();
-    assert.equal(doc.querySelector('#propertyEditor').hidden,false);
-    doc.querySelector('#btnCancelarEdicionPropiedad').click();
-    assert.equal(doc.activeElement,create);
+    assert.equal(link.parentElement.querySelector('.btnEditProperty'),null);
+    assert.equal(doc.querySelector('#mobileNewProperty'),null);
+    assert.equal(doc.querySelector('#btnNuevaPropiedad').hidden,true);
     const inactive = doc.querySelector('#verInactivas');
     inactive.checked = true;
     inactive.dispatchEvent(new dom.window.Event('change'));
@@ -1077,12 +1066,11 @@ test('declining a reservation cancellation keeps the detail open and makes no ch
 });
 
 test('lodging with no scheduled stays can be deactivated, but not on cached availability data', async () => {
-  const actor={...support,rol:'superadmin',empresa_id:'a'};
+  const actor={...support,rol:'admin',empresa_id:'a'};
   for(const cachedPaths of [[],['reservas']]){
     const dom=await openPage('propiedades.html','propiedades.js','',actor,{emptyReservations:true,cachedPaths});
     try {
-      dom.window.document.querySelector('[data-property-options="pa"]').click();
-      dom.window.document.querySelector('#propertyOptionsSheet .btnPropertyState').click();
+      dom.window.document.querySelector('#propiedadesBody .btnPropertyState').click();
       answerAppDialog(dom.window.document,true);
       await new Promise(resolve=>setTimeout(resolve,20));
       if(cachedPaths.length){
@@ -1296,7 +1284,7 @@ test('Alojamientos de superadmin concentra los datos técnicos en opciones y man
     const q=selector=>doc.querySelector(selector);
     assert.equal(q('#topbar h2').textContent,'Alojamientos');
     assert.equal(q('#topbar .inventory-home-link, #propertyList h3, #propertyList table'),null);
-    assert.equal(q('#mobilePropertyList li .btnEditProperty').textContent.trim(),'Editar');
+    assert.equal(q('#mobilePropertyList li .btnEditProperty'),null);
     assert.match(q('#mobilePropertyList').textContent,/14:00.*10:00/s);
     q('#verInactivas').click();
     assert.equal(q('#propertyListCount').textContent,'2 alojamientos');
@@ -1308,9 +1296,9 @@ test('Alojamientos de superadmin concentra los datos técnicos en opciones y man
     opener.click();
     const sheet=q('#propertyOptionsSheet');
     assert.equal(sheet.open,true);
-    for(const value of ['PRO-984','otra-empresa','otra-id','Reactivar']) assert.ok(sheet.textContent.includes(value));
-    sheet.querySelector('.btnPropertyState').click();
-    answerAppDialog(doc,false);
+    for(const value of ['PRO-984','otra-empresa','otra-id']) assert.ok(sheet.textContent.includes(value));
+    assert.equal(sheet.querySelector('.btnPropertyState'),null);
+    q('#propertyOptionsClose').click();
     await new Promise(resolve=>setTimeout(resolve,10));
     assert.equal(sheet.open,false);
     assert.equal(doc.activeElement,opener);

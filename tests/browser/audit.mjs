@@ -268,7 +268,7 @@ const scenarios=[
      const trigger = page.locator((mobile?'#mobileUsersList':'#usuariosBody')+' .btnAssignCompany[data-id="assign-pending"]');
      const dialog = page.locator('#assignCompanyDialog');
      await trigger.click();
-     await dialog.locator('input[type="radio"]').first().waitFor();
+     await dialog.locator('#assignCompanyName').waitFor();
      assert.equal(await dialog.locator('#assignCompanySubmit').isDisabled(),true);
      const bounds=await dialog.boundingBox();
      const size=page.viewportSize();
@@ -280,22 +280,28 @@ const scenarios=[
        await page.locator('#mobileUsersList [data-user-detail="assign-pending"]').click();
        await page.locator('#mobileUserActions .btnAssignCompany').click();
      } else await trigger.click();
-     await dialog.locator('input[type="radio"]').first().check();
-     const selected=await dialog.locator('input:checked + span strong').textContent();
+     await dialog.locator('#assignCompanyName').fill('Empresa independiente QA');
      await dialog.locator('#assignCompanySubmit').click();
      await dialog.waitFor({state:'hidden'});
      const state=await page.evaluate(()=>globalThis.qaRead());
      for(const path of ['usuarios/assign-pending','usuarios_auth/assign-pending','email_index/assign@example.invalid']){
-       assert.equal(state[path].empresa_id,selected);
+       assert.match(state[path].empresa_id,/^empresa-/);
+       assert.equal(state[path].empresa_id,state['usuarios/assign-pending'].empresa_id);
        assert.equal(state[path].activo,true);
      }
    } finally {
      await page.evaluate(original=>{if(original===null)localStorage.removeItem('qa-db');else localStorage.setItem('qa-db',original);},original);
    }
  }],
- ['alojamiento-confirmacion','/propiedades.html','[data-property-options="pa"]','superadmin',async page=>{
-   await page.locator('[data-property-options="pa"]').click();
-   await page.locator('#propertyOptionsSheet .btnPropertyState').click();
+ ['alojamiento-confirmacion','/propiedades.html','#propertyListCount','admin',async page=>{
+   if(await page.locator('#mobilePropertyList').isVisible()){
+     await page.locator('[data-property-options="pa"]').click();
+     await page.locator('#propertyOptionsSheet .btnPropertyState').click();
+   } else {
+     const state=page.locator('#propiedadesBody .btnPropertyState[data-id="pa"]');
+     await state.locator('..').locator('summary').click();
+     await state.click();
+   }
    await checkSharedDialog(page,'Desactivar alojamiento');
  }],
  ['habitacion-confirmacion','/unidades.html?propiedad=pa','#unidadesBody tr','admin',async page=>{
@@ -307,30 +313,35 @@ const scenarios=[
    if(await account.isVisible()){await account.click();await page.locator('#m3-options-drawer:not([hidden])').waitFor();}
  }],
  ['usuario-alta','/nuevo_usuario.html','#usuarioForm #nombre','admin'],
- ['usuario-editar','/nuevo_usuario.html?id=pending','#userActivation','superadmin'],
+ ['usuario-editar','/nuevo_usuario.html?id=pending','#userActivation','superadmin',async page=>{
+   assert.ok(await page.locator('#rol').isDisabled());
+   assert.ok(await page.locator('#empresaChoice').isDisabled());
+   assert.equal(await page.locator('#empresaChoice option').count(),2);
+ }],
+ ['cliente-alta-restringida','/nuevo_usuario.html?cliente=1','#newCompanyId:visible','superadmin',async page=>{
+   assert.equal(await page.locator('#rol').inputValue(),'admin');
+   assert.ok(await page.locator('#empresaChoice').isDisabled());
+   assert.equal(await page.locator('#empresaChoice option').count(),2);
+   assert.equal(await page.locator('#empresaChoice').inputValue(),'__nueva_empresa__');
+ }],
+
  ['super-alojamientos','/propiedades.html','[data-property-options="pa"]','superadmin'],
  ['super-opciones','/propiedades.html','[data-property-options="pa"]','superadmin',async page=>{
    const trigger=page.locator('[data-property-options="pa"]');
    const sheet=page.locator('#propertyOptionsSheet[open]');
-   const edit=page.locator('.btnEditProperty[data-id="pa"]');
-   const create=page.locator('#mobileNewProperty:visible, #btnNuevaPropiedad:visible');
-   const cancel=page.locator('#propertyEditor:not([hidden]) #btnCancelarEdicionPropiedad');
-   await create.click();
-   await cancel.waitFor();
-   assert.equal(await create.count(),0);
-   await cancel.click();
-   await edit.click();
-   await cancel.click();
+   assert.equal(await page.locator('.btnEditProperty[data-id="pa"]').count(),0);
+   assert.equal(await page.locator('#mobileNewProperty:visible,#btnNuevaPropiedad:visible').count(),0);
    await page.locator('#verInactivas').check();
    await page.locator('#filtroPropiedad').fill('inactivo');
    await page.locator('[data-property-options="pinactive"]').waitFor();
    await page.locator('#filtroPropiedad').fill('');
    // Mantener el disparador fuera de la barra inferior fija al medir la fila.
    await trigger.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
-   const before=await edit.boundingBox();
+   const before=await trigger.boundingBox();
    await trigger.click();
    await sheet.waitFor();
-   const after=await edit.boundingBox();
+   assert.equal(await sheet.locator('.btnPropertyState').count(),0);
+   const after=await trigger.boundingBox();
    if(Object.keys(before).some(key=>Math.abs(before[key]-after[key])>1))throw Error('Se movieron las acciones '+JSON.stringify({before,after}));
    await page.keyboard.press('Escape');
    await sheet.waitFor({state:'hidden'});

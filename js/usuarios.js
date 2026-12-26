@@ -4,13 +4,13 @@ import {
   isAdmin,
   isSuperadmin,
   isPendingCompanyAdmin,
-  companyAssignmentOptions,
   listCompanies,
   setCompanyEnabled,
   assignCompanyAndActivatePendingAdmin,
   listScopedProperties,
   copyUserActivationLink,
   canManageUsers,
+  normalizeText,
   canAccessProperty,
   canReadUsers,
   canManageTargetUser,
@@ -275,62 +275,20 @@ let assignment = null;
 let assignmentBusy = false;
 let assignmentOrigin = null;
 
-function renderCompanyOptions(companies) {
-  const options = qs('#assignCompanyOptions');
-  options.replaceChildren();
-  companies.forEach((company, index) => {
-    const label = document.createElement('label');
-    label.className = 'assign-company-option';
-    const radio = document.createElement('input');
-    radio.type = 'radio';
-    radio.name = 'assignmentCompany';
-    radio.value = String(index);
-    const text = document.createElement('span');
-    const name = document.createElement('strong');
-    name.textContent = companyLabel(company.id);
-    const detail = document.createElement('small');
-    detail.textContent = company.properties.length
-      ? company.properties.join(' · ')
-      : 'Sin alojamientos activos';
-    text.append(name, detail);
-    label.append(radio, text);
-    options.append(label);
-  });
-  if (!companies.length) options.textContent = 'No hay empresas existentes disponibles.';
-}
-
 async function openCompanyAssignment(userId, origin) {
   const user = users.find(item => item.id === userId);
   const dialog = qs('#assignCompanyDialog');
   if (!isSuperadmin(currentProfile) || !isPendingCompanyAdmin(user) || dialog.open ||
       typeof dialog.showModal !== 'function') return;
-  assignment = { user, companies: [] };
-  const request = assignment;
+  assignment = { user };
   assignmentOrigin = origin;
-  qs('#assignCompanyDescription').textContent = (user.nombre || user.email) +
-    ' podrá administrar los alojamientos, reservas y usuarios de la empresa elegida.';
-  qs('#assignCompanyFeedback').textContent = 'Cargando empresas…';
+  qs('#assignCompanyDescription').textContent = 'Creá una empresa independiente para ' + (user.nombre || user.email) + '. No se puede asignar una empresa existente.';
+  qs('#assignCompanyForm').reset();
+  qs('#assignCompanyFeedback').textContent = '';
   qs('#assignCompanySubmit').disabled = true;
   qs('#assignCompanyCancel').disabled = false;
-  renderCompanyOptions([]);
   dialog.showModal();
-  qs('#assignCompanyCancel').focus();
-  try {
-    const properties = await listScopedProperties(currentProfile, {includeInactive: true});
-    if (assignment !== request || !dialog.open) return;
-    request.companies = companyAssignmentOptions(properties, users).filter(item => !companies.some(c=>c.id===item.id && !c.activo));
-    for (const company of companies.filter(c=>c.activo)) {
-      const found = request.companies.find(item=>item.id===company.id);
-      if(found) found.source={collection:'empresas',id:company.id};
-      else request.companies.push({id:company.id,source:{collection:'empresas',id:company.id},properties:[]});
-    }
-    renderCompanyOptions(request.companies);
-    qs('#assignCompanyFeedback').textContent = request.companies.length ? '' : 'Creá primero una empresa desde la gestión de usuarios o alojamientos.';
-  } catch (error) {
-    if (assignment !== request) return;
-    qs('#assignCompanyFeedback').textContent = 'No pudimos cargar las empresas. Cerrá y volvé a intentar.';
-    console.error('No se pudieron cargar empresas', error);
-  }
+  qs('#assignCompanyName').focus();
 }
 
 function setupCompanyAssignment() {
@@ -340,10 +298,10 @@ function setupCompanyAssignment() {
   const cancel = qs('#assignCompanyCancel');
   const feedback = qs('#assignCompanyFeedback');
   const chosen = () => {
-    const option = form.querySelector('input[name="assignmentCompany"]:checked');
-    return option && assignment?.companies[Number(option.value)];
+    const nombre = qs('#assignCompanyName').value.trim();
+    return nombre ? {nombre, telefono: qs('#assignCompanyPhone').value.trim()} : null;
   };
-  form.addEventListener('change', () => { submit.disabled = !chosen() || assignmentBusy; });
+  form.addEventListener('input', () => { submit.disabled = !chosen() || assignmentBusy; });
   cancel.addEventListener('click', () => { if (!assignmentBusy) dialog.close(); });
   dialog.addEventListener('cancel', event => { if (assignmentBusy) event.preventDefault(); });
   dialog.addEventListener('close', () => {
@@ -357,6 +315,13 @@ function setupCompanyAssignment() {
     event.preventDefault();
     const company = chosen();
     if (!company || !assignment || assignmentBusy || !dialog.open) return;
+    const normalize = normalizeText;
+    if (companies.some(c=>normalize(c.nombre || c.id)===normalize(company.nombre)) ||
+        users.some(u=>u.empresa_id && normalize(u.empresa_id)===normalize(company.nombre)) ||
+        (scopedProperties || []).some(p=>p.empresa_id && normalize(p.empresa_id)===normalize(company.nombre))) {
+      feedback.textContent = 'Ya existe una empresa con ese nombre. Creá una empresa independiente.';
+      return;
+    }
     assignmentBusy = true;
     submit.disabled = cancel.disabled = true;
     form.querySelectorAll('input').forEach(input => input.disabled = true);
