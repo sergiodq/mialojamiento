@@ -94,6 +94,31 @@ async function compactUserLayout(page) {
   assert.equal(geometry.badEdit + geometry.badBadges + geometry.badMenus + geometry.badHeaders, 0, JSON.stringify(geometry));
   assert.ok(geometry.gap >= 4, JSON.stringify(geometry));
   assert.equal(geometry.overflow,false,JSON.stringify(geometry));
+  const isOwner = await page.evaluate(()=>globalThis.qaActor.rol === 'admin');
+  if (isOwner) {
+    if (desktop) {
+      const admin = page.locator('#usuariosBody tr').filter({has:page.getByText('Propietario de prueba',{exact:true})});
+      const lodgings = admin.locator('[data-label="Propiedades"] details');
+      await lodgings.locator('summary').click();
+      assert.equal(await lodgings.getAttribute('open'), '');
+      assert.ok(await lodgings.getByText('Posada de prueba',{exact:true}).isVisible());
+      assert.ok(await lodgings.getByText('Alojamiento inactivo (inactivo)',{exact:true}).isVisible());
+      assert.equal(await lodgings.getByText('Hotel otra empresa',{exact:true}).count(),0);
+      await lodgings.locator('summary').click();
+      const reception = page.locator('#usuariosBody tr').filter({has:page.getByText('Recepción de prueba',{exact:true})});
+      assert.equal(await reception.locator('[data-label="Propiedades"]').innerText(),'Posada de prueba');
+    } else {
+      const admin = page.locator('#mobileUsersList [data-user-detail="qa"]');
+      assert.match(await admin.locator('.users-mobile-properties').innerText(),/alojamientos/);
+      await admin.click();
+      assert.ok(await page.locator('#mobileUserProperties').getByText('Posada de prueba',{exact:true}).isVisible());
+      assert.ok(await page.locator('#mobileUserProperties').getByText('Alojamiento inactivo (inactivo)',{exact:true}).isVisible());
+      assert.equal(await page.locator('#mobileUserProperties').getByText('Hotel otra empresa',{exact:true}).count(),0);
+      await page.locator('#mobileUserBack').click();
+      const reception = page.locator('#mobileUsersList [data-user-detail="reader"]');
+      assert.equal(await reception.locator('.users-mobile-properties').innerText(),'Posada de prueba');
+    }
+  }
   if(desktop){
     const menu = page.locator('.users-actions details summary').first();
     await menu.click();
