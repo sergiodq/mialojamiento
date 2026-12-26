@@ -12,7 +12,6 @@ import {
   copyUserActivationLink,
   canManageUsers,
   canAccessProperty,
-  getPropertyById,
   canReadUsers,
   canManageTargetUser,
   escapeHtml,
@@ -33,8 +32,7 @@ let companies = [];
 const companyLabel = id => companies.find(item => item.id === id)?.nombre || id || '';
 let mobileUserId = null;
 let mobileDetailOrigin = null;
-let propertyRequest = 0;
-const propertyNames = new Map();
+let scopedProperties = null;
 
 function bindCommonActions() {
   qs('#btnLogoutSidebar')?.addEventListener('click', logoutUser);
@@ -128,6 +126,7 @@ function renderMobileList(filtered, searching) {
       <button type="button" class="mobile-user-row" data-user-detail="${escapeHtml(user.id)}" aria-haspopup="dialog">
         ${identity(user, { mobile: true })}<span class="mobile-user-chevron" aria-hidden="true">›</span>
         <span class="users-mobile-meta">${escapeHtml(roleLabel(user.rol))}${!isAdmin(currentProfile) && user.empresa_id ? ' · ' + escapeHtml(companyLabel(user.empresa_id)) : ''}</span>
+        <span class="users-mobile-meta users-mobile-properties">${escapeHtml(mobilePropertyLabel(user))}</span>
         <span class="users-mobile-access">${accessBadges(user)}</span>
       </button>
       ${isPendingCompanyAdmin(user) ? pendingAssignmentAction(user, true) : canManageTargetUser(currentProfile, user) ? `<a class="users-mobile-edit" href="nuevo_usuario.html?id=${encodeURIComponent(user.id)}">Editar</a>` : ''}
@@ -135,36 +134,50 @@ function renderMobileList(filtered, searching) {
   `).join('') || `<li class="mobile-users-empty">${searching ? 'No hay usuarios que coincidan con los filtros.' : 'No hay usuarios para mostrar.'}</li>`;
 }
 
-async function findProperty(id) {
-  if (!propertyNames.has(id)) {
-    const request = getPropertyById(id).catch(() => {
-      propertyNames.delete(id);
-      return null;
-    });
-    propertyNames.set(id, request);
-  }
-  return propertyNames.get(id);
+function propertyAccess(user) {
+  if (user.rol === 'superadmin') return { label: 'Acceso global', names: [] };
+  if (user.rol === 'soporte') return { label: 'Consulta global', names: [] };
+  if (!user.empresa_id) return { label: 'Sin empresa', names: [] };
+  const ids = new Set(user.propiedad_ids || []);
+  if (user.rol !== 'admin' && !ids.size) return { label: 'Sin asignaciones', names: [] };
+  if (scopedProperties === null) return { label: 'No disponible', names: [] };
+  const properties = scopedProperties.filter(property =>
+    property.empresa_id === user.empresa_id &&
+    canAccessProperty(currentProfile, property) &&
+    (user.rol === 'admin' || ids.has(property.id)));
+  const names = properties.map(property =>
+    (property.nombre || 'Sin nombre') + (property.activo ? '' : ' (inactivo)'));
+  const missing = user.rol === 'admin' ? 0 : ids.size - properties.length;
+  if (!names.length && !missing) return { label: 'Sin alojamientos', names };
+  if (missing) names.push(missing + (missing === 1 ? ' asignación no disponible' : ' asignaciones no disponibles'));
+  const count = properties.length;
+  return { label: count + (count === 1 ? ' alojamiento' : ' alojamientos') + (missing ? ' · ' + missing + (missing === 1 ? ' no disponible' : ' no disponibles') : ''), names };
+}
+
+function mobilePropertyLabel(user) {
+  const {label, names} = propertyAccess(user);
+  return names.length === 1 ? names[0] : label;
+}
+
+function propertyAccessCell(user) {
+  const {label, names} = propertyAccess(user);
+  if (!names.length) return escapeHtml(label);
+  if (names.length <= 2) return names.map(name => '<span class="user-property-name">' + escapeHtml(name) + '</span>').join('');
+  return '<details class="user-property-details"><summary>' + escapeHtml(label) + '</summary>' +
+    names.map(name => '<span class="user-property-name">' + escapeHtml(name) + '</span>').join('') + '</details>';
 }
 
 function renderMobileDetail(user) {
-  const requestId = ++propertyRequest;
   const renderField = (label, value) => `<div><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>`;
   qs('#mobileUserDetailTitle').textContent = user.nombre || 'Usuario sin nombre';
   qs('#mobileUserDetailAccess').innerHTML = accessBadges(user);
-  const ids = [...new Set(user.propiedad_ids || [])];
+  const properties = propertyAccess(user);
   qs('#mobileUserFields').innerHTML =
     renderField('Correo', user.email || 'Sin correo') +
     renderField('Rol', roleLabel(user.rol)) +
     (!isAdmin(currentProfile) && (user.empresa_id || isPendingCompanyAdmin(user)) ? renderField('Empresa', companyLabel(user.empresa_id) || 'Sin asignar') : '') +
-    `<div><dt>Alojamientos asignados</dt><dd id="mobileUserProperties">${ids.length ? 'Cargando alojamientos…' : 'Sin asignaciones específicas'}</dd></div>`;
+    `<div><dt>Alojamientos del usuario</dt><dd id="mobileUserProperties">${properties.names.length ? properties.names.map(name => '<span class="user-property-name">' + escapeHtml(name) + '</span>').join('') : escapeHtml(properties.label)}</dd></div>`;
   qs('#mobileUserActions').innerHTML = userActions(user, {mobile: true});
-  if (!ids.length) return;
-  void Promise.all(ids.map(findProperty)).then(properties => {
-    if (requestId !== propertyRequest || user.id !== mobileUserId) return;
-    const names = properties.map(property => property && canAccessProperty(currentProfile, property) && property.empresa_id === user.empresa_id ? property.nombre : '').filter(Boolean);
-    const missing = ids.length - names.length;
-    qs('#mobileUserProperties').textContent = [names.join(', '), missing ? `${missing} sin nombre disponible` : ''].filter(Boolean).join(' · ');
-  });
 }
 
 function setupMobileUsers() {
@@ -190,7 +203,6 @@ function setupMobileUsers() {
   qs('#mobileUserBack').addEventListener('click', () => detail.close());
   detail.addEventListener('close', () => {
     mobileUserId = null;
-    ++propertyRequest;
     const focus = mobileDetailOrigin?.isConnected ? mobileDetailOrigin : qs('#filtroUsuario');
     mobileDetailOrigin = null;
     focus?.focus({preventScroll: true});
@@ -207,7 +219,7 @@ function renderTable(filtered = users, searching = false) {
       <td data-label="Usuario"><div class="users-identity">${identity(user)}</div></td>
       <td data-label="Rol">${escapeHtml(roleLabel(user.rol))}</td>
       ${owner ? '' : `<td data-label="Ámbito">${escapeHtml(companyLabel(user.empresa_id) || (isPendingCompanyAdmin(user) ? 'Sin asignar' : '—'))}</td>`}
-      <td data-label="Propiedades">${user.propiedad_ids?.length || '—'}</td>
+      <td data-label="Propiedades">${propertyAccessCell(user)}</td>
       <td data-label="Estado y activación"><div class="users-access">${accessBadges(user)}</div></td>
       <td data-label="Acciones"><div class="users-actions">${userActions(user) || '<span class="users-readonly">Solo lectura</span>'}</div></td>
     </tr>
@@ -509,7 +521,7 @@ function renderCompanies() {
   }
 }
 async function loadUsers() {
-  [users, companies] = await Promise.all([listScopedUsers(currentProfile, { includeDeleted: true }),listCompanies(currentProfile)]);
+  [users, companies, scopedProperties] = await Promise.all([listScopedUsers(currentProfile, { includeDeleted: true }),listCompanies(currentProfile),listScopedProperties(currentProfile, {includeInactive: true}).catch(() => null)]);
   renderCompanies();
   updateFilterOptions();
   renderSummary();

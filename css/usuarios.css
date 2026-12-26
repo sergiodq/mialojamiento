@@ -108,8 +108,8 @@ body.users-page .users-list-panel :is(a,button,summary,input,select):focus-visib
   body.users-page.material-app-shell .users-table-wrap .users-table th:first-child { width: auto !important; border-radius: 11px 0 0 0; }
   body.users-page.material-app-shell .users-table-wrap .users-table th:nth-child(2) { width: clamp(112px,9vw,150px) !important; }
   body.users-page.material-app-shell .users-table-wrap .users-table th#userScopeHeader { width: clamp(130px,12vw,240px) !important; }
-  body.users-page.material-app-shell .users-table-wrap .users-table th:nth-last-child(3) { width: 104px !important; text-align: center; }
-  body.users-page.material-app-shell .users-table-wrap .users-table td[data-label="Propiedades"] { text-align: center; }
+  body.users-page.material-app-shell .users-table-wrap .users-table th:nth-last-child(3) { width: clamp(140px, 13vw, 220px) !important; text-align: left; }
+  body.users-page.material-app-shell .users-table-wrap .users-table td[data-label="Propiedades"] { text-align: left; }
   body.users-page.material-app-shell .users-table-wrap .users-table th:nth-last-child(2) { width: 182px !important; }
   body.users-page.material-app-shell .users-table-wrap .users-table th:last-child { width: 144px !important; text-align: right; border-radius: 0 11px 0 0; }
   body.users-page.material-app-shell .users-actions > a.users-edit { min-width: 64px !important; height: 40px !important; min-height: 40px !important; min-block-size: 40px !important; padding-inline: 10px !important; }
@@ -182,3 +182,7 @@ body.users-page #assignCompanyDialog .dp-app-dialog-actions > button { min-heigh
 @media (max-width: 480px) {
   #assignCompanyDialog .dp-app-dialog-actions > button { width: 100% !important; }
 }
+
+.user-property-name { display: block; overflow-wrap: anywhere; }
+.user-property-details summary { cursor: pointer; color: var(--users-muted); }
+.users-mobile-properties { margin-top: -4px; }
