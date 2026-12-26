@@ -126,7 +126,7 @@ function resetForm() {
 }
 
 function startNewUnit() {
-  if (!canManageProperties(currentProfile)) return;
+  if (!canManageProperties(currentProfile,currentProperty)) return;
   resetForm();
   setEditorVisible(true);
   qs('[name="nombre"]')?.focus();
@@ -152,7 +152,7 @@ function renderUnits() {
         ${owner ? '' : `<td data-label="Código"><strong>${escapeHtml(unit.codigo || '—')}</strong></td>`}
         <td data-label="Nombre"><strong>${escapeHtml(unit.nombre || '—')}</strong>
           <small class="mobile-inventory-meta">${escapeHtml([unit.tipo_unidad, unit.capacidad_max ? unit.capacidad_max + (unit.capacidad_max === 1 ? ' persona' : ' personas') : ''].filter(Boolean).join(' · '))}</small>
-          ${!canManageProperties(currentProfile) ? `<details class="mobile-unit-readonly"><summary>Ver detalles</summary><span>Código: ${escapeHtml(unit.codigo || '—')} · Adultos: ${unit.capacidad_adultos || 0} · Niños: ${unit.capacidad_ninos || 0}</span></details>` : ''}</td>
+          ${!canManageProperties(currentProfile,currentProperty) ? `<details class="mobile-unit-readonly"><summary>Ver detalles</summary><span>Código: ${escapeHtml(unit.codigo || '—')} · Adultos: ${unit.capacidad_adultos || 0} · Niños: ${unit.capacidad_ninos || 0}</span></details>` : ''}</td>
         <td data-label="Tipo">${escapeHtml(unit.tipo_unidad || '—')}</td>
         <td data-label="Cap. máx">${unit.capacidad_max || 0}</td>
         <td data-label="Adultos">${unit.capacidad_adultos || 0}</td>
@@ -160,7 +160,7 @@ function renderUnits() {
         <td data-label="Estado">${unit.activa ? '<span class="badge green">Activa</span>' : '<span class="badge orange">Inactiva</span>'}</td>
         <td data-label="Acciones">
           <div class="table-actions unit-row-actions">
-            ${canManageProperties(currentProfile) ? `
+            ${canManageProperties(currentProfile,currentProperty) ? `
               <button type="button" class="btn-secondary btnEditUnit" data-id="${escapeHtml(unit.id)}" aria-label="Editar ${escapeHtml(unit.nombre || unit.codigo || 'habitación')}">Editar</button>
               ${unit.activa
                 ? `<button type="button" class="btnDeleteUnit management-deactivate" data-id="${escapeHtml(unit.id)}" aria-label="Desactivar ${escapeHtml(unit.nombre || unit.codigo || 'habitación')}">Desactivar</button>`
@@ -182,7 +182,7 @@ async function loadUnits() {
 
 async function saveUnit(event) {
   event.preventDefault();
-  if (!canManageProperties(currentProfile)) return;
+  if (!canManageProperties(currentProfile,currentProperty)) return;
   const form = event.currentTarget;
   const feedback = qs('#formFeedback');
   const submit = qs('button[type="submit"]', form);
@@ -244,7 +244,7 @@ async function editUnit(unitId) {
 }
 
 async function deleteUnit(unitId) {
-  if (!canManageProperties(currentProfile)) return;
+  if (!canManageProperties(currentProfile,currentProperty)) return;
   const unit = units.find((item) => item.id === unitId);
   if (!unit || !unit.activa) return;
   if (!await confirmAppAction({title:'Desactivar habitación', message:`¿Desactivar “${unit.nombre || unit.codigo}”? Su historial se conserva.`, confirmLabel:'Desactivar', danger:true})) return;
@@ -259,7 +259,7 @@ async function deleteUnit(unitId) {
 }
 
 async function reactivateUnit(unitId) {
-  if (!canManageProperties(currentProfile)) return;
+  if (!canManageProperties(currentProfile,currentProperty)) return;
   const unit = units.find(item => item.id === unitId);
   if (!unit || unit.activa) return;
   if (!await confirmAppAction({title:'Reactivar habitación', message:`¿Reactivar “${unit.nombre}”? Volverá a estar disponible para nuevas reservas si el alojamiento también está activo.`, confirmLabel:'Reactivar'})) return;
@@ -321,7 +321,7 @@ async function init() {
   }
 
   const editLodging = qs('#editLodgingFromRooms');
-  if (editLodging && canManageProperties(currentProfile)) {
+  if (editLodging && canManageProperties(currentProfile,currentProperty)) {
     editLodging.href = `propiedades.html?editar=${encodeURIComponent(currentProperty.id)}`;
     editLodging.hidden = false;
   }
@@ -352,7 +352,7 @@ async function init() {
     subtitle: owner ? '' : 'Consultá, editá o cambiá el estado de las habitaciones.',
     actionsHtml: `
       <a class="btn-ghost owner-back-link" href="propiedades.html?volver=habitaciones">‹ Alojamientos</a>
-      ${canCreateReservations(currentProfile) ? `<a class="btn-secondary owner-room-booking-link" href="nueva_reserva.html?propiedad=${encodeURIComponent(currentProperty.id)}">${owner ? 'Anotar una reserva acá' : 'Reservar en esta propiedad'}</a>` : ''}
+      ${canCreateReservations(currentProfile) && currentProperty.activo ? `<a class="btn-secondary owner-room-booking-link" href="nueva_reserva.html?propiedad=${encodeURIComponent(currentProperty.id)}">${owner ? 'Anotar una reserva acá' : 'Reservar en esta propiedad'}</a>` : ''}
     `
   });
 
@@ -361,7 +361,7 @@ async function init() {
   bindCommonActions();
   fillTypeOptions();
   resetForm();
-  if (!canManageProperties(currentProfile)) {
+  if (!canManageProperties(currentProfile,currentProperty)) {
     qs('#unidadForm').hidden = true;
     qs('#btnNuevaUnidad')?.setAttribute('hidden','hidden');
   }
