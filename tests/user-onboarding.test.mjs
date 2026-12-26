@@ -67,7 +67,7 @@ async function load({ edit, actorEmpresa = '' } = {}) {
   const page = (await read('js/nuevo-usuario.js'))
     .replace("'./firebase-config.js'", JSON.stringify(sdk))
     .replace("'./app-helpers.js'", JSON.stringify(helpers))
-    .replace("'./auth.js'", JSON.stringify(uri('export const logoutUser=()=>{}; export const sendReset=async email=>{globalThis.__resetMockEmails?.push(email)};')));
+    .replace("'./auth.js'", JSON.stringify(uri('export const logoutUser=()=>{}; export const sendReset=async email=>{globalThis.__resetMockEmails?.push(email)}; export const sendActivationInvitation=async()=>{};')));
   await import(uri(page));
   await ready();
   const field = id => dom.window.document.getElementById(id);

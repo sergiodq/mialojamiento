@@ -45,14 +45,14 @@ async function openPage(htmlName, scriptName, search='', actor=support, {inactiv
   }};
   const sdk=uri(`
     // Unique module boundary per page avoids sharing captured state between sessions: ${pageCounter++}
-    export const auth={currentUser:{uid:globalThis.__rolePage.actor.uid,email:globalThis.__rolePage.actor.email}},authReady=Promise.resolve(),db={};
+    export const auth={currentUser:{uid:globalThis.__rolePage.actor.uid,email:globalThis.__rolePage.actor.email,metadata:{lastSignInTime:new Date().toISOString()},emailVerified:true}},authReady=Promise.resolve(),db={};
     export const collection=(_, ...parts)=>parts.join('/'),doc=collection,query=(p)=>p,where=()=>{},orderBy=()=>{},limit=()=>{};
     export const getDoc=async p=>({id:p.split('/').at(-1),exists:()=>!!globalThis.__rolePage.get(p),data:()=>globalThis.__rolePage.get(p)});
     export const getDocs=async p=>({metadata:{fromCache:globalThis.__rolePage.cachedPaths.includes(p)},docs:(await globalThis.__rolePage.list(p)).map(d=>({id:d.id,data:()=>d}))});
     export const updateDoc=async (p,data)=>globalThis.__rolePage.writes.push({path:p,data});
     export const setDoc=()=>{},addDoc=()=>{},deleteDoc=()=>{},serverTimestamp=()=>null,writeBatch=()=>({set(){},delete(){},commit:async()=>{globalThis.__rolePage.batchCommits++;}}),runTransaction=()=>{},onAuthStateChanged=()=>{},signOut=async()=>{};
   `);
-  const helpers=uri((await readFile(new URL('../js/app-helpers.js',import.meta.url),'utf8')).replace("'./firebase-config.js'",JSON.stringify(sdk)));
+  const helpers=uri((await readFile(new URL('../js/app-helpers.js',import.meta.url),'utf8')).replace("'./firebase-config.js'",JSON.stringify(sdk)).replace("'./session-policy.js'",JSON.stringify(new URL("../js/session-policy.js",import.meta.url).href)));
   const source=(await readFile(new URL(`../js/${scriptName}`,import.meta.url),'utf8'))
     .replace("'./firebase-config.js'",JSON.stringify(sdk))
     .replace("'./app-helpers.js'",JSON.stringify(helpers))

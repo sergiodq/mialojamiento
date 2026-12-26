@@ -1,5 +1,6 @@
 import {
   auth,
+  authReady,
   db,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -46,6 +47,9 @@ function userFacingAuthError(error, fallback = 'No pudimos completar la operaci�
     case 'deadline-exceeded':
     case 'auth/network-request-failed':
       return 'No pudimos conectarnos. Revisá tu conexión e intentá nuevamente.';
+    case 'auth/expired-action-code':
+    case 'auth/invalid-action-code':
+      return 'El enlace venció o ya fue usado. Solicitá uno nuevo.';
     case 'auth/operation-not-allowed':
       return 'Esta operación no está habilitada. Contactá al administrador.';
     default:
@@ -54,6 +58,7 @@ function userFacingAuthError(error, fallback = 'No pudimos completar la operaci�
 }
 
 export async function loginUser(email, password) {
+  await authReady;
   const normalizedEmail = normalizeEmail(email);
   const credential = await signInWithEmailAndPassword(auth, normalizedEmail, password);
   try {
@@ -97,94 +102,39 @@ export async function loginUser(email, password) {
   }
 }
 
-async function rollbackCreatedAuthUser(credential) {
-  if (!credential?.user) return;
-  try {
-    await deleteUser(credential.user);
-  } catch {
-    try {
-      await signOut(auth);
-    } catch {
-      // no-op
-    }
-  }
+// The invitation proves mailbox ownership before the app binds a UID or sets a password.
+export async function sendActivationInvitation(email) {
+  const { sendSignInLinkToEmail } = await import('./firebase-config.js');
+  await sendSignInLinkToEmail(auth, normalizeEmail(email), {
+    url: new URL('login.html', window.location.href).href,
+    handleCodeInApp: true
+  });
 }
 
-export async function registerPendingUser({ nombre, email, password }) {
+export async function registerPendingUser({ email, password }) {
+  await authReady;
   const normalizedEmail = normalizeEmail(email);
-  let emailIndex = await getEmailIndex(normalizedEmail);
-  let userProfile = emailIndex?.usuario_id ? await getUserById(emailIndex.usuario_id) : null;
-
-  if (userProfile && (!userProfile.activo || userProfile.eliminado)) {
-    throw new Error('Ese usuario está dado de baja. Pedile a un administrador que lo reactive.');
+  const { isSignInWithEmailLink, signInWithEmailLink, updatePassword } = await import('./firebase-config.js');
+  if (!isSignInWithEmailLink(auth, window.location.href)) {
+    await sendActivationInvitation(normalizedEmail);
+    return { verificationPending: true };
   }
-
-  if (userProfile && userProfile.uid && [REGISTRATION_STATES.ACTIVO, REGISTRATION_STATES.REQUIERE_RESET].includes(userProfile.estado_registro)) {
-    throw new Error('Ese correo ya tiene una cuenta. Probá ingresar o recuperar la contraseña.');
-  }
-
-  let credential;
+  const credential = await signInWithEmailLink(auth, normalizedEmail, window.location.href);
   try {
-    credential = await createUserWithEmailAndPassword(auth, normalizedEmail, password);
-  } catch (error) {
-    if (error?.code === 'auth/email-already-in-use') {
-      const existingUser = userProfile || await findUserCandidateByEmail(normalizedEmail);
-      if (existingUser?.activo && !existingUser.eliminado && existingUser.uid) {
-        throw new Error('Ese correo ya tiene una cuenta. Entrá por “Ingresar” o usá “Olvidé mi clave”.');
-      }
-      throw new Error('Ya existe una cuenta con este correo. Probá ingresar o recuperar la contraseña.');
+    if (!credential.user.emailVerified) throw new Error('No pudimos verificar tu correo.');
+    await credential.user.getIdToken(true);
+    const candidate = await findUserCandidateByEmail(normalizedEmail, { preferPending: true });
+    if (!candidate?.activo || candidate.eliminado || candidate.uid ||
+        candidate.estado_registro !== REGISTRATION_STATES.PENDIENTE_AUTH) {
+      throw new Error('Esta invitación no corresponde a un acceso pendiente. Contactá al administrador o recuperá tu contraseña.');
     }
-    throw error;
-  }
-
-  try {
-    if (!userProfile) {
-      userProfile = await findUserCandidateByEmail(normalizedEmail, { preferPending: true });
-    }
-
-    if (!userProfile) {
-      await rollbackCreatedAuthUser(credential);
-      throw new Error('No encontramos un usuario habilitado con ese correo. Contactá al administrador.');
-    }
-
-    if (!userProfile.activo || userProfile.eliminado) {
-      await rollbackCreatedAuthUser(credential);
-      throw new Error('Tu usuario está dado de baja. Contactá al administrador.');
-    }
-
-    if (userProfile.uid && userProfile.uid !== credential.user.uid) {
-      await rollbackCreatedAuthUser(credential);
-      throw new Error('Ese correo ya está vinculado a otra cuenta. Probá ingresar o recuperar la contraseña.');
-    }
-
-    await updateDoc(doc(db, 'usuarios', userProfile.id), {
-      nombre: nombre?.trim() || userProfile.nombre,
-      email: normalizedEmail,
-      email_normalizado: normalizedEmail,
-      uid: credential.user.uid,
-      estado_registro: REGISTRATION_STATES.ACTIVO,
-      activo: true,
-      eliminado: false,
-      updated_at: serverTimestamp(),
-      actualizado_por: credential.user.uid
-    });
-
-    await upsertUserSupportDocs(userProfile.id, {
-      ...userProfile,
-      nombre: nombre?.trim() || userProfile.nombre,
-      email: normalizedEmail,
-      email_normalizado: normalizedEmail,
-      uid: credential.user.uid,
-      activo: true,
-      eliminado: false,
-      estado_registro: REGISTRATION_STATES.ACTIVO,
-      propiedad_id: userProfile.propiedad_id || '',
-      propiedad_ids: userProfile.propiedad_ids || []
-    }, { previousEmail: userProfile.email || normalizedEmail });
-
+    await updatePassword(credential.user, password);
+    const profile = await getCurrentProfileWithRetry({ attempts:4, delayMs:220 });
+    if (!profile) throw new Error('No pudimos vincular tu acceso. Contactá al administrador.');
+    window.history.replaceState(null, '', 'login.html');
     return credential;
   } catch (error) {
-    await rollbackCreatedAuthUser(credential);
+    await signOut(auth).catch(() => {});
     throw error;
   }
 }
@@ -197,6 +147,8 @@ export async function sendReset(email) {
 
 export async function logoutUser() {
   clearCachedChromeProfile();
+  const { clearSessionPolicy } = await import('./session-policy.js');
+  clearSessionPolicy();
   await signOut(auth);
   window.location.href = 'login.html';
 }
@@ -237,6 +189,7 @@ function activateTab(mode) {
 function readQueryMode() {
   const params = new URLSearchParams(window.location.search);
   const mode = params.get('mode');
+  if (params.has('oobCode') && mode === 'signIn') return 'register';
   if (['login', 'register', 'reset'].includes(mode)) return mode;
   return 'login';
 }
@@ -249,6 +202,8 @@ function renderServerMessage() {
 
   if (error === 'sin-perfil') {
     setFeedback(box, 'No pudimos acceder a tu cuenta. Contactá al administrador.', 'error');
+  } else if (error === 'sesion-vencida') {
+    setFeedback(box, 'Tu sesión finalizó por seguridad. Volvé a ingresar.', 'warning');
   } else {
     box.innerHTML = '';
   }
@@ -281,6 +236,19 @@ export function initLoginPage() {
 
   const loginForm = qs('#loginForm');
   const registerForm = qs('#registerForm');
+  const inviteCompletion = new URLSearchParams(window.location.search).has('oobCode');
+  if (registerForm && !inviteCompletion) {
+    for (const input of registerForm.querySelectorAll('[name="register_nombre"],[name="register_password"],[name="register_password_confirm"]')) {
+      input.disabled = true;
+      input.closest('.field').hidden = true;
+    }
+    registerForm.querySelector('button[type="submit"]').textContent = 'Solicitar enlace de activación';
+  }
+  if (registerForm && inviteCompletion) {
+    const name = registerForm.querySelector('[name="register_nombre"]');
+    name.disabled = true;
+    name.closest('.field').hidden = true;
+  }
   const resetForm = qs('#resetForm');
 
   loginForm?.addEventListener('submit', async (event) => {
@@ -317,10 +285,15 @@ export function initLoginPage() {
     const submit = qs('button[type="submit"]', registerForm);
 
     try {
-      if (password.length < 6) throw new Error('La contraseña debe tener al menos 6 caracteres.');
-      if (password !== confirm) throw new Error('Las contraseñas no coinciden.');
+      if (inviteCompletion && password.length < 6) throw new Error('La contraseña debe tener al menos 6 caracteres.');
+      if (inviteCompletion && password !== confirm) throw new Error('Las contraseñas no coinciden.');
       setButtonLoading(submit, true, 'Registrando...');
-      await registerPendingUser({ nombre, email, password });
+      const result = await registerPendingUser({ nombre, email, password });
+      if (result.verificationPending) {
+        activateTab('login');
+        setFeedback(qs('#loginFeedback'), 'Si tu administrador habilitó el acceso, abrí el enlace del correo para elegir una contraseña.', 'success');
+        return;
+      }
       showToast('Tu cuenta ya está activa.', 'success', 'Registro completo');
       window.location.href = 'dashboard.html';
     } catch (error) {

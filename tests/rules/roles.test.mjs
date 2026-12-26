@@ -20,7 +20,7 @@ const reservation = (empresa_id = 'a', propiedad_id = 'pa') => ({
   fecha_inicio:'2026-11-22',fecha_fin:'2026-11-23',estado:'confirmada',huespedes:1,total:100,
   observaciones:'',capacidad_unidad:2
 });
-const dbFor = uid => env.authenticatedContext(uid,{email:`${uid}@example.com`}).firestore();
+const dbFor = uid => env.authenticatedContext(uid,{email:`${uid}@example.com`,email_verified:true,auth_time:Math.floor(Date.now()/1000)}).firestore();
 before(async () => {
   if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error('Ejecutar con npm run test:rules; nunca usar producción.');
   const [host,port] = process.env.FIRESTORE_EMULATOR_HOST.split(':');
@@ -37,6 +37,7 @@ beforeEach(async () => {
     await setDoc(doc(db,'propiedades','pa'),property('a'));
     await setDoc(doc(db,'propiedades','pb'),property('b'));
     await setDoc(doc(db,'propiedades','pa','unidades','u1'),{codigo:'101',nombre:'101',capacidad_max:2,capacidad_adultos:2,capacidad_ninos:0,activa:true});
+    await setDoc(doc(db,'propiedades','pb','unidades','u1'),{codigo:'101',nombre:'101',capacidad_max:2,capacidad_adultos:2,capacidad_ninos:0,activa:true});
     await setDoc(doc(db,'reservas','ra'),reservation());
     await setDoc(doc(db,'reservas','rb'),reservation('b','pb'));
     await setDoc(doc(db,'reserva_ocupacion','pa__u1__2026-11-22'),{reserva_id:'ra',propiedad_id:'pa',unidad_key:'u1',fecha:'2026-11-22',estado:'confirmada'});
@@ -205,7 +206,7 @@ test('real discovery and repair preserve legacy property assignment without requ
   const helpers=await realHelpers(db,'legacy');
   const candidate=await helpers.findUserCandidateByEmail('legacy@example.com');
   if(candidate?.id !== 'legacy-id') throw new Error('El invitado debe descubrir su perfil sin conocer el ID.');
-  const resolved=await helpers.resolveProfileFromAuthenticatedUser({uid:'legacy',email:'legacy@example.com'});
+  const resolved=await helpers.resolveProfileFromAuthenticatedUser({uid:'legacy',email:'legacy@example.com',emailVerified:true});
   if(resolved?.id !== 'legacy-id') throw new Error('El invitado legacy debe activar su perfil.');
   const p=(await getDoc(doc(db,'usuarios','legacy-id'))).data();
   if(p.uid !== 'legacy' || p.propiedad_id !== 'pa' || p.propiedad_ids !== undefined) throw new Error('La reparación no debe reescribir asignaciones.');
@@ -347,4 +348,34 @@ test('pending administrator cannot access any company until superadmin atomicall
   await assertFails(getDoc(doc(pendingDb,'propiedades','pb')));
   await assertSucceeds(getDoc(doc(pendingDb,'reservas','ra')));
   await assertFails(getDoc(doc(pendingDb,'reservas','rb')));
+});
+
+test('a pending email must be verified before binding, and an expired auth session cannot access business data',async()=>{
+  const pending=profile('unverified','admin','a',{uid:'',estado_registro:'pendiente_auth'});
+  await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),'usuarios','not-yet-verified'),pending));
+  const unverified=env.authenticatedContext('unverified',{email:pending.email,email_verified:false,auth_time:Math.floor(Date.now()/1000)}).firestore();
+  await assertFails(getDoc(doc(unverified,'usuarios','not-yet-verified')));
+  await assertFails(updateDoc(doc(unverified,'usuarios','not-yet-verified'),{uid:'unverified',estado_registro:'activo'}));
+  const expired=env.authenticatedContext('root',{email:'root@example.com',email_verified:true,auth_time:Math.floor(Date.now()/1000)-28801}).firestore();
+  await assertFails(getDoc(doc(expired,'propiedades','pa')));
+});
+test('new bookings reject a stale room capacity and disabled inventory',async()=>{
+  const db=dbFor('admin');
+  await assertFails(setDoc(doc(db,'reservas','overcapacity'),{...reservation(),huespedes:3}));
+  await env.withSecurityRulesDisabled(ctx=>updateDoc(doc(ctx.firestore(),'propiedades','pa'),{activo:false}));
+  await assertFails(setDoc(doc(db,'reservas','disabled'),reservation()));
+});
+
+test('company and first administrator are atomic; only superadmin can suspend company',async()=>{
+  const root=dbFor('root');
+  const helpers=await realHelpers(root,'company-root');
+  const pending=profile('first-client','admin','placeholder',{uid:'',estado_registro:'pendiente_auth',creado_por:'root'});
+  const id=await helpers.createUserWithSupportDocs(pending,{nombre:'Hotel QA',telefono:''});
+  const data=(await getDoc(doc(root,'usuarios',id))).data();
+  const co=doc(root,'empresas',data.empresa_id);
+  assert.equal((await getDoc(co)).data().nombre,'Hotel QA');
+  assert.equal((await getDoc(doc(root,'email_index',pending.email))).data().empresa_id,data.empresa_id);
+  await assert.rejects(helpers.createUserWithSupportDocs({...pending,email:'other@example.com',email_normalizado:'other@example.com'},{nombre:' hotel QA ',telefono:''}),/Ya existe/);
+  await assertFails(updateDoc(doc(dbFor('admin'),'empresas',data.empresa_id),{activo:false}));
+  await assertSucceeds(updateDoc(co,{activo:false}));
 });

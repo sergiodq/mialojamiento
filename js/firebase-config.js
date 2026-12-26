@@ -2,10 +2,14 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import {
   getAuth,
   setPersistence,
-  browserLocalPersistence,
+  browserSessionPersistence,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   sendPasswordResetEmail,
+  sendSignInLinkToEmail,
+  isSignInWithEmailLink,
+  signInWithEmailLink,
+  updatePassword,
   signOut,
   onAuthStateChanged,
   deleteUser
@@ -61,9 +65,11 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
-const authReady = setPersistence(auth, browserLocalPersistence)
-  .catch((error) => {
-    console.error("No pude aplicar persistencia local de sesión:", error);
+const authReady = setPersistence(auth, browserSessionPersistence)
+  .catch(async (error) => {
+    console.error("No pude aplicar persistencia temporal de sesión:", error);
+    await signOut(auth).catch(() => {});
+    throw error;
   })
   .then(
     () =>
@@ -101,6 +107,10 @@ export {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   sendPasswordResetEmail,
+  sendSignInLinkToEmail,
+  isSignInWithEmailLink,
+  signInWithEmailLink,
+  updatePassword,
   signOut,
   onAuthStateChanged,
   deleteUser

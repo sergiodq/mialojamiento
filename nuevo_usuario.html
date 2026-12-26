@@ -36,7 +36,9 @@
 
           <aside id="userActivation" class="callout" aria-labelledby="userActivationTitle" hidden>
             <strong id="userActivationTitle">Pendiente de activar la cuenta</strong>
-            <p>Compartí el <a id="userActivationLink" href="login.html?mode=register">enlace para activar la cuenta</a>. La persona tiene que elegir “Activar cuenta”, ingresar el correo <strong id="userActivationEmail"></strong> y definir su contraseña.</p>
+            <p>Enviá una invitación a <strong id="userActivationEmail"></strong>. La persona abrirá el enlace recibido y elegirá su contraseña. También puede <a id="userActivationLink" href="login.html?mode=register">solicitar otro enlace</a>.</p>
+            <button type="button" id="sendActivationInvitation" class="btn" hidden>Enviar invitación</button>
+            <p id="activationFeedback" role="status" aria-live="polite"></p>
             <button type="button" id="userActivationCopy" class="btn-ghost" hidden>Copiar enlace de activación</button>
           </aside>
 
@@ -71,8 +73,10 @@
               <select id="empresaChoice" aria-describedby="empresaHint"></select>
               <small id="empresaHint">Elegí la empresa a la que pertenece esta persona.</small>
               <div id="newCompanyField" class="field" hidden>
-                <label for="newCompanyId">Identificador de la nueva empresa</label>
-                <input id="newCompanyId" type="text" placeholder="ej. hotel-del-lago" maxlength="100">
+                <label for="newCompanyId">Nombre de la nueva empresa</label>
+                <input id="newCompanyId" type="text" placeholder="Ej. Hotel del Lago" maxlength="100">
+                <label for="newCompanyPhone">Teléfono de la empresa (opcional)</label>
+                <input id="newCompanyPhone" type="tel" maxlength="80" autocomplete="tel">
               </div>
             </div>
             <input id="empresa_id" name="empresa_id" type="hidden">

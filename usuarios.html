@@ -32,6 +32,12 @@
           <div class="users-stat users-stat-enabled"><span>Habilitados</span><strong id="usersEnabled">0</strong></div>
           <div class="users-stat users-stat-pending"><span>Por activar</span><strong id="usersPending">0</strong></div>
         </section>
+        <details id="companyManagement" class="section card pad" hidden>
+          <summary>Empresas</summary>
+          <p class="muted">Gestioná las empresas registradas y sus accesos. Las empresas anteriores conservan su identificación actual.</p>
+          <div id="companyList" class="company-list"></div>
+          <p id="companyFeedback" role="status" aria-live="polite"></p>
+        </details>
         <section class="section card pad users-list-panel" aria-label="Gestión de usuarios">
           <div class="users-toolbar">
             <div class="users-search">
