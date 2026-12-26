@@ -164,7 +164,21 @@ service cloud.firestore {
     function readProperty(data, id) {
       return globalRead() || (isAdmin() && sameCompany(data.empresa_id)) || (assigned(id) && sameCompany(data.empresa_id));
     }
-    function manageProperty(id) { return isAdmin() && sameCompany(propertyData(id).empresa_id); }
+    function propertyState(data) { return data.get('estado_administrativo','normal'); }
+    function manageProperty(id) { return isAdmin() && sameCompany(propertyData(id).empresa_id) && propertyState(propertyData(id)) == 'normal'; }
+    function administrativePropertyTransition() {
+      let before = propertyState(resource.data);
+      let after = propertyState(request.resource.data);
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado_administrativo','estado_administrativo_por','estado_administrativo_fecha']) &&
+        request.resource.data.estado_administrativo_por == request.auth.uid &&
+        request.resource.data.estado_administrativo_fecha == request.time &&
+        ((isSuper() && ((before == 'normal' && after == 'suspendido') ||
+          (before == 'suspendido' && after == 'normal') ||
+          (before in ['normal','suspendido'] && after == 'archivado') ||
+          (before == 'archivado' && after == 'retirado'))) ||
+         (isAdmin() && sameCompany(resource.data.empresa_id) && before == 'normal' &&
+          resource.data.activo == false && after == 'archivado'));
+    }
     function readReservation(data) {
       return globalRead() || (isAdmin() && sameCompany(data.empresa_id)) ||
         (assigned(data.propiedad_id) && sameCompany(data.empresa_id));
@@ -190,7 +204,7 @@ service cloud.firestore {
     function validInventory(data) {
       let property = propertyData(data.propiedad_id);
       let unitId = data.get('unidad_id','');
-      return property.activo == true && property.empresa_id == data.empresa_id &&
+      return property.activo == true && propertyState(property) == 'normal' && companyEnabled(data.empresa_id) && property.empresa_id == data.empresa_id &&
         (unitId == '' ? !registeredCompany(data.empresa_id) :
           unitId == data.unidad_key &&
           get(/databases/$(database)/documents/propiedades/$(data.propiedad_id)/unidades/$(unitId)).data.activa == true &&
@@ -317,10 +331,12 @@ service cloud.firestore {
 
     match /propiedades/{propertyId} {
       allow get, list: if signedIn() && readProperty(resource.data,propertyId);
-      allow create: if validProperty(request.resource.data) && (isAdmin() && sameCompany(request.resource.data.empresa_id));
+      allow create: if validProperty(request.resource.data) && isAdmin() && sameCompany(request.resource.data.empresa_id) &&
+        !request.resource.data.keys().hasAny(['estado_administrativo','estado_administrativo_por','estado_administrativo_fecha']);
       allow update: if validProperty(request.resource.data) && request.resource.data.empresa_id == resource.data.empresa_id && (
-        (isAdmin() && sameCompany(resource.data.empresa_id) && sameCompany(request.resource.data.empresa_id)) ||
-        supportUpdate(['telefono','email_contacto','observaciones_internas']));
+        (isAdmin() && sameCompany(resource.data.empresa_id) && propertyState(resource.data) == 'normal' &&
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['estado_administrativo','estado_administrativo_por','estado_administrativo_fecha'])) ||
+        administrativePropertyTransition());
       allow delete: if false;
       match /unidades/{unitId} {
         allow get, list: if signedIn() && readProperty(propertyData(propertyId),propertyId);
