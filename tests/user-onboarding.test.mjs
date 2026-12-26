@@ -88,30 +88,25 @@ async function load({ edit, actorEmpresa = '' } = {}) {
   return {field,change, choices, selectProp, submit, writes, close};
 }
 
-test('superadmin starts without an assigned role and sees only active company properties', async () => {
-  const app = await load();
+test('superadmin can only create a new company or a global user',async()=>{
+  const app=await load();
   try {
-    assert.equal(app.field('rol').value, '');
-    assert.equal(app.field('rol').required, true);
-    app.change('rol','recepcion');
-    assert.deepEqual(app.choices(), []);
-    app.change('empresaChoice','empresa-a');
-    assert.deepEqual(app.choices(), ['p-a']);
-    app.selectProp('p-a');
-    app.change('empresaChoice','empresa-b');
-    assert.deepEqual(app.choices(), ['p-b']);
-    assert.equal(app.field('propiedad_ids').selectedOptions.length, 0);
-    app.change('empresaChoice','empresa-c');
-    assert.deepEqual(app.choices(), []);
-    assert.match(app.field('propiedadesSelectedHint').textContent,/No hay alojamientos activos/);
+    assert.equal(app.field('rol').value,'');
+    assert.equal([...app.field('rol').options].some(o=>o.value==='recepcion'),false);
+    app.change('rol','admin');
+    assert.equal(app.field('empresaChoice').value,'__nueva_empresa__');
+    assert.ok(app.field('empresaChoice').disabled);
+    assert.deepEqual([...app.field('empresaChoice').options].map(o=>o.value),['','__nueva_empresa__']);
+    app.field('empresaChoice').value='empresa-a';
+    await app.submit();
+    assert.equal(app.writes.length,0);
+    assert.match(app.field('formFeedback').textContent,/nueva empresa/);
   } finally { app.close(); }
 });
-
 test('recepción confirmation checks latest property company before creating the user', async () => {
-  const app = await load();
+  const app = await load({actorEmpresa:'empresa-a'});
   try {
     app.change('rol','recepcion');
-    app.change('empresaChoice','empresa-a');
     app.selectProp('p-a');
     globalThis.__onboarding.props = props.map(p => p.id === 'p-a' ? {...p,empresa_id:'empresa-b'} : p);
     await app.submit();
@@ -146,5 +141,8 @@ test('a pending account keeps its activation instructions and working link on re
     assert.equal(app.field('userActivationLink').getAttribute('href'), 'login.html?mode=register');
     assert.deepEqual(app.choices(), ['p-a']);
     assert.equal(app.field('propiedad_ids').value, 'p-a');
+    assert.ok(app.field('rol').disabled);
+    assert.ok(app.field('empresaChoice').disabled);
+    assert.ok(app.field('propiedadIdsChips').querySelector('input').disabled);
   } finally { app.close(); }
 });
