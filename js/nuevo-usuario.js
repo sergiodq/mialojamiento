@@ -125,13 +125,13 @@ function updateRoleUI({ selectedCompany, selectedProperties = getCheckedProperty
     [ROLES.RECEPCION]: 'Gestiona las reservas de los alojamientos que le asignés.'
   };
   qs('#roleScopeHint').textContent = roleDescriptions[role] || 'Elegí qué podrá hacer esta persona.';
+  const locked = isGlobalManager && Boolean(existingUser);
   qs('#propiedadesAsignadasWrap').hidden = !isReception;
   qs('#empresaField').hidden = !isGlobalManager || !isLocal;
 
-  const previous = selectedCompany ?? company.value;
   const choices = [
-    ...companyIds.map(id => [id, companyLabel(id)]),
-    ...(role === ROLES.ADMIN ? [[newCompanyChoice, 'Nueva empresa…']] : []),
+    ...(locked && existingUser.empresa_id ? [[existingUser.empresa_id, companyLabel(existingUser.empresa_id)]] : []),
+    ...(!locked && role === ROLES.ADMIN ? [[newCompanyChoice, 'Nueva empresa…']] : []),
   ];
   const optionValues = ['', ...choices.map(([id]) => id)];
   if (company.options.length !== optionValues.length ||
@@ -139,9 +139,10 @@ function updateRoleUI({ selectedCompany, selectedProperties = getCheckedProperty
     company.innerHTML = '<option value="">Elegí una empresa</option>' + choices
       .map(([id, label]) => `<option value="${escapeHtml(id)}">${escapeHtml(label)}</option>`).join('');
   }
-  company.value = optionValues.includes(previous) ? previous : '';
+  company.value = locked ? existingUser.empresa_id : role === ROLES.ADMIN && isGlobalManager ? newCompanyChoice : '';
   company.required = isGlobalManager && isLocal;
-  company.disabled = !company.required;
+  company.disabled = !company.required || locked || (role === ROLES.ADMIN && isGlobalManager);
+  qs('#empresaHint').textContent = locked ? 'La empresa está vinculada y no puede cambiarse.' : 'Cada cliente comienza con una empresa nueva e independiente.';
 
   const addingCompany = company.required && company.value === newCompanyChoice;
   qs('#newCompanyField').hidden = !addingCompany;
@@ -160,12 +161,13 @@ function updateRoleUI({ selectedCompany, selectedProperties = getCheckedProperty
   qs('[name="propiedad_ids"]').innerHTML = availableProperties.map(property =>
     `<option value="${escapeHtml(property.id)}">${escapeHtml(property.nombre)}</option>`).join('');
   renderPropertyCheckboxes(selectedProperties);
+  if (locked) qs('#propiedadIdsChips').querySelectorAll('input').forEach(input => input.disabled = true);
 }
 
 function populateRoleOptions() {
   const select = qs('[name="rol"]');
   const options = isSuperadmin(currentProfile)
-    ? [[ROLES.RECEPCION, 'Recepción'], [ROLES.ADMIN, 'Administrador'], [ROLES.SOPORTE, 'Soporte'], [ROLES.SUPERADMIN, 'Superadmin']]
+    ? [[ROLES.ADMIN, 'Administrador de nueva empresa'], [ROLES.SOPORTE, 'Soporte'], [ROLES.SUPERADMIN, 'Superadmin']]
     : [[ROLES.RECEPCION, 'Recepción'], [ROLES.ADMIN, 'Administrador']];
   select.innerHTML = '<option value="">Elegí un rol</option>' + options
     .map(([value, label]) => `<option value="${value}">${label}</option>`).join('');
@@ -203,14 +205,16 @@ function fillForm() {
   qs('[name="nombre"]').value = existingUser.nombre || '';
   qs('[name="email"]').value = existingUser.email || '';
   const roleSelect = qs('[name="rol"]');
+  if (![...roleSelect.options].some(option=>option.value===existingUser.rol)) roleSelect.add(new window.Option('Recepción', existingUser.rol));
   roleSelect.value = existingUser.rol || ROLES.RECEPCION;
   roleSelect.dispatchEvent(new window.Event('input', { bubbles: true }));
-  const ownSuperadmin = existingUser.rol === ROLES.SUPERADMIN;
+  const ownSuperadmin = existingUser.rol === ROLES.SUPERADMIN || (isSuperadmin(currentProfile) && ['admin','recepcion'].includes(existingUser.rol));
   qs('[name="rol"]').disabled = Boolean(ownSuperadmin);
   qs('#roleLockHint').hidden = !ownSuperadmin;
+  if (ownSuperadmin && existingUser.rol !== ROLES.SUPERADMIN) qs('#roleLockHint').textContent = 'El rol y los alojamientos los gestiona su empresa.';
   const emailInput = qs('[name="email"]');
   const lockHint = qs('#emailLockHint');
-  if (existingUser.uid && emailInput) {
+  if ((existingUser.uid || (isSuperadmin(currentProfile) && ['admin','recepcion'].includes(existingUser.rol))) && emailInput) {
     emailInput.readOnly = true;
     lockHint.hidden = false;
   }
@@ -240,11 +244,19 @@ async function saveUser(event) {
       throw new Error('Ingresá un nombre de empresa nuevo o seleccioná la empresa existente.');
     }
     if (!role) throw new Error('Elegí un rol para el usuario.');
+    if (isSuperadmin(currentProfile) && !existingUser && ['admin','recepcion'].includes(role) && !company) {
+      throw new Error('Solo podés crear el primer administrador junto con una nueva empresa.');
+    }
     const payload = buildUserPayloadFromForm(form, currentProfile, existingUser);
     if ([ROLES.ADMIN, ROLES.RECEPCION].includes(role)) {
       // The helper preserves old company values for legacy callers; this form
       // validates the explicit, current selection instead.
       payload.empresa_id = qs('[name="empresa_id"]', form).value;
+    }
+    if (isSuperadmin(currentProfile) && existingUser) {
+      if (payload.empresa_id !== existingUser.empresa_id) throw new Error('No se puede trasladar un usuario entre empresas.');
+      payload.propiedad_ids = existingUser.propiedad_ids || [];
+      payload.propiedad_id = existingUser.propiedad_id || '';
     }
     if (!payload.nombre) {
       throw new Error('Ingresá el nombre del usuario.');
@@ -255,7 +267,7 @@ async function saveUser(event) {
     if (!payload.empresa_id && ![ROLES.SUPERADMIN, ROLES.SOPORTE].includes(payload.rol)) {
       throw new Error('Definí un ámbito/empresa para el usuario.');
     }
-    if (payload.rol === ROLES.RECEPCION) {
+    if (payload.rol === ROLES.RECEPCION && !(isSuperadmin(currentProfile) && existingUser)) {
       if (!payload.propiedad_ids.length) throw new Error('Asigná al menos un alojamiento para recepción.');
       if (payload.propiedad_ids.length > 20) throw new Error('Podés asignar hasta 20 alojamientos por usuario.');
       const assigned = await Promise.all(payload.propiedad_ids.map(getPropertyById));
@@ -266,7 +278,7 @@ async function saveUser(event) {
     if (!isSuperadmin(currentProfile) && payload.rol === ROLES.SUPERADMIN) {
       throw new Error('Solo un superadmin puede crear otro superadmin.');
     }
-    if (existingUser?.uid && payload.email !== existingUser.email) {
+    if (existingUser && (existingUser.uid || (isSuperadmin(currentProfile) && ['admin','recepcion'].includes(existingUser.rol))) && payload.email !== existingUser.email) {
       throw new Error('No se puede cambiar el email de un usuario que ya tiene Auth vinculado sin backend/Admin SDK.');
     }
 
@@ -296,6 +308,8 @@ async function saveUser(event) {
       }
 
       const sourceUser = reusableUser || null;
+      if ((sourceUser?.empresa_id ?? index?.empresa_id ?? '') !== payload.empresa_id) throw new Error('Ese correo pertenece a otra empresa y no se puede trasladar.');
+      if (isSuperadmin(currentProfile) && ['admin','recepcion'].includes(sourceUser?.rol || index?.rol)) throw new Error('La empresa debe gestionar la reactivación de este usuario.');
       const recoveredUid = sourceUser?.uid || index?.uid || '';
 
       const reactivatedPayload = {
