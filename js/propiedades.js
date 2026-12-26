@@ -15,8 +15,9 @@ import {
   canAccessProperty,
   assertPropertyCanBeDeactivated,
   isSoporte,
-  SUPPORT_FIELDS,
-  buildSupportPatch,
+  propertyStatusLabel,
+  propertyAdministrativeActions,
+  changePropertyAdministrativeState,
   isSuperadmin,
   isAdmin,
   PROPERTY_TYPES,
@@ -110,14 +111,14 @@ function renderTable(filtered = properties) {
         <td data-label="Ciudad">${escapeHtml(property.ciudad || '—')}</td>
         ${owner ? '' : `<td data-label="Ámbito">${escapeHtml(property.empresa_id || '—')}</td>`}
         <td data-label="Horarios">${escapeHtml(property.check_in || '—')} / ${escapeHtml(property.check_out || '—')}</td>
-        <td data-label="Estado">${property.activo ? '<span class="badge green">Activa</span>' : '<span class="badge orange">Inactiva</span>'}</td>
+        <td data-label="Estado">${propertyBadge(property)}</td>
         <td data-label="Acciones">
           <div class="table-actions">
             ${owner ? `<a class="btn-secondary" href="unidades.html?propiedad=${encodeURIComponent(property.id)}">Ver habitaciones</a>` : ''}
-            <button type="button" class="btn-secondary btnEditProperty" data-id="${escapeHtml(property.id)}">${isSoporte(currentProfile) ? 'Ver / contacto' : 'Editar'}</button>
+            <button type="button" class="btn-secondary btnEditProperty" data-id="${escapeHtml(property.id)}">${canManageProperties(currentProfile,property) ? 'Editar' : 'Ver datos'}</button>
             ${owner ? '' : `<a class="btn-ghost" href="unidades.html?propiedad=${encodeURIComponent(property.id)}">Habitaciones</a>`}
-            ${canManageProperties(currentProfile) ? `<details class="owner-row-more inventory-row-more"><summary>Más opciones</summary>
-              <button type="button" class="btnPropertyState ${property.activo ? 'management-deactivate' : 'management-reactivate'}" data-id="${escapeHtml(property.id)}">${property.activo ? 'Desactivar' : 'Reactivar'}</button></details>` : ''}
+            ${(canManageProperties(currentProfile,property) || propertyAdministrativeActions(currentProfile,property).length) ? `<details class="owner-row-more inventory-row-more"><summary>Más opciones</summary>
+              ${canManageProperties(currentProfile,property) ? `<button type="button" class="btnPropertyState ${property.activo ? 'management-deactivate' : 'management-reactivate'}" data-id="${escapeHtml(property.id)}">${property.activo ? 'Desactivar' : 'Reactivar'}</button>` : ''}${administrativeButtons(property)}</details>` : ''}
           </div>
         </td>
       </tr>
@@ -129,7 +130,7 @@ function renderMobileProperties(filtered, searching) {
   const list = qs('#mobilePropertyList');
   if (!list) return;
   const editable = canManageProperties(currentProfile);
-  const action = isSoporte(currentProfile) ? 'Ver datos y contacto' : 'Editar alojamiento';
+  
   list.innerHTML = filtered.map(property => {
     const name = property.nombre || 'Alojamiento';
     const label = [property.ciudad, property.tipo].filter(Boolean).join(' · ');
@@ -138,7 +139,7 @@ function renderMobileProperties(filtered, searching) {
       <a class="compact-property-link" href="unidades.html?propiedad=${encodeURIComponent(property.id)}" aria-label="${escapeHtml(['Ver habitaciones de ' + name, label, property.activo ? '' : 'Inactiva'].filter(Boolean).join(' · '))}">
         <span class="compact-property-text"><strong>${escapeHtml(name)}</strong>
           ${label ? `<small>${escapeHtml(label)}</small>` : ''}
-          ${property.activo ? '' : '<span class="badge orange">Inactiva</span>'}</span>
+          ${property.activo ? '' : propertyBadge(property)}</span>
         <span aria-hidden="true" class="compact-property-arrow">›</span>
       </a>
       ${typeof qs('#propertyOptionsSheet')?.showModal === 'function'
@@ -146,8 +147,8 @@ function renderMobileProperties(filtered, searching) {
         : `<details class="compact-property-options" name="lodging-actions">
         <summary aria-label="${escapeHtml('Opciones de ' + name)}"><span aria-hidden="true">⋮</span></summary>
         <div class="compact-property-menu">
-          <button type="button" class="btn-secondary btnEditProperty" data-id="${id}">${action}</button>
-          ${editable ? `<button type="button" class="btnPropertyState ${property.activo ? 'management-deactivate' : 'management-reactivate'}" data-id="${id}">${property.activo ? 'Desactivar' : 'Reactivar'}</button>` : ''}
+          <button type="button" class="btn-secondary btnEditProperty" data-id="${id}">${canManageProperties(currentProfile,property) ? 'Editar alojamiento' : 'Ver datos'}</button>
+          ${canManageProperties(currentProfile,property) ? `<button type="button" class="btnPropertyState ${property.activo ? 'management-deactivate' : 'management-reactivate'}" data-id="${id}">${property.activo ? 'Desactivar' : 'Reactivar'}</button>` : ''}${administrativeButtons(property)}
         </div>
       </details>`}
     </li>`;
@@ -168,6 +169,31 @@ function setupSuperProperties() {
   qs('#filtroPropiedad').placeholder = 'Nombre, ciudad o código';
 }
 
+const administrativeLabels = {suspendido:'Suspender alojamiento',normal:'Levantar suspensión',archivado:'Archivar alojamiento',retirado:'Retirar definitivamente'};
+function propertyBadge(property) {
+  return `<span class="badge ${property.activo ? 'green' : 'orange'}">${escapeHtml(propertyStatusLabel(property))}</span>`;
+}
+function administrativeButtons(property, sheet = false) {
+  return propertyAdministrativeActions(currentProfile,property).map(next => `<button type="button" class="btnPropertyAdministrative ${sheet ? 'property-sheet-action' : 'btn-ghost'}${next === 'normal' ? '' : ' is-destructive'}" data-id="${escapeHtml(property.id)}" data-next="${next}">${administrativeLabels[next]}</button>`).join('');
+}
+async function setAdministrativeState(id,next) {
+  const property=properties.find(item=>item.id===id);
+  if (!property || !propertyAdministrativeActions(currentProfile,property).includes(next)) return;
+  const messages={
+    suspendido:'Se impedirán nuevas reservas y cambios de inventario. El estado operativo anterior y las reservas existentes se conservan.',
+    normal:'Se levantará la suspensión. Solo quedará operativo si antes estaba activo.',
+    archivado:'El alojamiento quedará fuera de operación de forma permanente. Se conservarán sus datos e historial.',
+    retirado:'El alojamiento quedará retirado definitivamente del listado habitual. No se borrarán físicamente las reservas ni los datos vinculados.'
+  };
+  if (!await confirmAppAction({title:administrativeLabels[next],message:property.nombre+' · '+messages[next],confirmLabel:administrativeLabels[next],danger:next!=='normal'})) return;
+  try {
+    await changePropertyAdministrativeState(currentProfile,property,next);
+    qs('#verInactivas').checked=true;
+    await loadProperties();
+    showToast('Estado administrativo actualizado.','success','Hecho');
+  } catch(error) {showToast(error.message || 'No se pudo cambiar el estado.','error','Error');}
+}
+
 function propertyDetails(property) {
   return `<dl class="sa-details">
     <div><dt>Código interno</dt><dd>${escapeHtml(property.codigo || '—')}</dd></div>
@@ -186,7 +212,7 @@ function renderSuperProperties(filtered, searching) {
     return `<li class="sa-property">
       <div class="sa-heading">
         <strong>${name}</strong>
-        <span class="sa-state${property.activo ? ' is-active' : ''}">${property.activo ? 'Activa' : 'Inactiva'}</span>
+        <span class="sa-state${property.activo ? ' is-active' : ''}">${escapeHtml(propertyStatusLabel(property))}</span>
       </div>
       ${location ? `<div class="sa-location">${escapeHtml(location)}</div>` : ''}
       <div class="sa-times">
@@ -200,7 +226,7 @@ function renderSuperProperties(filtered, searching) {
         ${hasDialog
           ? `<button type="button" data-property-options="${id}" aria-haspopup="dialog" aria-controls="propertyOptionsSheet" aria-label="Opciones de ${name}">${dots}</button>`
           : `<details class="sa-fallback"><summary aria-label="Opciones de ${name}">${dots}</summary>
-              <div>${propertyDetails(property)}</div>
+              <div>${propertyDetails(property)}${administrativeButtons(property)}</div>
             </details>`}
       </div>
     </li>`;
@@ -265,13 +291,14 @@ function restorePropertyList() {
 function fillForm() {
   const form = qs('#propiedadForm');
   if (!form) return;
+  if (canManageProperties(currentProfile,editingProperty)) for (const input of form.querySelectorAll('input,select,textarea')) input.disabled=false;
 
   qs('[name="nombre"]', form).value = editingProperty?.nombre || '';
   qs('[name="codigo"]', form).value = editingProperty?.codigo || generateInternalCode('PRO');
   const typeSelect = qs('[name="tipo"]', form);
   typeSelect.value = editingProperty?.tipo || '';
   typeSelect.dispatchEvent(new window.Event('input', { bubbles: true }));
-  propertyLocation.setValues(editingProperty || {}, {readonly:isSoporte(currentProfile)});
+  propertyLocation.setValues(editingProperty || {}, {readonly:!canManageProperties(currentProfile,editingProperty)});
   qs('[name="direccion"]', form).value = editingProperty?.direccion || '';
   qs('[name="descripcion"]', form).value = editingProperty?.descripcion || '';
   qs('[name="check_in"]', form).value = editingProperty?.check_in || '14:00';
@@ -307,14 +334,13 @@ function fillForm() {
   const submit = qs('#propiedadForm button[type="submit"]');
   if (submit) submit.textContent = editingProperty ? 'Guardar cambios' : 'Crear alojamiento';
 
-  if (isSoporte(currentProfile)) {
-    for (const input of form.querySelectorAll('input,select,textarea')) {
-      input.disabled = !SUPPORT_FIELDS.propiedades.includes(input.name) || !editingProperty;
-    }
-    const submit = qs('button[type="submit"]', form);
-    if (submit) submit.disabled = !editingProperty;
-    if (title) title.textContent = editingProperty ? 'Contacto y notas del alojamiento' : 'Seleccioná un alojamiento';
-    if (submit) submit.textContent = 'Guardar contacto y notas';
+  const readOnly = !canManageProperties(currentProfile,editingProperty);
+  if (readOnly) {
+    for (const input of form.querySelectorAll('input,select,textarea')) input.disabled = true;
+    if (submit) {submit.disabled=true; submit.hidden=true;}
+    if (title) title.textContent = 'Datos del alojamiento · Solo lectura';
+  } else {
+    if (submit) {submit.disabled=false; submit.hidden=false;}
   }
 }
 
@@ -367,9 +393,8 @@ async function startNewProperty() {
 }
 
 async function setPropertyActiveState(propertyId) {
-  if (!canManageProperties(currentProfile)) return;
   const property = properties.find(item => item.id === propertyId);
-  if (!property) return;
+  if (!property || !canManageProperties(currentProfile,property)) return;
   const activate = !property.activo;
   const message = activate
     ? `¿Reactivar "${property.nombre}"? Volverá a aparecer entre los alojamientos activos.`
@@ -413,16 +438,7 @@ async function saveProperty(event) {
   let newOwnerProperty = null;
 
   try {
-    if (isSoporte(currentProfile)) {
-      if (!editingProperty) throw new Error('Soporte no puede crear propiedades.');
-      const changes = Object.fromEntries(SUPPORT_FIELDS.propiedades.map(key => [key, qs(`[name="${key}"]`, form)?.value.trim() || '']));
-      await updateDoc(doc(db, 'propiedades', editingProperty.id), buildSupportPatch(currentProfile, 'propiedades', changes));
-      showToast('Contacto y notas actualizados.', 'success', 'Hecho');
-      draftGuard?.clear();
-      await loadProperties();
-      resetForm();
-      return;
-    }
+    if (!canManageProperties(currentProfile,editingProperty)) throw new Error('Solo lectura.');
     setButtonLoading(submit, true, editingProperty ? 'Guardando...' : 'Creando...');
     propertyLocation.validate(editingProperty);
     const payload = buildPropertyPayloadFromForm(form, currentProfile, editingProperty);
@@ -468,7 +484,7 @@ async function saveProperty(event) {
     setFeedback(feedback, error.message || 'No se pudo guardar la propiedad.', 'error');
   } finally {
     setButtonLoading(submit, false);
-    if (isSoporte(currentProfile) && !editingProperty && submit) submit.disabled = true;
+    if (!canManageProperties(currentProfile,editingProperty) && submit) submit.disabled = true;
   }
 }
 
@@ -481,7 +497,7 @@ async function editProperty(propertyId) {
   editingProperty = target;
   fillForm();
   setEditorVisible(true);
-  await draftGuard?.open('edit:' + target.id);
+  if (canManageProperties(currentProfile,target)) await draftGuard?.open('edit:' + target.id);
   qs('[name="nombre"]')?.focus();
   return true;
 }
@@ -496,6 +512,8 @@ async function openPropertyEditor(id) {
 
 function bindListActions(container) {
   container?.addEventListener('click', async (event) => {
+    const adminBtn=event.target.closest('.btnPropertyAdministrative');
+    if (adminBtn) {await setAdministrativeState(adminBtn.dataset.id,adminBtn.dataset.next);return;}
     const editBtn = event.target.closest('.btnEditProperty');
     if (editBtn) {
       const disclosure = editBtn.closest('.compact-property-options');
@@ -548,12 +566,13 @@ function bindPropertyOptionsSheet() {
     trigger = opener;
     qs('#propertyOptionsTitle').textContent = property.nombre || 'Alojamiento';
     const id = escapeHtml(property.id);
-    const editLabel = isSoporte(currentProfile) ? 'Ver datos y contacto' : 'Editar datos';
+    const editLabel = canManageProperties(currentProfile,property) ? 'Editar datos' : 'Ver datos';
     qs('#propertyOptionsActions').innerHTML = `
       ${superadmin ? propertyDetails(property)
         : `<button type="button" class="btnEditProperty property-sheet-action" data-id="${id}">${editLabel}</button>`}
-      ${canManageProperties(currentProfile)
+      ${canManageProperties(currentProfile,property)
         ? `<button type="button" class="btnPropertyState property-sheet-action${property.activo ? ' is-destructive' : ''}" data-id="${id}">${property.activo ? 'Desactivar alojamiento' : 'Reactivar alojamiento'}</button>` : ''}
+      ${administrativeButtons(property,true)}
     `;
     dialog.showModal();
     qs('#propertyOptionsClose').focus();
@@ -566,8 +585,10 @@ function bindPropertyOptionsSheet() {
     if (event.target === dialog) { closeSheet(); return; }
     const edit = event.target.closest('.btnEditProperty');
     const state = event.target.closest('.btnPropertyState');
-    if (!edit && !state) return;
+    const administrative=event.target.closest('.btnPropertyAdministrative');
+    if (!edit && !state && !administrative) return;
     closeSheet();
+    if (administrative) {await setAdministrativeState(administrative.dataset.id,administrative.dataset.next);return;}
     if (edit) {
       await openPropertyEditor(edit.dataset.id);
     } else {
@@ -621,7 +642,7 @@ async function init() {
   }
   renderTopbar({
     title: 'Alojamientos',
-    subtitle: owner || isSuperadmin(currentProfile) ? '' : 'Elegí un alojamiento para editar sus datos, habitaciones o estado.',
+    subtitle: owner || isSuperadmin(currentProfile) ? '' : 'Consultá los datos y habitaciones de los alojamientos.',
     actionsHtml: `<a class="btn-ghost inventory-home-link ${owner ? 'owner-back-link' : ''}" href="dashboard.html">‹ Inicio</a>${canManageProperties(currentProfile) ? '<button id="mobileNewProperty" type="button" class="btn" aria-label="Nuevo alojamiento">+ Nuevo</button>' : ''}`
   });
 
@@ -639,7 +660,7 @@ async function init() {
     keyPrefix: 'dp:property-draft:v1:' + identity + ':' + String(currentProfile.empresa_id || 'global'),
     storage: window.sessionStorage,
     confirmAsync: askPropertyDraft,
-    beforeRestore: values => propertyLocation.setValues(values, {readonly:isSoporte(currentProfile)}),
+    beforeRestore: values => propertyLocation.setValues(values, {readonly:!canManageProperties(currentProfile,editingProperty)}),
     onRestore: () => {
       toggleReceptionHours();
       showToast('Recuperamos lo que habías cargado. Recordá guardar el alojamiento.', 'success', 'Borrador recuperado');

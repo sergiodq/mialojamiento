@@ -429,7 +429,9 @@ export function normalizePropertyDoc(raw = {}, id = '') {
     codigo_postal: raw.codigo_postal || '',
     direccion: raw.direccion || '',
     descripcion: raw.descripcion || '',
-    activo: raw.activo !== false,
+    activo_operativo: raw.activo !== false,
+    estado_administrativo: raw.estado_administrativo || 'normal',
+    activo: raw.activo !== false && (!raw.estado_administrativo || raw.estado_administrativo === 'normal'),
     empresa_id: raw.empresa_id || '',
     check_in: raw.check_in || '14:00',
     check_out: raw.check_out || '10:00',
@@ -537,7 +539,7 @@ export function canReadProperties(profile) {
 
 export const SUPPORT_FIELDS = Object.freeze({
   reservas: Object.freeze(['observaciones']),
-  propiedades: Object.freeze(['telefono', 'email_contacto', 'observaciones_internas'])
+  propiedades: Object.freeze([])
 });
 
 export function buildSupportPatch(actor, collectionName, changes) {
@@ -557,8 +559,37 @@ export function canManageUsers(profile) {
   return isSuperadmin(profile) || isAdmin(profile);
 }
 
-export function canManageProperties(profile) {
-  return isAdmin(profile);
+export function canManageProperties(profile, property = null) {
+  return isAdmin(profile) && (!property || (profile.empresa_id === property.empresa_id &&
+    (!property.estado_administrativo || property.estado_administrativo === 'normal')));
+}
+
+export function propertyStatusLabel(property) {
+  return ({suspendido:'Suspendido',archivado:'Archivado',retirado:'Retirado definitivamente'})[property.estado_administrativo] ||
+    (property.empresa_suspendida ? 'Empresa suspendida' : property.activo ? 'Activa' : 'Inactiva');
+}
+
+export function propertyAdministrativeActions(profile, property) {
+  if (!profile || !property) return [];
+  const state = property.estado_administrativo || 'normal';
+  if (isSuperadmin(profile)) return ({
+    normal:['suspendido','archivado'], suspendido:['normal','archivado'], archivado:['retirado']
+  })[state] || [];
+  if (canManageProperties(profile, property) && !property.activo) return ['archivado'];
+  return [];
+}
+
+export async function changePropertyAdministrativeState(profile, property, next) {
+  if (!profile?.uid || !propertyAdministrativeActions(profile, property).includes(next)) throw new Error('No tenés permiso para cambiar ese estado.');
+  if (next === 'archivado' || next === 'retirado') {
+    const reservations = await listReservationsForAvailability(profile, property.id, {requireFresh:true});
+    if (reservations.some(item => ACTIVE_RESERVATION_STATUSES.has(item.estado) && (!item.fecha_fin || item.fecha_fin > todayISO()))) {
+      throw new Error('Hay reservas o bloqueos vigentes o futuros. Resolvelos antes de continuar.');
+    }
+  }
+  await updateDoc(doc(db,'propiedades',property.id), {
+    estado_administrativo:next, estado_administrativo_por:profile.uid, estado_administrativo_fecha:serverTimestamp()
+  });
 }
 
 export function canCreateReservations(profile) {
@@ -1469,7 +1500,10 @@ export async function getUserById(userId) {
 export async function getPropertyById(propertyId) {
   if (!propertyId) return null;
   const snap = await getDoc(doc(db, 'propiedades', propertyId));
-  return snap.exists() ? normalizePropertyDoc(snap.data(), snap.id) : null;
+  if (!snap.exists()) return null;
+  const property=normalizePropertyDoc(snap.data(),snap.id);
+  if (!await isCompanyEnabled(property)) {property.empresa_suspendida=true;property.activo=false;}
+  return property;
 }
 
 export async function getUnitById(propertyId, unitId) {
@@ -1503,6 +1537,13 @@ export async function listScopedProperties(profile, { includeInactive = false } 
     items = docs.filter(Boolean);
   }
 
+  if (canReadGlobally(profile) && items.some(item=>/^empresa-[a-f0-9]{64}$/.test(item.empresa_id))) {
+    const companies=await listCompanies(profile);
+    const activeCompanies=new Set(companies.filter(company=>company.activo===true).map(company=>company.id));
+    for (const item of items) if (/^empresa-[a-f0-9]{64}$/.test(item.empresa_id) && !activeCompanies.has(item.empresa_id)) {
+      item.empresa_suspendida=true;item.activo=false;
+    }
+  }
   items.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   return includeInactive ? items : items.filter(item => item.activo);
 }
@@ -1818,12 +1859,18 @@ export async function saveReservationWithLocks(reservationPayload, reservationId
     // Existing stays may still be shortened or edited without adding any nights.
     const preservesRoomAndNights = previous && ACTIVE_RESERVATION_STATUSES.has(previous.estado) &&
       previous.propiedad_id === reservationPayload.propiedad_id && previous.unidad_id === reservationPayload.unidad_id &&
-      previous.fecha_inicio <= reservationPayload.fecha_inicio && previous.fecha_fin >= reservationPayload.fecha_fin;
+      previous.fecha_inicio <= reservationPayload.fecha_inicio && previous.fecha_fin >= reservationPayload.fecha_fin &&
+      reservationPayload.huespedes <= previous.huespedes;
     if (ACTIVE_RESERVATION_STATUSES.has(reservationPayload.estado)) {
       const propertySnap = await transaction.get(doc(db, 'propiedades', reservationPayload.propiedad_id));
       if (!propertySnap.exists() || propertySnap.data().empresa_id !== reservationPayload.empresa_id ||
-          (!preservesRoomAndNights && propertySnap.data().activo !== true)) {
-        throw new Error('El alojamiento quedó inactivo, cambió de empresa o ya no existe.');
+          (!preservesRoomAndNights && (propertySnap.data().activo !== true ||
+            (propertySnap.data().estado_administrativo || 'normal') !== 'normal'))) {
+        throw new Error('El alojamiento quedó inactivo o suspendido, cambió de empresa o ya no existe.');
+      }
+      if (!preservesRoomAndNights && /^empresa-[a-f0-9]{64}$/.test(reservationPayload.empresa_id)) {
+        const companySnap=await transaction.get(doc(db,'empresas',reservationPayload.empresa_id));
+        if (!companySnap.exists() || companySnap.data().activo !== true) throw new Error('La empresa está suspendida.');
       }
     }
     if (reservationPayload.unidad_id && ACTIVE_RESERVATION_STATUSES.has(reservationPayload.estado)) {
@@ -1912,7 +1959,7 @@ export async function deleteReservationWithLocks(reservationId) {
 }
 
 export async function assertPropertyCanBeDeactivated(profile, property) {
-  if (!canManageProperties(profile) || !canAccessProperty(profile, property)) {
+  if (!canManageProperties(profile, property) || !canAccessProperty(profile, property)) {
     throw new Error('No tenés permiso para desactivar este alojamiento.');
   }
   let reservations;

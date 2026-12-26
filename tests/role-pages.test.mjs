@@ -82,7 +82,7 @@ test('support can consult users without any account management actions',async()=
     assert.equal(document.querySelector('#usuariosBody a,#usuariosBody button'),null);
   } finally {dom.window.close();}
 });
-test('support can edit only contact and notes on an existing property',async()=>{
+test('support can consult but never write property data',async()=>{
   const dom=await openPage('propiedades.html','propiedades.js');
   try {
     assert.match(document.querySelector('#propiedadesBody').textContent,/Hotel/);
@@ -92,11 +92,11 @@ test('support can edit only contact and notes on an existing property',async()=>
     await new Promise(resolve=>setTimeout(resolve,10));
     const form=document.querySelector('#propiedadForm');
     assert.equal(form.querySelector('[name=nombre]').disabled,true);
-    assert.equal(form.querySelector('[name=telefono]').disabled,false);
+    assert.equal(form.querySelector('[name=telefono]').disabled,true);
     form.querySelector('[name=telefono]').value='456';
     form.dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}));
     await new Promise(resolve=>setTimeout(resolve,10));
-    assert.deepEqual(globalThis.__rolePage.writes,[{path:'propiedades/pa',data:{telefono:'456',email_contacto:'',observaciones_internas:'',updated_at:null,actualizado_por:'support'}}]);
+    assert.deepEqual(globalThis.__rolePage.writes,[]);
   } finally {dom.window.close();}
 });
 test('support can consult units but cannot create, edit or deactivate them',async()=>{
@@ -1336,5 +1336,33 @@ test('superadmin conserva las tres vistas de Inicio y separa el calendario de Re
         }
       }
     } finally {dom.window.close();}
+  }
+});
+
+test('opciones administrativas por rol y estado en escritorio y móvil',async()=>{
+  for(const mobile of [false,true]) {
+    for(const [role,expected] of [['superadmin',['suspendido','archivado']],['admin',[]],['soporte',[]]]) {
+      const dom=await openPage('propiedades.html','propiedades.js','',{...support,rol:role,empresa_id:role==='admin'?'a':''},{mobile});
+      try {
+        const d=dom.window.document;
+        if(role==='superadmin') d.querySelector('[data-property-options="pa"]').click();
+        const container=role==='superadmin'?d.querySelector('#propertyOptionsSheet'):d.querySelector('#propiedadesBody');
+        assert.deepEqual([...container.querySelectorAll('.btnPropertyAdministrative')].map(x=>x.dataset.next),expected);
+        if(role==='superadmin') assert.equal(container.querySelector('.btnEditProperty'),null);
+      }finally{dom.window.close();}
+    }
+    const dom=await openPage('propiedades.html','propiedades.js','',{...support,rol:'superadmin'},{mobile,extraProperties:[
+      {...property,id:'suspended',estado_administrativo:'suspendido',activo:true},
+      {...property,id:'archived',estado_administrativo:'archivado',activo:true},
+      {...property,id:'retired',estado_administrativo:'retirado',activo:true}
+    ]});
+    try{
+      const d=dom.window.document;d.querySelector('#verInactivas').click();
+      for(const [id,expected] of [['suspended',['normal','archivado']],['archived',['retirado']],['retired',[]]]) {
+        d.querySelector('[data-property-options="'+id+'"]').click();
+        assert.deepEqual([...d.querySelectorAll('#propertyOptionsSheet .btnPropertyAdministrative')].map(x=>x.dataset.next),expected);
+        d.querySelector('#propertyOptionsClose').click();
+      }
+    }finally{dom.window.close();}
   }
 });

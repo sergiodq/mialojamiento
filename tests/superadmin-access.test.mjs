@@ -80,11 +80,16 @@ test('support payloads reject critical and mixed edits rather than dropping them
   assert.deepEqual(helpers.buildSupportPatch(support,'reservas',{observaciones:'Revisado'}),{
     observaciones:'Revisado',updated_at:null,actualizado_por:'support-uid'
   });
-  assert.deepEqual(helpers.buildSupportPatch(support,'propiedades',{telefono:'123',email_contacto:'hotel@example.com',observaciones_internas:'Nota'}),{
-    telefono:'123',email_contacto:'hotel@example.com',observaciones_internas:'Nota',updated_at:null,actualizado_por:'support-uid'
-  });
+  assert.throws(()=>helpers.buildSupportPatch(support,'propiedades',{telefono:'123'}),/permitid/i);
   assert.throws(()=>helpers.buildSupportPatch(support,'reservas',{observaciones:'Nota',total:0}),/permitid/i);
   assert.throws(()=>helpers.buildSupportPatch(support,'usuarios',{nombre:'Otro'}),/permitid/i);
   assert.throws(()=>helpers.buildSupportPatch(reception,'reservas',{observaciones:'Nota'}),/permisos/i);
   assert.throws(()=>helpers.buildSupportPatch(support,'reservas',{observaciones:'x'.repeat(10001)}),/largo/i);
+});
+
+test('normalización conserva el estado operativo de alojamientos suspendidos',()=>{
+  const p=helpers.normalizePropertyDoc({empresa_id:'a',activo:true,estado_administrativo:'suspendido'},'pa');
+  assert.equal(p.activo,false);assert.equal(p.activo_operativo,true);
+  assert.equal(helpers.canManageProperties(admin,p),false);
+  assert.equal(helpers.canManageProperties(admin,{...p,estado_administrativo:'normal',empresa_id:'b'}),false);
 });

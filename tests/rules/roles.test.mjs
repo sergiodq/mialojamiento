@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
 import * as firestore from 'firebase/firestore';
-import { doc, setDoc, updateDoc, getDoc, getDocs, collection, query, where, deleteDoc, writeBatch, setLogLevel } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, getDoc, getDocs, collection, query, where, deleteDoc, writeBatch, setLogLevel, serverTimestamp } from 'firebase/firestore';
 
 // Permission-denied is expected in negative cases; failed assertions still surface.
 setLogLevel('silent');
@@ -54,7 +54,7 @@ test('support can query business data globally but cannot enumerate identity mir
 test('support edits only allowlisted fields, rejecting mixed and destructive writes',async()=>{
   const db=dbFor('support');
   await assertSucceeds(updateDoc(doc(db,'reservas','rb'),{observaciones:'Revisado'}));
-  await assertSucceeds(updateDoc(doc(db,'propiedades','pb'),{telefono:'123',email_contacto:'hotel@example.com',observaciones_internas:'Nota'}));
+  await assertFails(updateDoc(doc(db,'propiedades','pb'),{telefono:'123',email_contacto:'hotel@example.com',observaciones_internas:'Nota'}));
   for (const patch of [{observaciones:'Nota',total:0},{estado:'cancelada'},{empresa_id:'a'},{fecha_fin:'2026-11-24'},{observaciones:123}]) await assertFails(updateDoc(doc(db,'reservas','rb'),patch));
   await assertFails(updateDoc(doc(db,'usuarios','desk'),{nombre:'Otro'}));
   await assertFails(setDoc(doc(db,'reservas','new'),reservation()));
@@ -404,4 +404,51 @@ test('superadmin cannot add accounts to existing tenants, move identities or mut
   await assertSucceeds(setDoc(doc(admin,'usuarios','extra-desk'),profile('extra-desk','recepcion','a')));
   await assertSucceeds(setDoc(doc(admin,'propiedades','extra'),property('a')));
   await assertFails(updateDoc(doc(admin,'usuarios','extra-admin'),{empresa_id:'b'}));
+});
+
+test('suspensión y archivo independientes, sin bypass del administrador ni del superadmin',async()=>{
+  const root=dbFor('root'),admin=dbFor('admin'),desk=dbFor('desk'),support=dbFor('support');
+  const ref=db=>doc(db,'propiedades','pa');
+  const patch=(role,state)=>({estado_administrativo:state,estado_administrativo_por:role,estado_administrativo_fecha:serverTimestamp()});
+  await assertFails(updateDoc(ref(admin),patch('admin','suspendido')));
+  await assertFails(updateDoc(ref(support),patch('support','suspendido')));
+  await assertFails(updateDoc(ref(root),{...patch('root','suspendido'),activo:false}));
+  await assertFails(updateDoc(ref(root),patch('admin','suspendido')));
+  await assertSucceeds(updateDoc(ref(root),patch('root','suspendido')));
+  assert.equal((await getDoc(ref(root))).data().activo,true);
+  await assertFails(updateDoc(ref(admin),{activo:false}));
+  await assertFails(updateDoc(ref(admin),patch('admin','normal')));
+  await assertFails(updateDoc(doc(admin,'propiedades','pa','unidades','u1'),{activa:false}));
+  for(const actor of [root,admin,desk]) await assertFails(setDoc(doc(actor,'reservas','blocked'),reservation()));
+  await assertSucceeds(getDoc(doc(admin,'reservas','ra')));
+  await assertSucceeds(updateDoc(ref(root),patch('root','normal')));
+  assert.equal((await getDoc(ref(root))).data().activo,true);
+  await assertSucceeds(updateDoc(ref(admin),{activo:false}));
+  await assertSucceeds(updateDoc(ref(root),patch('root','suspendido')));
+  await assertSucceeds(updateDoc(ref(root),patch('root','normal')));
+  assert.equal((await getDoc(ref(root))).data().activo,false);
+  await assertSucceeds(updateDoc(ref(admin),patch('admin','archivado')));
+  await assertFails(updateDoc(ref(admin),{activo:true}));
+  await assertFails(updateDoc(ref(root),patch('root','normal')));
+  await assertFails(updateDoc(ref(admin),patch('admin','retirado')));
+  await assertSucceeds(updateDoc(ref(root),patch('root','retirado')));
+  await assertFails(updateDoc(ref(root),patch('root','normal')));
+  await assertFails(deleteDoc(ref(root)));
+  await assertSucceeds(getDoc(doc(root,'reservas','ra')));
+  await assertFails(updateDoc(doc(admin,'propiedades','pb'),patch('admin','archivado')));
+  await assertFails(setDoc(doc(admin,'propiedades','forged'),{...property('a'),estado_administrativo:'normal'}));
+});
+
+test('empresa suspendida impide reservas nuevas incluso al superadmin, sin alterar el estado del alojamiento',async()=>{
+  const id='empresa-'+'a'.repeat(64);
+  await env.withSecurityRulesDisabled(async ctx=>{
+    const db=ctx.firestore();
+    await setDoc(doc(db,'empresas',id),{activo:false,nombre:'Empresa QA'});
+    await updateDoc(doc(db,'propiedades','pa'),{empresa_id:id});
+  });
+  const root=dbFor('root');
+  await assertFails(setDoc(doc(root,'reservas','company-blocked'),reservation(id)));
+  assert.equal((await getDoc(doc(root,'propiedades','pa'))).data().activo,true);
+  await assertSucceeds(updateDoc(doc(root,'empresas',id),{activo:true}));
+  await assertSucceeds(setDoc(doc(root,'reservas','company-enabled'),reservation(id)));
 });

@@ -366,6 +366,43 @@ const scenarios=[
    assert.equal(await page.locator('#empresaChoice').inputValue(),'__nueva_empresa__');
  }],
 
+ ['super-estados-alojamiento','/propiedades.html','[data-property-options="pa"]','superadmin',async page=>{
+   const before=await page.evaluate(()=>localStorage.getItem('qa-db'));
+   const open=async(id,state,title)=>{
+     await page.locator('[data-property-options="'+id+'"]').click();
+     await page.locator('#propertyOptionsSheet .btnPropertyAdministrative[data-next="'+state+'"]').click();
+     await checkSharedDialog(page,title);
+   };
+   const state= id=>page.evaluate(id=>globalThis.qaRead()['propiedades/'+id],id);
+   try {
+     await open('pa','suspendido','Suspender alojamiento');
+     await page.locator('#dpAppDialogCancel').click();
+     assert.equal((await state('pa')).estado_administrativo,undefined);
+     await open('pa','suspendido','Suspender alojamiento');
+     await page.locator('#dpAppDialogConfirm').click();
+     await page.locator('[data-property-options="pa"]').locator('../..').getByText('Suspendido',{exact:true}).waitFor();
+     assert.equal((await state('pa')).activo,true);
+     await open('pa','normal','Levantar suspensión');
+     await page.locator('#dpAppDialogConfirm').click();
+     await page.locator('[data-property-options="pa"]').locator('../..').getByText('Activa',{exact:true}).waitFor();
+     await open('pinactive','suspendido','Suspender alojamiento');
+     await page.locator('#dpAppDialogConfirm').click();
+     await page.locator('[data-property-options="pinactive"]').locator('../..').getByText('Suspendido',{exact:true}).waitFor();
+     await open('pinactive','normal','Levantar suspensión');
+     await page.locator('#dpAppDialogConfirm').click();
+     await page.locator('[data-property-options="pinactive"]').locator('../..').getByText('Inactiva',{exact:true}).waitFor();
+     assert.equal((await state('pinactive')).activo,false);
+     await open('pinactive','archivado','Archivar alojamiento');
+     await page.locator('#dpAppDialogConfirm').click();
+     await page.locator('[data-property-options="pinactive"]').locator('../..').getByText('Archivado',{exact:true}).waitFor();
+     await open('pinactive','retirado','Retirar definitivamente');
+     await page.locator('#dpAppDialogConfirm').click();
+     await page.locator('[data-property-options="pinactive"]').locator('../..').getByText('Retirado definitivamente',{exact:true}).waitFor();
+     await page.locator('[data-property-options="pinactive"]').click();
+     assert.equal(await page.locator('#propertyOptionsSheet .btnPropertyAdministrative').count(),0);
+     await page.locator('#propertyOptionsClose').click();
+   }finally{await page.evaluate(before=>before===null?localStorage.removeItem('qa-db'):localStorage.setItem('qa-db',before),before);}
+ }],
  ['super-alojamientos','/propiedades.html','[data-property-options="pa"]','superadmin'],
  ['super-opciones','/propiedades.html','[data-property-options="pa"]','superadmin',async page=>{
    const trigger=page.locator('[data-property-options="pa"]');
