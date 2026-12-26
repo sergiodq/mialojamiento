@@ -679,8 +679,8 @@ body {
   --dp-overlay-tonal: var(--dp-mat-tonal, #ffdee6);
   --dp-overlay-danger: var(--dp-mat-error, #a62129);
 }
-body:has(#dpAppDialog[open]) { overflow: hidden !important; }
-body #dpAppDialog {
+body:has(#dpAppDialog[open]), body:has(#dpSessionDialog[open]) { overflow: hidden !important; }
+body #dpAppDialog, body #dpSessionDialog {
   position: fixed; inset: 0; margin: auto; padding: 0;
   box-sizing: border-box; width: min(440px,calc(100% - 32px)); max-width: 440px;
   max-height: min(88vh,88dvh); overflow: auto; overscroll-behavior: contain;
@@ -689,28 +689,28 @@ body #dpAppDialog {
   box-shadow: var(--dp-overlay-shadow);
   font: inherit;
 }
-body #dpAppDialog:not([open]), #dpAppDialog [hidden] { display: none !important; }
-#dpAppDialog::backdrop { background: var(--dp-overlay-backdrop); backdrop-filter: blur(3px); }
+body #dpAppDialog:not([open]), body #dpSessionDialog:not([open]), #dpAppDialog [hidden], #dpSessionDialog [hidden] { display: none !important; }
+#dpAppDialog::backdrop, #dpSessionDialog::backdrop { background: var(--dp-overlay-backdrop); backdrop-filter: blur(3px); }
 .dp-app-dialog-content { display: grid; gap: 12px; padding: clamp(20px,4vw,28px); }
 .dp-app-dialog-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 16px; background: var(--dp-overlay-tonal); color: var(--dp-overlay-accent); }
 .dp-app-dialog-icon svg { width: 26px; height: 26px; }
 #dpAppDialog.is-destructive .dp-app-dialog-icon { background: var(--dp-mat-error-fill,#ffeaec); color: var(--dp-overlay-danger); }
-#dpAppDialogTitle { margin: 0; font-size: 1.35rem; font-weight: 800; line-height: 1.25; letter-spacing: -.025em; overflow-wrap: anywhere; color: var(--dp-overlay-ink); }
-#dpAppDialogMessage { margin: 0; font-size: .95rem; color: var(--dp-overlay-muted); line-height: 1.55; overflow-wrap: anywhere; }
+#dpAppDialogTitle, #dpSessionTitle { margin: 0; font-size: 1.35rem; font-weight: 800; line-height: 1.25; letter-spacing: -.025em; overflow-wrap: anywhere; color: var(--dp-overlay-ink); }
+#dpAppDialogMessage, #dpSessionMessage { margin: 0; font-size: .95rem; color: var(--dp-overlay-muted); line-height: 1.55; overflow-wrap: anywhere; }
 .dp-app-dialog-copy { display: grid; gap: 6px; font-size: .85rem; font-weight: 650; color: var(--dp-overlay-muted); min-width: 0; }
 body #dpAppDialogCopy { width: 100%; min-width: 0; box-sizing: border-box; min-height: 48px; border: 1px solid var(--dp-control-border); border-radius: var(--dp-control-radius); padding: 10px 12px; background: var(--dp-overlay-surface); color: var(--dp-overlay-ink); font-size: 16px; }
 .dp-app-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 4px; }
-body #dpAppDialog .dp-dialog-button {
+body #dpAppDialog .dp-dialog-button, body #dpSessionDialog .dp-dialog-button {
   appearance: none; font: inherit; font-weight: 750; font-size: .9rem; line-height: 1.3;
   display: inline-flex; align-items: center; justify-content: center; text-align: center; cursor: pointer;
   min-height: var(--dp-control-size); min-width: 0; max-width: 100%; padding: 9px 17px;
   border: 1px solid transparent; border-radius: var(--dp-control-radius); white-space: normal;
   background: var(--dp-overlay-accent); color: #fff;
 }
-body #dpAppDialog .dp-dialog-cancel { background: var(--dp-overlay-surface); color: var(--dp-overlay-accent); border-color: var(--dp-control-border); }
+body #dpAppDialog .dp-dialog-cancel, body #dpSessionDialog .dp-dialog-cancel { background: var(--dp-overlay-surface); color: var(--dp-overlay-accent); border-color: var(--dp-control-border); }
 body #dpAppDialog.is-destructive .dp-dialog-confirm { background: var(--dp-overlay-danger); color: #fff; }
-body #dpAppDialog .dp-dialog-button:hover { filter: brightness(.96); }
-body #dpAppDialog :is(button,input):focus-visible { outline: 3px solid var(--dp-focus) !important; outline-offset: 2px; }
+body #dpAppDialog .dp-dialog-button:hover, body #dpSessionDialog .dp-dialog-button:hover { filter: brightness(.96); }
+body #dpAppDialog :is(button,input):focus-visible, body #dpSessionDialog :is(button,input):focus-visible { outline: 3px solid var(--dp-focus) !important; outline-offset: 2px; }
 /* Existing overlays retain their responsive layout; share elevation, scrim, and focus tokens. */
 body :is(.m3-drawer-backdrop,.planner-reservation-detail-backdrop) { background: var(--dp-overlay-backdrop); }
 body :is(.m3-select-panel,.m3-datetime-sheet,.planner-reservation-detail-card) { box-shadow: var(--dp-overlay-shadow); }
@@ -726,10 +726,10 @@ body .toast-wrap .toast.error { border-inline-start-color: var(--dp-overlay-dang
 body .toast-wrap .toast.warning { border-inline-start-color: #9a6000; }
 body .toast-wrap .toast-title { font-size: .9rem; font-weight: 750; color: var(--dp-overlay-ink); }
 @media(max-width:599px) {
-  body #dpAppDialog { width: 100%; max-width: 100%; max-height: 88dvh; margin: auto 0 0; border-radius: var(--dp-overlay-radius) var(--dp-overlay-radius) 0 0; padding-bottom: env(safe-area-inset-bottom,0px); }
+  body #dpAppDialog, body #dpSessionDialog { width: 100%; max-width: 100%; max-height: 88dvh; margin: auto 0 0; border-radius: var(--dp-overlay-radius) var(--dp-overlay-radius) 0 0; padding-bottom: env(safe-area-inset-bottom,0px); }
   .dp-app-dialog-content { padding: 22px 18px 18px; }
   .dp-app-dialog-actions { display: flex; flex-direction: column-reverse; gap: 8px; }
-  body #dpAppDialog .dp-dialog-button { width: 100%; }
+  body #dpAppDialog .dp-dialog-button, body #dpSessionDialog .dp-dialog-button { width: 100%; }
 }
 
 /* Companies share the Material 3 surface and controls of the users page. */
@@ -745,7 +745,7 @@ body .toast-wrap .toast-title { font-size: .9rem; font-weight: 750; color: var(-
 .new-client-form #newCompanyField label[for=newCompanyPhone] { grid-area:1/2; }
 .new-client-form #newCompanyPhone { grid-area:2/2; }
 @media(max-width:600px) {
-  .new-client-form #newCompanyField { grid-template-columns:minmax(0,1fr); }
+  .new-client-form #newCompanyField { display:flex; flex-direction:column; align-items:stretch; gap:6px; }
   .new-client-form #newCompanyField :is(label,input) { grid-area:auto; }
 }
 .new-client-form #newCompanyField[hidden] { display:none !important; }

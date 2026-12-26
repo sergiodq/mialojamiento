@@ -136,6 +136,26 @@ const scenarios=[
    await page.locator('#lodging-results li button').first().click();await page.locator('#lodging-detail[open]').waitFor();
  }],
  ['ingreso','/login.html','#login_email','admin'],
+ ['sesion-modal','/dashboard.html#inicio','#ownerArrivals','admin',async page=>{
+   await page.evaluate(async()=>{
+     const {installSessionPolicy,IDLE_MS,WARNING_MS}=await import('/js/session-policy.js');
+     const started=Date.now()-IDLE_MS+WARNING_MS-500;
+     sessionStorage.setItem('dp.session.v1',JSON.stringify({uid:'qa-session',started,activity:started}));
+     installSessionPolicy({user:{uid:'qa-session',metadata:{lastSignInTime:new Date(started).toISOString()}},profile:{},logout:async()=>{},readProfile:async()=>null});
+   });
+   await page.locator('dialog[open] #dpSessionTitle').waitFor();
+ }],
+ ['sesion-aviso','/dashboard.html#inicio','#ownerArrivals','admin',async page=>{
+   await page.evaluate(async()=>{
+     const {installSessionPolicy,IDLE_MS,WARNING_MS}=await import('/js/session-policy.js');
+     const started=Date.now()-IDLE_MS+WARNING_MS-500;
+     sessionStorage.setItem('dp.session.v1',JSON.stringify({uid:'qa-session',started,activity:started}));
+     installSessionPolicy({user:{uid:'qa-session',metadata:{lastSignInTime:new Date(started).toISOString()}},profile:{},logout:async()=>{},readProfile:async()=>null});
+   });
+   await page.locator('dialog[open] #dpSessionTitle').waitFor();
+   await page.getByRole('button',{name:'Seguir conectado'}).click();
+   await page.locator('#dpSessionTitle').waitFor({state:'detached'});
+ }],
  ['cliente-alta','/nuevo_usuario.html?cliente=1','#newCompanyId','superadmin',async page=>{
    await page.locator('#usuarioForm button[type=submit]:not([disabled])').waitFor();
    assert.equal(await page.locator('#rol').inputValue(),'admin');

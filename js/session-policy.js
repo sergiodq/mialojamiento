@@ -52,8 +52,10 @@ export function installSessionPolicy({ user, profile, logout, readProfile, win =
     if (dialog) return;
     dialog = document.createElement('dialog');
     dialog.className = 'dp-app-dialog';
+    dialog.id = 'dpSessionDialog';
     dialog.setAttribute('aria-labelledby','dpSessionTitle');
-    dialog.innerHTML = '<div class="dp-app-dialog-content"><h2 id="dpSessionTitle">Tu sesión está por finalizar</h2><p id="dpSessionMessage"></p><div class="dp-app-dialog-actions"><button type="button" class="dp-dialog-button dp-dialog-cancel">Cerrar sesión</button><button type="button" class="dp-dialog-button dp-dialog-confirm">Seguir conectado</button></div></div>';
+    dialog.setAttribute('aria-describedby','dpSessionMessage');
+    dialog.innerHTML = '<div class="dp-app-dialog-content"><span class="dp-app-dialog-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><h2 id="dpSessionTitle">Tu sesión está por finalizar</h2><p id="dpSessionMessage"></p><div class="dp-app-dialog-actions"><button type="button" class="dp-dialog-button dp-dialog-cancel">Cerrar sesión</button><button type="button" class="dp-dialog-button dp-dialog-confirm">Seguir conectado</button></div></div>';
     dialog.querySelector('.dp-dialog-cancel').addEventListener('click',finish);
     dialog.querySelector('.dp-dialog-confirm').addEventListener('click',() => {
       if (sessionState(data) === 'expired' || Date.now() + WARNING_MS >= data.started + MAX_MS) return finish();
@@ -72,7 +74,7 @@ export function installSessionPolicy({ user, profile, logout, readProfile, win =
         const absolute = data.started + MAX_MS - Date.now() <= WARNING_MS;
         const remain = Math.ceil(Math.min(data.started + MAX_MS, data.activity + IDLE_MS) / 1000 - Date.now()/1000);
         dialog.querySelector('#dpSessionMessage').textContent = absolute
-          ? 'Alcanzaste el límite de sesión. Guardá tus cambios y volvé a ingresar.'
+          ? 'La sesión alcanza su límite de ocho horas. Volvé a ingresar para continuar.'
           : 'Por seguridad, la sesión se cerrará en ' + Math.max(0,remain) + ' segundos.';
         dialog.querySelector('.dp-dialog-confirm').textContent = absolute ? 'Volver a ingresar' : 'Seguir conectado';
       }
