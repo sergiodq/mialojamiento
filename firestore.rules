@@ -37,7 +37,7 @@ service cloud.firestore {
     }
     function roleFor(user) {
       return signedIn() && user.get('uid', '') == request.auth.uid && enabled(user) &&
-        user.get('estado_registro', '') == 'activo' && (!localRole(user.get('rol','')) || user.get('empresa_id','') != '') && companyEnabled(user.get('empresa_id','')) ? user.get('rol','') : '';
+        user.get('estado_registro', '') == 'activo' && companyEnabled(user.get('empresa_id','')) ? user.get('rol','') : '';
     }
     function authorized() { return signedIn() && role() in ['superadmin','soporte','admin','recepcion']; }
     function isSuper() { return signedIn() && role() == 'superadmin'; }
@@ -82,19 +82,23 @@ service cloud.firestore {
         propertyIds(data).size() == 0;
     }
     function createManagedUser(data, userId) {
-      return (isSuper() && ((!localRole(data.rol) && data.empresa_id == '') || bootstrapCompany(data,userId))) ||
-        (isAdmin() && sameCompany(data.empresa_id) && localRole(data.rol));
+      let actor = me();
+      let actorRole = roleFor(actor);
+      return (actorRole == 'superadmin' && ((!localRole(data.rol) && data.empresa_id == '') || bootstrapCompany(data,userId))) ||
+        (actorRole == 'admin' && actor.empresa_id != '' && actor.empresa_id == data.empresa_id && localRole(data.rol));
     }
     function manageUserUpdate(userId) {
       let before = resource.data;
       let after = request.resource.data;
-      return (isSuper() && (
+      let actor = me();
+      let actorRole = roleFor(actor);
+      return (actorRole == 'superadmin' && (
         (before.empresa_id == after.empresa_id &&
           ((!localRole(before.rol) && !localRole(after.rol)) ||
            (before.rol == after.rol && before.uid == after.uid && before.email == after.email && propertyIds(before).toSet() == propertyIds(after).toSet()))) ||
         (pendingCompanyAdmin(before) && bootstrapCompany(after,userId) && after.uid == before.uid &&
           after.estado_registro == before.estado_registro))) ||
-        (isAdmin() && sameCompany(before.empresa_id) && sameCompany(after.empresa_id) &&
+        (actorRole == 'admin' && actor.empresa_id != '' && actor.empresa_id == before.empresa_id && before.empresa_id == after.empresa_id &&
           localRole(before.rol) && localRole(after.rol));
     }
     function stringAt(ids, i) {
