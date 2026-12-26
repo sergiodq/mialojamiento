@@ -195,12 +195,12 @@ function renderSuperProperties(filtered, searching) {
         <span>Salida <b>${escapeHtml(property.check_out || '—')}</b></span>
       </div>
       <div class="sa-actions">
-        <button type="button" class="btnEditProperty" data-id="${id}" aria-label="Editar ${name}">Editar</button>
+        
         <a href="unidades.html?propiedad=${encodeURIComponent(property.id)}" aria-label="Habitaciones de ${name}">Habitaciones</a>
         ${hasDialog
           ? `<button type="button" data-property-options="${id}" aria-haspopup="dialog" aria-controls="propertyOptionsSheet" aria-label="Opciones de ${name}">${dots}</button>`
           : `<details class="sa-fallback"><summary aria-label="Opciones de ${name}">${dots}</summary>
-              <div>${propertyDetails(property)}<button type="button" class="btnPropertyState" data-id="${id}">${property.activo ? 'Desactivar' : 'Reactivar'}</button></div>
+              <div>${propertyDetails(property)}</div>
             </details>`}
       </div>
     </li>`;
