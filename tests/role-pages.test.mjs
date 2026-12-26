@@ -14,7 +14,7 @@ const nextDay = new Date(today.getFullYear(), today.getMonth(), today.getDate()+
 const reservation = {id:'ra',cliente:'Cliente',propiedad_id:'pa',empresa_id:'a',fecha_inicio:isoLocal(today),fecha_fin:isoLocal(nextDay),unidad_id:'u1',estado:'confirmada',huespedes:1,total:100,observaciones:'Nota'};
 
 let pageCounter = 0;
-async function openPage(htmlName, scriptName, search='', actor=support, {inactive=false,mobile=false,emptyInventory=false,emptyReservations=false,missingEmailIndex=false,extraReservations=[],extraProperties=[],extraUnits={},stallFirstPath,plannerTimeout,onTimer,cachedPaths=[],restoreSession={}}={}) {
+async function openPage(htmlName, scriptName, search='', actor=support, {inactive=false,mobile=false,emptyInventory=false,emptyReservations=false,missingEmailIndex=false,extraReservations=[],extraUsers=[],extraProperties=[],extraUnits={},stallFirstPath,plannerTimeout,onTimer,cachedPaths=[],restoreSession={}}={}) {
   const dom = new JSDOM(await readFile(new URL(`../${htmlName}`,import.meta.url),'utf8'),{url:`https://example.test/${htmlName}${search}`});
   Object.assign(globalThis,{window:dom.window,document:dom.window.document,sessionStorage:dom.window.sessionStorage});
   dom.window.scrollTo=()=>{};
@@ -41,7 +41,7 @@ async function openPage(htmlName, scriptName, search='', actor=support, {inactiv
     reads[path] = (reads[path] || 0) + 1;
     if (path === stallFirstPath && reads[path] === 1) return new Promise(resolve => { this.finishStalledRead = resolve; });
     if (emptyInventory && path !== 'usuarios') return [];
-    return {'usuarios':[support],propiedades:[pageProperty,...extraProperties],reservas:emptyReservations ? [] : [reservation,...extraReservations],'propiedades/pa/unidades':[pageUnit],...extraUnits}[path] || [];
+    return {'usuarios':[support,...extraUsers],propiedades:[pageProperty,...extraProperties],reservas:emptyReservations ? [] : [reservation,...extraReservations],'propiedades/pa/unidades':[pageUnit],...extraUnits}[path] || [];
   }};
   const sdk=uri(`
     // Unique module boundary per page avoids sharing captured state between sessions: ${pageCounter++}
@@ -747,6 +747,40 @@ test('owner user list uses concise access columns without company internals', as
     assert.equal(doc.querySelectorAll('table thead th').length,5);
     assert.equal(doc.querySelector('th[hidden]'),null);
     assert.doesNotMatch(rows.textContent,/Ámbito|Cuenta activada/);
+  } finally {dom.window.close();}
+});
+
+test('user lodging list resolves company administrators and assigned reception without leaking foreign properties', async () => {
+  const actor = {...support, rol:'admin', empresa_id:'a'};
+  const users = [
+    {...actor,id:'owner',nombre:'Dueño',propiedad_ids:[]},
+    {...actor,id:'reception',nombre:'Recepción',rol:'recepcion',propiedad_ids:['pa','foreign']},
+    {...actor,id:'empty',nombre:'Sin asignación',rol:'recepcion',propiedad_ids:[]},
+    {...actor,id:'pending',nombre:'Pendiente',empresa_id:'',propiedad_ids:[]}
+  ];
+  const dom = await openPage('usuarios.html','usuarios.js','',actor,{mobile:true,extraUsers:users,extraProperties:[
+    {...property,id:'pb',nombre:'Cabaña Sur',activo:false},
+    {...property,id:'foreign',nombre:'Hotel ajeno',empresa_id:'b'}
+  ]});
+  try {
+    const doc = dom.window.document;
+    const row = name => [...doc.querySelectorAll('#usuariosBody tr')].find(row => row.querySelector('strong')?.textContent === name);
+    const cell = name => row(name).querySelector('[data-label="Propiedades"]');
+    assert.match(cell('Dueño').textContent,/Hotel/);
+    assert.match(cell('Dueño').textContent,/Cabaña Sur \(inactivo\)/);
+    assert.doesNotMatch(cell('Dueño').textContent,/Hotel ajeno/);
+    assert.equal(cell('Dueño').querySelector('img'),null);
+    assert.match(cell('Recepción').textContent,/Hotel/);
+    assert.match(cell('Recepción').textContent,/1 asignación no disponible/);
+    assert.doesNotMatch(cell('Recepción').textContent,/Cabaña Sur|Hotel ajeno/);
+    assert.equal(cell('Sin asignación').textContent,'Sin asignaciones');
+    assert.equal(cell('Pendiente').textContent,'Sin empresa');
+    const mobile = doc.querySelector('[data-user-detail="owner"]');
+    assert.match(mobile.textContent,/2 alojamientos/);
+    mobile.click();
+    assert.match(doc.querySelector('#mobileUserProperties').textContent,/Cabaña Sur/);
+    assert.doesNotMatch(doc.querySelector('#mobileUserProperties').textContent,/Hotel ajeno/);
+    assert.equal(globalThis.__rolePage.writes.length,0);
   } finally {dom.window.close();}
 });
 
