@@ -1295,8 +1295,16 @@ export async function setCompanyEnabled(actor, company, enabled) {
 
 export async function listCompanies(profile) {
   if (!isSuperadmin(profile) && !isSoporte(profile)) return [];
-  const snapshot = await getDocs(collection(db, 'empresas'));
-  return snapshot.docs.map(item => ({ id: item.id, ...item.data() }));
+  try {
+    const snapshot = await getDocs(collection(db, 'empresas'));
+    return snapshot.docs.map(item => ({ id: item.id, ...item.data() }));
+  } catch (error) {
+    // Allow existing user management to remain available during a staged rules deployment.
+    // Never grant access or silently fall back to creating a company without rules.
+    if (error?.code !== 'permission-denied') throw error;
+    console.warn('[MiAlojamiento] No se pudo consultar empresas; revisá las reglas de Firebase.');
+    return Object.assign([], { unavailable: true });
+  }
 }
 
 export async function createUserWithSupportDocs(payload, company = null) {
