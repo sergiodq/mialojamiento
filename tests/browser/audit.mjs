@@ -35,6 +35,46 @@ const helper=(await readFile(resolve(root,'js/app-helpers.js'),'utf8'))
   .replace('export async function requireAuth(', 'async function requireAuthProduction(') +
   '\nexport async function requireAuth({roles,pageKey}={}) { const actor=globalThis.qaActor; if(roles && !roles.includes(actor.rol)){ location.replace("login.html"); return null; } if (document.querySelector("#sidebar")) renderSidebar(actor,pageKey); return actor; }';
 const lodging=[{osm_type:'way',osm_id:900001,place_id:900001,lat:'-31.4254',lon:'-64.4936',category:'tourism',type:'hotel',name:'Posada del Valle y Centro de Convenciones',display_name:'Posada del Valle, Avenida Libertad, Villa Carlos Paz, Córdoba, Argentina',address:{road:'Avenida Libertad',house_number:'125',city:'Villa Carlos Paz',state:'Córdoba'},extratags:{website:'https://example.invalid/alojamiento',phone:'+543510000000'}}];
+async function homeCalendarNavigation(page) {
+   const tabs=page.locator('#dashboardViews');
+   const booking=page.locator('#bookingViews');
+   const nav=await page.locator('.m3-bottom-nav').isVisible() ? page.locator('.m3-bottom-nav') : page.locator('#sidebar');
+   const home=nav.getByRole('link',{name:'Inicio',exact:true});
+   const reservations=nav.getByRole('link',{name:'Reservas',exact:true});
+   const select=async(label,hash,section)=>{
+     await tabs.getByRole('link',{name:label,exact:true}).click();
+     await page.locator(section).waitFor();
+     assert.equal(new URL(page.url()).hash,hash);
+     assert.equal(await home.getAttribute('aria-current'),'page');
+     assert.equal(await tabs.getByRole('link',{name:label,exact:true}).getAttribute('aria-current'),'page');
+     for(const name of ['Resumen','Calendario','Actividad']) assert.equal(await tabs.getByRole('link',{name,exact:true}).isVisible(),true);
+     assert.equal(await booking.isVisible(),false);
+     if (page.viewportSize().width < 840) {
+       const rows=await tabs.locator('a:not([hidden])').evaluateAll(links=>new Set(links.map(a=>Math.round(a.getBoundingClientRect().top))).size);
+       assert.equal(rows,1,'Las tres vistas comparten una fila en mobile');
+     }
+   };
+   await select('Calendario','#calendario','#dashboardCalendarContent');
+   await select('Actividad','#actividad','#superadminSummarySection');
+   await page.goBack();
+   await page.locator('#dashboardCalendarContent').waitFor();
+   assert.equal(await home.getAttribute('aria-current'),'page');
+   await page.goForward();
+   await page.locator('#superadminSummarySection').waitFor();
+   await select('Resumen','#inicio','#dashboardOverview');
+   await reservations.click();
+   await page.locator('#bookingList').waitFor();
+   await booking.getByRole('link',{name:'Calendario',exact:true}).click();
+   await page.locator('#dashboardCalendarContent').waitFor();
+   assert.equal(new URL(page.url()).hash,'#reservas-calendario');
+   assert.equal(await reservations.getAttribute('aria-current'),'page');
+   assert.equal(await tabs.isVisible(),false);
+   await booking.getByRole('link',{name:'Listado',exact:true}).click();
+   await page.locator('#bookingList').waitFor();
+   await home.click();
+   await page.locator('#dashboardOverview').waitFor();
+   assert.equal(await tabs.isVisible(),true);
+}
 async function mobileDashboardNavigation(page, owner) {
    const menu = page.locator('.m3-bottom-nav');
    if (!(await menu.isVisible())) return;
@@ -195,6 +235,7 @@ const scenarios=[
  ['activacion','/login.html?mode=register','#register_email','admin'],
  ['recuperar','/login.html?mode=reset','#reset_email','admin'],
  ['menu-propietario','/dashboard.html#inicio','#ownerArrivals','admin',page=>mobileDashboardNavigation(page,true)],
+ ['inicio-calendario-navegacion','/dashboard.html#inicio','#dashboardProperties .property-summary-card','superadmin',homeCalendarNavigation],
  ['menu-superadmin','/dashboard.html#inicio','#dashboardProperties .property-summary-card','superadmin',page=>mobileDashboardNavigation(page,false)],
  ['inicio','/dashboard.html#inicio','#ownerArrivals','admin'],
  ['inicio-detalle','/dashboard.html#inicio','#ownerArrivals','admin',async page=>{

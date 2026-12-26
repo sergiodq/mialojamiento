@@ -1308,3 +1308,33 @@ test('Alojamientos de superadmin concentra los datos técnicos en opciones y man
     assert.match(q('#mobilePropertyList').textContent,/No hay alojamientos/);
   }finally{dom.window.close();}
 });
+
+test('superadmin conserva las tres vistas de Inicio y separa el calendario de Reservas', async()=>{
+  for (const mobile of [false,true]) {
+    const dom=await openPage('dashboard.html','dashboard.js','#inicio',{...support,rol:'superadmin'},{mobile});
+    try {
+      const q=selector=>dom.window.document.querySelector(selector);
+      for (const [hash,section,tab,view] of [
+        ['#calendario','dashboardCalendarContent','dashboard','calendario'],
+        ['#actividad','superadminSummarySection','dashboard','actividad'],
+        ['#inicio','dashboardOverview','dashboard','inicio'],
+        ['#reservas','bookingList','reservas',null],
+        ['#reservas-calendario','dashboardCalendarContent','reservas',null],
+        ['#calendario','dashboardCalendarContent','dashboard','calendario']
+      ]) {
+        dom.window.location.hash=hash;
+        dom.window.dispatchEvent(new dom.window.HashChangeEvent('hashchange'));
+        assert.equal(q('#'+section).hidden,false);
+        assert.equal(q('#dashboardViews').hidden,!view);
+        assert.equal(q('#bookingViews').hidden,Boolean(view));
+        assert.equal(q('#sidebar [data-nav-key="'+tab+'"]').getAttribute('aria-current'),'page');
+        if (view) {
+          assert.equal(q('#dashboardViews [aria-current="page"]').dataset.dashboardView,view);
+          assert.equal(q('#dashboardViews').querySelectorAll('a:not([hidden])').length,3);
+        } else {
+          assert.equal(q('#bookingViews [aria-current="page"]').hash,hash);
+        }
+      }
+    } finally {dom.window.close();}
+  }
+});

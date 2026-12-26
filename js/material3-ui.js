@@ -25,14 +25,16 @@ function normalizeLabel(label = '') {
   return String(label).trim().toLowerCase();
 }
 
-export function isMobileNavItemActive(item, currentHref = '', currentHash = '') {
+export function isMobileNavItemActive(item, currentHref = '', currentHash = '', { owner = false, standaloneCalendar = false } = {}) {
   const target = normalizeHref(item?.href || '');
   const current = normalizeHref(currentHref || '');
   if (item?.label === 'Reservas' && current === 'nueva_reserva.html') return true;
   if (item?.label === 'Usuarios' && current === 'nuevo_usuario.html') return true;
   if (item?.label === 'Alojamientos' && current === 'unidades.html') return true;
   if (target !== current) return false;
-  const isCalendar = ['#planningBoard', '#calendario', '#reservas'].includes(currentHash);
+  const homeCalendar = ['#planningBoard', '#calendario'].includes(currentHash);
+  const isCalendar = ['#reservas', '#reservas-calendario'].includes(currentHash) ||
+    (homeCalendar && (owner || standaloneCalendar));
   if (['Calendario', 'Reservas'].includes(item?.label)) return isCalendar;
   if (item?.label === 'Inicio' && current === 'dashboard.html') return !isCalendar;
   return true;
@@ -271,7 +273,7 @@ function renderAdaptiveChrome(session) {
   };
   const resize = () => {if (win.innerWidth >= 1200) close(false);};
   const refresh = () => nav.querySelectorAll('a').forEach(a => {
-    const active = isMobileNavItemActive({label:a.dataset.m3Label,href:a.getAttribute('href')},model.currentHref,win.location.hash);
+    const active = isMobileNavItemActive({label:a.dataset.m3Label,href:a.getAttribute('href')},model.currentHref,win.location.hash,{owner:doc.body.classList.contains('owner-app'),standaloneCalendar:model.primary.some(item=>item.label==='Calendario')});
     a.classList.toggle('is-active',active);
     if (active) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');
   });
