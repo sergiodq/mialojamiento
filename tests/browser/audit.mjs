@@ -49,6 +49,10 @@ async function homeCalendarNavigation(page) {
      assert.equal(await tabs.getByRole('link',{name:label,exact:true}).getAttribute('aria-current'),'page');
      for(const name of ['Resumen','Calendario','Actividad']) assert.equal(await tabs.getByRole('link',{name,exact:true}).isVisible(),true);
      assert.equal(await booking.isVisible(),false);
+     if (page.viewportSize().width < 840) {
+       const rows=await tabs.locator('a:not([hidden])').evaluateAll(links=>new Set(links.map(a=>Math.round(a.getBoundingClientRect().top))).size);
+       assert.equal(rows,1,'Las tres vistas comparten una fila en mobile');
+     }
    };
    await select('Calendario','#calendario','#dashboardCalendarContent');
    await select('Actividad','#actividad','#superadminSummarySection');
