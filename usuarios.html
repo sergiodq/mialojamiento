@@ -91,16 +91,17 @@
 
   <dialog id="assignCompanyDialog" class="dp-app-dialog" aria-labelledby="assignCompanyTitle" aria-describedby="assignCompanyDescription">
     <form id="assignCompanyForm" class="dp-app-dialog-content">
-      <h2 id="assignCompanyTitle">Asignar empresa y habilitar</h2>
+      <h2 id="assignCompanyTitle">Crear empresa y habilitar</h2>
       <p id="assignCompanyDescription"></p>
       <fieldset class="assign-company-fieldset">
-        <legend>Empresa existente</legend>
-        <div id="assignCompanyOptions" class="assign-company-options"></div>
+        <legend>Nueva empresa</legend>
+        <div class="field"><label for="assignCompanyName">Nombre de la empresa</label><input id="assignCompanyName" required maxlength="100" autocomplete="organization"></div>
+        <div class="field"><label for="assignCompanyPhone">Teléfono (opcional)</label><input id="assignCompanyPhone" type="tel" maxlength="80" autocomplete="tel"></div>
       </fieldset>
       <p id="assignCompanyFeedback" role="status" aria-live="polite"></p>
       <div class="dp-app-dialog-actions">
         <button type="button" id="assignCompanyCancel" class="btn-ghost" autofocus>Cancelar</button>
-        <button type="submit" id="assignCompanySubmit" class="btn" disabled>Asignar y habilitar</button>
+        <button type="submit" id="assignCompanySubmit" class="btn" disabled>Crear y habilitar</button>
       </div>
     </form>
   </dialog>
