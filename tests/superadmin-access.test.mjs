@@ -13,8 +13,8 @@ const owner = {id:'owner',uid:'owner-uid',rol:'superadmin',empresa_id:'a'};
 const admin = {id:'admin',uid:'admin-uid',rol:'admin',empresa_id:'a'};
 const reception = {id:'reception',uid:'reception-uid',rol:'recepcion',empresa_id:'a',propiedad_ids:['pa']};
 
-test('superadmin can open property and unit management and sees its navigation link',()=>{
-  assert.equal(helpers.canManageProperties(owner),true);
+test('superadmin can consult property and units and sees its navigation link',()=>{
+  assert.equal(helpers.canManageProperties(owner),false);
   assert.ok(helpers.getNavItems(owner).some(x=>x.href==='propiedades.html'));
   assert.equal(helpers.canAccessProperty(owner,{id:'pb',empresa_id:'b'}),true);
 });
@@ -42,8 +42,9 @@ test('superadmin cannot demote its own profile',()=>{
 test('superadmin can edit itself without changing role',()=>{
   assert.equal(build(owner,owner,'superadmin').rol,'superadmin');
 });
-test('superadmin can adjust another user role',()=>{
-  assert.equal(build(owner,admin,'recepcion').rol,'recepcion');
+test('superadmin cannot adjust a company user role',()=>{
+  assert.throws(()=>build(owner,admin,'recepcion'),/rol local/i);
+  assert.equal(build(admin,admin,'recepcion').rol,'recepcion');
 });
 test('admin cannot promote itself or another user to superadmin',()=>{
   assert.throws(()=>build(admin,admin,'superadmin'),/superadmin/i);
