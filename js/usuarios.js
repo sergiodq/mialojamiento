@@ -509,7 +509,7 @@ async function init() {
     title: 'Usuarios',
     subtitle: canManageUsers(currentProfile) ? 'Administrá los accesos de tu equipo.' : 'Consulta global de usuarios. Los accesos solo pueden modificarse por un administrador autorizado.',
     actionsHtml: canManageUsers(currentProfile)
-      ? `<a class="btn global-user-create" href="nuevo_usuario.html${isSuperadmin(currentProfile) ? '?cliente=1' : ''}"><span class="user-create-plus" aria-hidden="true">+ </span>${isSuperadmin(currentProfile) ? 'Nuevo cliente' : 'Nuevo usuario'}</a>${isSuperadmin(currentProfile) ? '<a class="btn-ghost" href="nuevo_usuario.html">Nuevo usuario</a>' : ''}`
+      ? `<a class="btn global-user-create" href="nuevo_usuario.html${isSuperadmin(currentProfile) ? '?cliente=1' : ''}"><span class="user-create-plus" aria-hidden="true">+ </span>${isSuperadmin(currentProfile) ? 'Nueva empresa' : 'Nuevo usuario'}</a>${isSuperadmin(currentProfile) ? '<a class="btn-ghost" href="nuevo_usuario.html">Nuevo usuario</a>' : ''}`
       : ''
   });
 
