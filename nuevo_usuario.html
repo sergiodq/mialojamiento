@@ -27,7 +27,7 @@
         <header id="topbar" class="topbar"></header>
 
         <section class="section card pad">
-          <div class="toolbar-between">
+          <div id="userFormIntro" class="toolbar-between">
             <div>
               <h3 id="userFormTitle" style="margin:0 0 6px;">Datos del usuario</h3>
               <div class="muted">Creá o actualizá el acceso de una persona del equipo.</div>
@@ -50,8 +50,22 @@
           </aside>
 
           <form id="usuarioForm" class="section form-grid">
+            <section id="newCompanyField" class="full company-create-section" aria-labelledby="newCompanyTitle" hidden>
+              <h3 id="newCompanyTitle">Datos de la empresa</h3>
+              <div class="company-create-fields">
+                <div class="field">
+                  <label for="newCompanyId">Nombre de la empresa *</label>
+                  <input id="newCompanyId" type="text" placeholder="Ej. Hotel del Lago" maxlength="100" autocomplete="organization" disabled>
+                </div>
+                <div class="field">
+                  <label for="newCompanyPhone">Teléfono (opcional)</label>
+                  <input id="newCompanyPhone" type="tel" maxlength="80" autocomplete="tel" disabled>
+                </div>
+              </div>
+            </section>
+            <h3 id="companyAdminTitle" class="full company-admin-title" hidden>Administrador principal</h3>
             <div class="field">
-              <label for="nombre">Nombre</label>
+              <label for="nombre">Nombre y apellido</label>
               <input id="nombre" name="nombre" type="text" placeholder="Nombre y apellido" required>
             </div>
 
@@ -72,12 +86,6 @@
               <label for="empresaChoice">Empresa</label>
               <select id="empresaChoice" aria-describedby="empresaHint"></select>
               <small id="empresaHint">Elegí la empresa a la que pertenece esta persona.</small>
-              <div id="newCompanyField" class="field" hidden>
-                <label for="newCompanyId">Nombre de la nueva empresa</label>
-                <input id="newCompanyId" type="text" placeholder="Ej. Hotel del Lago" maxlength="100">
-                <label for="newCompanyPhone">Teléfono de la empresa (opcional)</label>
-                <input id="newCompanyPhone" type="tel" maxlength="80" autocomplete="tel">
-              </div>
             </div>
             <input id="empresa_id" name="empresa_id" type="hidden">
 
@@ -88,6 +96,8 @@
               <select id="propiedad_ids" name="propiedad_ids" multiple hidden></select>
               <small id="propiedadesSelectedHint">Elegí los alojamientos a los que podrá acceder este usuario.</small>
             </div>
+
+            <p id="companyInvitationHint" class="callout full company-invitation-note" hidden>El administrador recibirá una invitación para activar su cuenta y establecer su contraseña.</p>
 
             <div id="formFeedback" role="status" aria-live="polite" class="full"></div>
 
