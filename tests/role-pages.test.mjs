@@ -14,7 +14,7 @@ const nextDay = new Date(today.getFullYear(), today.getMonth(), today.getDate()+
 const reservation = {id:'ra',cliente:'Cliente',propiedad_id:'pa',empresa_id:'a',fecha_inicio:isoLocal(today),fecha_fin:isoLocal(nextDay),unidad_id:'u1',estado:'confirmada',huespedes:1,total:100,observaciones:'Nota'};
 
 let pageCounter = 0;
-async function openPage(htmlName, scriptName, search='', actor=support, {inactive=false,mobile=false,emptyInventory=false,emptyReservations=false,missingEmailIndex=false,extraReservations=[],extraUsers=[],extraProperties=[],extraUnits={},stallFirstPath,plannerTimeout,onTimer,cachedPaths=[],restoreSession={}}={}) {
+async function openPage(htmlName, scriptName, search='', actor=support, {inactive=false,mobile=false,emptyInventory=false,emptyReservations=false,missingEmailIndex=false,extraReservations=[],extraUsers=[],extraProperties=[],extraUnits={},stallFirstPath,plannerTimeout,onTimer,cachedPaths=[],restoreSession={},companyRecord}={}) {
   const dom = new JSDOM(await readFile(new URL(`../${htmlName}`,import.meta.url),'utf8'),{url:`https://example.test/${htmlName}${search}`});
   Object.assign(globalThis,{window:dom.window,document:dom.window.document,sessionStorage:dom.window.sessionStorage});
   dom.window.scrollTo=()=>{};
@@ -36,6 +36,7 @@ async function openPage(htmlName, scriptName, search='', actor=support, {inactiv
     if(path===`usuarios_auth/${actor.uid}`) return {...actor,usuario_id:actor.id};
     if(!missingEmailIndex && path===`email_index/${actor.email}`) return {...actor,usuario_id:actor.id};
     if(path===`usuarios/${actor.id}`) return actor;
+    if(companyRecord && path===`empresas/${actor.empresa_id}`) return companyRecord;
     return {'propiedades/pa':pageProperty,'propiedades/pa/unidades/u1':pageUnit,'reservas/ra':reservation}[path];
   },list(path){
     reads[path] = (reads[path] || 0) + 1;
@@ -691,7 +692,7 @@ test('owner Inicio keeps its summary and onboarding link even when inventory is 
     assert.equal(document.querySelector('#ownerOperations').hidden,false);
     assert.equal(document.querySelector('#dashboardEmpty').hidden,false);
     assert.equal(document.querySelector('#ownerPending').textContent,'0');
-    assert.equal(document.querySelector('#dashboardEmptyAction').getAttribute('href'),'propiedades.html');
+    assert.equal(document.querySelector('#dashboardEmptyAction').getAttribute('href'),'propiedades.html?nuevo=1');
   } finally {dom.window.close();}
 });
 
@@ -1364,5 +1365,45 @@ test('opciones administrativas por rol y estado en escritorio y móvil',async()=
         d.querySelector('#propertyOptionsClose').click();
       }
     }finally{dom.window.close();}
+  }
+});
+
+test('company identity is shown in desktop and mobile headers without displaying technical IDs', async()=>{
+  const companyId='empresa-'+'a'.repeat(64);
+  const companyName='Posada <del Lago> & Spa';
+  for (const mobile of [false,true]) {
+    for (const rol of ['admin','recepcion','superadmin','soporte']) {
+      const local=['admin','recepcion'].includes(rol);
+      const actor={...support,rol,empresa_id:local?companyId:''};
+      const dom=await openPage('dashboard.html','dashboard.js','#inicio',actor,{mobile,emptyInventory:true,companyRecord:{activo:true,nombre:companyName}});
+      try {
+        const doc=dom.window.document;
+        assert.equal(doc.querySelector('.company-context-label')?.textContent,local?companyName:undefined);
+        assert.equal(doc.querySelector('.sidebar-user-company')?.textContent,local?'Empresa: '+companyName:undefined);
+        assert.ok(!doc.querySelector('.sidebar-user').textContent.includes(companyId));
+        assert.equal(globalThis.__rolePage.writes.length,0);
+      } finally {dom.window.close();}
+    }
+  }
+});
+
+test('direct accommodation onboarding opens a blank form only for administrators on desktop and mobile',async()=>{
+  for(const mobile of [false,true]){
+    for(const rol of ['admin','superadmin','soporte']){
+      const actor={...support,rol,empresa_id:rol==='admin'?'a':''};
+      const dom=await openPage('propiedades.html','propiedades.js','?nuevo=1',actor,{mobile,emptyInventory:true});
+      try{
+        const doc=dom.window.document;
+        assert.equal(doc.querySelector('#propertyEditor').hidden,rol!=='admin');
+        assert.equal(doc.querySelector('#propertyList').hidden,rol==='admin');
+        if(rol==='admin'){
+          assert.equal(doc.querySelector('[name="nombre"]').value,'');
+          assert.equal(dom.window.location.search,'');
+          doc.querySelector('#btnCancelarEdicionPropiedad').click();
+          assert.equal(doc.querySelector('#propertyList').hidden,false);
+        }
+        assert.equal(globalThis.__rolePage.writes.length,0);
+      }finally{dom.window.close();}
+    }
   }
 });
