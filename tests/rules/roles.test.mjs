@@ -452,3 +452,37 @@ test('empresa suspendida impide reservas nuevas incluso al superadmin, sin alter
   await assertSucceeds(updateDoc(doc(root,'empresas',id),{activo:true}));
   await assertSucceeds(setDoc(doc(root,'reservas','company-enabled'),reservation(id)));
 });
+
+test('verified first administrator atomically activates a newly registered tenant and cannot access other tenants',async()=>{
+  const root=dbFor('root');
+  const creator=await realHelpers(root,'activation-create');
+  const pending=profile('activation-client','admin','placeholder',{uid:'',estado_registro:'pendiente_auth',creado_por:'root',propiedad_id:'',propiedad_ids:[]});
+  const id=await creator.createUserWithSupportDocs(pending,{nombre:'Hotel Activation QA',telefono:''});
+  const data=(await getDoc(doc(root,'usuarios',id))).data();
+  const client=dbFor('activation-client');
+  await assertFails(getDoc(doc(client,'empresas',data.empresa_id)));
+  const helpers=await realHelpers(client,'activation-client');
+  const resolved=await helpers.resolveProfileFromAuthenticatedUser({uid:'activation-client',email:pending.email,emailVerified:true});
+  assert.equal(resolved?.id,id);
+  assert.equal(resolved?.estado_registro,'activo');
+  assert.equal(resolved?.empresa_id,data.empresa_id);
+  assert.equal((await getDoc(doc(client,'empresas',data.empresa_id))).data().activo,true);
+  assert.equal((await getDoc(doc(client,'usuarios_auth','activation-client'))).data().usuario_id,id);
+  assert.equal((await getDoc(doc(client,'email_index',pending.email))).data().uid,'activation-client');
+  await assertSucceeds(setDoc(doc(client,'propiedades','own-activation-property'),property(data.empresa_id)));
+  await assertFails(getDoc(doc(client,'propiedades','pb')));
+});
+
+test('suspended registered tenant cannot activate its pending administrator',async()=>{
+  const root=dbFor('root');
+  const creator=await realHelpers(root,'suspended-activation-create');
+  const pending=profile('suspended-invite','admin','placeholder',{uid:'',estado_registro:'pendiente_auth',creado_por:'root',propiedad_id:'',propiedad_ids:[]});
+  const id=await creator.createUserWithSupportDocs(pending,{nombre:'Hotel Suspended QA',telefono:''});
+  const data=(await getDoc(doc(root,'usuarios',id))).data();
+  await updateDoc(doc(root,'empresas',data.empresa_id),{activo:false});
+  const helpers=await realHelpers(dbFor('suspended-invite'),'suspended-invite');
+  await assertFails(helpers.resolveProfileFromAuthenticatedUser({uid:'suspended-invite',email:pending.email,emailVerified:true}));
+  assert.equal((await getDoc(doc(root,'usuarios',id))).data().uid,'');
+  assert.equal((await getDoc(doc(root,'email_index',pending.email))).data().uid,'');
+  assert.equal((await getDoc(doc(root,'usuarios_auth','suspended-invite'))).exists(),false);
+});
