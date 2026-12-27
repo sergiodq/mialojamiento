@@ -1123,7 +1123,7 @@ export async function resolveProfileFromAuthenticatedUser(currentUser) {
     return null;
   }
 
-  if (!profile.activo || profile.eliminado || !await isCompanyEnabled(profile)) {
+  if (!profile.activo || profile.eliminado) {
     return null;
   }
 
@@ -1139,6 +1139,12 @@ export async function resolveProfileFromAuthenticatedUser(currentUser) {
 
   if (profile.estado_registro !== REGISTRATION_STATES.ACTIVO && !shouldActivate) return null;
 
+  // The pending identity cannot read its registered company until its UID
+  // mirror exists. Firestore's validUser/companyEnabledAfter rules check the
+  // company's active status atomically when binding the verified invitation.
+  const needsInitialBinding = !profile.uid && shouldActivate;
+  if (!needsInitialBinding && !await isCompanyEnabled(profile)) return null;
+
   const needsRepair =
     shouldActivate ||
     mirrorProfileId !== profile.id ||
@@ -1150,7 +1156,7 @@ export async function resolveProfileFromAuthenticatedUser(currentUser) {
     !Array.isArray(profile.propiedad_ids);
 
   if (needsRepair) {
-    if (!profile.uid && shouldActivate) {
+    if (needsInitialBinding) {
       const patch = { uid: currentUser.uid, email_normalizado: normalizedEmail,
         estado_registro: REGISTRATION_STATES.ACTIVO, activo:true, eliminado:false,
         updated_at:serverTimestamp(), actualizado_por:currentUser.uid };
@@ -1158,7 +1164,9 @@ export async function resolveProfileFromAuthenticatedUser(currentUser) {
       batch.update(doc(db,'usuarios',profile.id), patch);
       stageUserSupportDocs(batch, profile.id, { ...profile, ...patch });
       await batch.commit();
-      return { ...profile, uid: currentUser.uid, estado_registro: REGISTRATION_STATES.ACTIVO };
+      const activated = { ...profile, uid: currentUser.uid, estado_registro: REGISTRATION_STATES.ACTIVO };
+      // The company is readable now; fail closed if suspended concurrently.
+      return await isCompanyEnabled(activated) ? activated : null;
     }
     if (shouldActivate || !profile.uid || profile.email_normalizado !== normalizedEmail || !Array.isArray(profile.propiedad_ids)) {
       await repairUserDocumentForAuthUser(profile, currentUser, { activate: shouldActivate });
