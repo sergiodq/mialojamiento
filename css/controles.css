@@ -747,6 +747,7 @@ body .toast-wrap .toast-title { font-size: .9rem; font-weight: 750; color: var(-
 #usuarioForm .company-create-fields > .field { min-width:0; }
 #usuarioForm .company-admin-title { border-top:1px solid var(--m3-outline-variant,#e4dce3); padding-top:18px; margin-top:4px; }
 #usuarioForm .company-invitation-note { margin:0; line-height:1.45; overflow-wrap:anywhere; }
+#usuarioForm.new-client-form #formFeedback:empty { display:none; }
 #usuarioForm .company-create-section[hidden],
 #usuarioForm .company-admin-title[hidden],
 #usuarioForm .company-invitation-note[hidden],
@@ -757,5 +758,7 @@ body .toast-wrap .toast-title { font-size: .9rem; font-weight: 750; color: var(-
 @media(max-width:599px) {
   #usuarioForm.new-client-form > .form-actions { display:grid!important; grid-template-columns:minmax(0,1fr)!important; gap:8px!important; }
   #usuarioForm.new-client-form > .form-actions > * { width:100%!important; white-space:normal!important; }
+  /* Volver ya está disponible en la cabecera; priorizar el alta en mobile. */
+  #usuarioForm.new-client-form > .form-actions > a { display:none!important; }
 }
 
