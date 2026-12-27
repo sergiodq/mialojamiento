@@ -738,13 +738,24 @@ body .toast-wrap .toast-title { font-size: .9rem; font-weight: 750; color: var(-
 .company-item > div { display:grid; gap:4px; min-width:0; flex:1; overflow-wrap:anywhere; }
 .company-item small { color:var(--m3-on-surface-variant,#625b64); }
 .company-item button { flex-shrink:0; }
-.new-client-form #newCompanyField { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); column-gap:16px; align-items:center; }
-.new-client-form #newCompanyField label[for=newCompanyId] { grid-area:1/1; }
-.new-client-form #newCompanyId { grid-area:2/1; }
-.new-client-form #newCompanyField label[for=newCompanyPhone] { grid-area:1/2; }
-.new-client-form #newCompanyPhone { grid-area:2/2; }
-@media(max-width:600px) {
-  .new-client-form #newCompanyField { display:flex; flex-direction:column; align-items:stretch; gap:6px; }
-  .new-client-form #newCompanyField :is(label,input) { grid-area:auto; }
+/* Alta de una empresa: dos bloques claros, sin selector redundante. */
+#usuarioForm .company-create-section { min-width:0; }
+#usuarioForm .company-create-section h3,
+#usuarioForm .company-admin-title { margin:0; font-size:1.15rem; line-height:1.3; }
+#usuarioForm .company-create-section h3 { margin-bottom:14px; }
+#usuarioForm .company-create-fields { display:grid; grid-template-columns:minmax(0,1fr); gap:12px 18px; align-items:start; }
+#usuarioForm .company-create-fields > .field { min-width:0; }
+#usuarioForm .company-admin-title { border-top:1px solid var(--m3-outline-variant,#e4dce3); padding-top:18px; margin-top:4px; }
+#usuarioForm .company-invitation-note { margin:0; line-height:1.45; overflow-wrap:anywhere; }
+#usuarioForm .company-create-section[hidden],
+#usuarioForm .company-admin-title[hidden],
+#usuarioForm .company-invitation-note[hidden],
+#userFormIntro[hidden] { display:none !important; }
+@media(min-width:768px) {
+  #usuarioForm .company-create-fields { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
 }
-.new-client-form #newCompanyField[hidden] { display:none !important; }
+@media(max-width:599px) {
+  #usuarioForm.new-client-form > .form-actions { display:grid!important; grid-template-columns:minmax(0,1fr)!important; gap:8px!important; }
+  #usuarioForm.new-client-form > .form-actions > * { width:100%!important; white-space:normal!important; }
+}
+
