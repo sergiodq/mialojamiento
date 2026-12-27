@@ -723,13 +723,17 @@ async function init() {
     const previousScroll = restorePropertyList();
     await loadProperties();
     if (previousScroll) window.scrollTo(0, previousScroll);
-    const editId = new URLSearchParams(window.location.search).get('editar');
+    const params = new URLSearchParams(window.location.search);
+    const editId = params.get('editar');
     if (editId && canManageProperties(currentProfile)) {
       if (properties.some(property => property.id === editId && canAccessProperty(currentProfile, property))) {
         if (await editProperty(editId)) window.history.replaceState(null, '', 'propiedades.html');
       } else {
         showToast('No encontramos ese alojamiento en tu lista.', 'warning', 'Alojamiento no disponible');
       }
+    } else if (!editId && params.get('nuevo') === '1' && canManageProperties(currentProfile)) {
+      await startNewProperty();
+      window.history.replaceState(null, '', 'propiedades.html');
     }
   } catch (error) {
     showToast(error.message || 'No se pudieron cargar las propiedades.', 'error', 'Error');
