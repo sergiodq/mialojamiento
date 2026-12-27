@@ -242,7 +242,35 @@ const scenarios=[
  ['menu-propietario','/dashboard.html#inicio','#ownerArrivals','admin',page=>mobileDashboardNavigation(page,true)],
  ['inicio-calendario-navegacion','/dashboard.html#inicio','#dashboardProperties .property-summary-card','superadmin',homeCalendarNavigation],
  ['menu-superadmin','/dashboard.html#inicio','#dashboardProperties .property-summary-card','superadmin',page=>mobileDashboardNavigation(page,false)],
- ['inicio','/dashboard.html#inicio','#ownerArrivals','admin'],
+ ['inicio','/dashboard.html#inicio','#ownerArrivals','admin',async page=>{
+   assert.equal(await page.locator('#topbar .company-context-label').innerText(),'Posada QA Empresa');
+   assert.match(await page.locator('#sidebar .sidebar-user').textContent(),/Posada QA Empresa/);
+   assert.doesNotMatch(await page.locator('#sidebar .sidebar-user').textContent(),/empresa-qa/);
+ }],
+ ['primer-alojamiento-directo','/dashboard.html#inicio','#ownerArrivals','admin',async page=>{
+   const original=await page.evaluate(()=>localStorage.getItem('qa-db'));
+   try{
+     await page.evaluate(()=>{
+       const state=qaRead();
+       for(const path of Object.keys(state)) if(/^(propiedades|reservas|reserva_ocupacion)\//.test(path)) delete state[path];
+       localStorage.setItem('qa-db',JSON.stringify(state));
+     });
+     await page.reload();
+     const action=page.locator('#dashboardEmptyAction');
+     await action.waitFor();
+     assert.equal(await action.getAttribute('href'),'propiedades.html?nuevo=1');
+     await action.click();
+     await page.locator('#propertyEditor:not([hidden])').waitFor();
+     assert.equal(await page.locator('[name="nombre"]').inputValue(),'');
+     assert.equal(await page.locator('#propertyList').isVisible(),false);
+     assert.equal(await page.locator('#topbar .company-context-label').innerText(),'Posada QA Empresa');
+     await page.screenshot({path:resolve(output,'direct-alta-'+page.viewportSize().width+'x'+page.viewportSize().height+'.png'),animations:'disabled'});
+     await page.locator('#btnCancelarEdicionPropiedad').click();
+     await page.locator('#propertyList:not([hidden])').waitFor();
+   }finally{
+     await page.evaluate(original=>{if(original===null)localStorage.removeItem('qa-db');else localStorage.setItem('qa-db',original);},original);
+   }
+ }],
  ['inicio-detalle','/dashboard.html#inicio','#ownerArrivals','admin',async page=>{
    await page.locator('[data-jump="ownerAttention"]').click();
    await page.locator('#ownerPayments[open] .oh-stay').first().click();
@@ -356,7 +384,7 @@ const scenarios=[
  }],
  ['opciones-cuenta','/usuarios.html','#userListStatus','admin',async page=>{
    const account=page.locator('.m3-account-button');
-   if(await account.isVisible()){await account.click();await page.locator('#m3-options-drawer:not([hidden])').waitFor();}
+   if(await account.isVisible()){await account.click();await page.locator('#m3-options-drawer:not([hidden])').waitFor();assert.match(await page.locator('#m3-options-drawer').textContent(),/Posada QA Empresa/);}
  }],
  ['usuario-alta','/nuevo_usuario.html','#usuarioForm #nombre','admin'],
  ['usuario-editar','/nuevo_usuario.html?id=pending','#userActivation','superadmin',async page=>{

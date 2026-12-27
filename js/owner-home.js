@@ -72,7 +72,7 @@ export function mountOwnerHome({
     const action = get('dashboardEmptyAction');
     action.hidden = false;
     action.textContent = !rows.length ? 'Agregar alojamiento' : only && !only.hasCatalog ? 'Agregar habitación' : 'Gestionar habitaciones';
-    action.href = only ? 'unidades.html?propiedad=' + encodeURIComponent(only.id) + (only.hasCatalog ? '' : '&agregar=1') : 'propiedades.html';
+    action.href = only ? 'unidades.html?propiedad=' + encodeURIComponent(only.id) + (only.hasCatalog ? '' : '&agregar=1') : rows.length ? 'propiedades.html' : 'propiedades.html?nuevo=1';
     const manual = get('ownerManual');
     const eligible = rows.filter(row => !row.hasCatalog);
     manual.hidden = total > 0 || !eligible.length;

@@ -1,6 +1,6 @@
 // Synthetic test data only. The SDK fails closed if evaluated outside the local runner.
 export const day=n=>new Date(Date.now()+n*86400000-10800000).toISOString().slice(0,10);
-const profile={id:'qa',uid:'qa',nombre:'Propietario de prueba',email:'qa@example.invalid',email_normalizado:'qa@example.invalid',rol:'admin',empresa_id:'empresa-qa',activo:true,eliminado:false,estado_registro:'activo',propiedad_ids:[]};
+const profile={id:'qa',uid:'qa',nombre:'Propietario de prueba',email:'qa@example.invalid',email_normalizado:'qa@example.invalid',rol:'admin',empresa_id:'empresa-qa',empresa_nombre:'Posada QA Empresa',activo:true,eliminado:false,estado_registro:'activo',propiedad_ids:[]};
 const property={nombre:'Posada de prueba',empresa_id:'empresa-qa',activo:true,codigo:'QA',tipo:'hotel'};
 const seed={'usuarios/qa':profile,'usuarios_auth/qa':{...profile,usuario_id:'qa'},'propiedades/pa':property,'propiedades/pb':{...property,nombre:'Hotel otra empresa',empresa_id:'otra-empresa'},'propiedades/pa/unidades/existing':{nombre:'Habitación existente',codigo:'EX',tipo_unidad:'Habitación doble',capacidad_max:2,capacidad_adultos:2,capacidad_ninos:0,activa:true}};
 seed['propiedades/pa/unidades/disponible']={...seed['propiedades/pa/unidades/existing'],nombre:'Habitación libre',codigo:'02'};

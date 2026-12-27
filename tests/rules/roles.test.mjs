@@ -466,6 +466,9 @@ test('verified first administrator atomically activates a newly registered tenan
   assert.equal(resolved?.id,id);
   assert.equal(resolved?.estado_registro,'activo');
   assert.equal(resolved?.empresa_id,data.empresa_id);
+  assert.equal(resolved?.empresa_nombre,'Hotel Activation QA');
+  const reread=await helpers.resolveProfileFromAuthenticatedUser({uid:'activation-client',email:pending.email,emailVerified:true});
+  assert.equal(reread?.empresa_nombre,'Hotel Activation QA');
   assert.equal((await getDoc(doc(client,'empresas',data.empresa_id))).data().activo,true);
   assert.equal((await getDoc(doc(client,'usuarios_auth','activation-client'))).data().usuario_id,id);
   assert.equal((await getDoc(doc(client,'email_index',pending.email))).data().uid,'activation-client');

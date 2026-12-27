@@ -1370,3 +1370,28 @@ body.material-app-shell .m3-picker-apply {
     margin-inline: auto;
   }
 }
+
+/* Identidad de la empresa en todo el panel, sin identificadores internos. */
+#topbar .title-block { min-inline-size: 0; max-inline-size: 100%; }
+.company-context-label {
+  display: block;
+  color: var(--dp-mat-variant, #625769);
+  font-size: .82rem;
+  font-weight: 650;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  margin-block-end: 2px;
+}
+.sidebar-user-company { overflow-wrap: anywhere; }
+@media (max-width: 839px) {
+  .company-context-label {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    font-size: .75rem;
+  }
+}
+
+/* El estado vacío de la lista también cumple contraste AA. */
+body.material-app-shell .table-empty { color: var(--dp-mat-variant, #625769); }

@@ -151,6 +151,7 @@ export function sanitizeProfileForChrome(profile = {}) {
     email: profile.email || '',
     rol: profile.rol || '',
     empresa_id: profile.empresa_id || '',
+    empresa_nombre: (isAdmin(profile) || isRecepcion(profile)) && profile.empresa_id ? profile.empresa_nombre || '' : '',
     propiedad_id: profile.propiedad_id || '',
     propiedad_ids: Array.isArray(profile.propiedad_ids) ? profile.propiedad_ids : []
   };
@@ -631,7 +632,17 @@ export function getNavItems(profile) {
   ].filter(item => item.show);
 }
 
+function companyChromeLabel(profile) {
+  if (!(isAdmin(profile) || isRecepcion(profile))) return '';
+  if (!profile.empresa_id) return 'Sin empresa asignada';
+  return typeof profile.empresa_nombre === 'string' && profile.empresa_nombre.trim()
+    ? profile.empresa_nombre.trim() : 'Empresa asignada';
+}
+
+let chromeCompanyLabel = '';
+
 export function renderSidebar(profile, currentPage = 'dashboard') {
+  chromeCompanyLabel = companyChromeLabel(profile);
   const container = qs('#sidebar');
   if (!container) return;
   document.body.classList.toggle('owner-app', isAdmin(profile));
@@ -665,7 +676,7 @@ export function renderSidebar(profile, currentPage = 'dashboard') {
         <strong>${escapeHtml(profile.nombre || 'Usuario')}</strong>
         <small>${escapeHtml(profile.email || '').replace('@', '<wbr>@')}</small><br>
         <small>Rol: ${escapeHtml(profile.rol || '—')}</small>
-        ${profile.empresa_id ? `<br><small>Ámbito: ${escapeHtml(profile.empresa_id)}</small>` : ''}
+        ${chromeCompanyLabel ? `<br><small class="sidebar-user-company">Empresa: ${escapeHtml(chromeCompanyLabel)}</small>` : '<br><small>Acceso global</small>'}
       </div>
       <button id="btnLogoutSidebar" class="btn-ghost">Cerrar sesión</button>
     </div>
@@ -681,6 +692,7 @@ export function renderTopbar({ title, subtitle = '', actionsHtml = '' }) {
     <div class="topbar-leading">
       <button type="button" class="mobile-sidebar-toggle" data-sidebar-open aria-label="Abrir menú">☰</button>
       <div class="title-block">
+        ${chromeCompanyLabel ? `<span class="company-context-label">${escapeHtml(chromeCompanyLabel)}</span>` : ''}
         <h2>${escapeHtml(title)}</h2>
         ${subtitle ? `<p>${escapeHtml(subtitle)}</p>` : ''}
       </div>
@@ -1143,7 +1155,8 @@ export async function resolveProfileFromAuthenticatedUser(currentUser) {
   // mirror exists. Firestore's validUser/companyEnabledAfter rules check the
   // company's active status atomically when binding the verified invitation.
   const needsInitialBinding = !profile.uid && shouldActivate;
-  if (!needsInitialBinding && !await isCompanyEnabled(profile)) return null;
+  const company = needsInitialBinding ? null : await readCompanyContext(profile);
+  if (!needsInitialBinding && !company.enabled) return null;
 
   const needsRepair =
     shouldActivate ||
@@ -1166,7 +1179,8 @@ export async function resolveProfileFromAuthenticatedUser(currentUser) {
       await batch.commit();
       const activated = { ...profile, uid: currentUser.uid, estado_registro: REGISTRATION_STATES.ACTIVO };
       // The company is readable now; fail closed if suspended concurrently.
-      return await isCompanyEnabled(activated) ? activated : null;
+      const activatedCompany = await readCompanyContext(activated);
+      return activatedCompany.enabled ? withCompanyDisplay(activated, activatedCompany) : null;
     }
     if (shouldActivate || !profile.uid || profile.email_normalizado !== normalizedEmail || !Array.isArray(profile.propiedad_ids)) {
       await repairUserDocumentForAuthUser(profile, currentUser, { activate: shouldActivate });
@@ -1191,7 +1205,7 @@ export async function resolveProfileFromAuthenticatedUser(currentUser) {
     return null;
   }
 
-  return profile;
+  return withCompanyDisplay(profile, company);
 }
 
 export async function getCurrentProfile() {
@@ -1320,11 +1334,21 @@ export async function updateUserWithSupportDocs(userId, payload, { previousEmail
   await batch.commit();
 }
 
-export async function isCompanyEnabled(profile) {
+async function readCompanyContext(profile) {
   const id = profile?.empresa_id || '';
-  if (!/^empresa-[a-f0-9]{64}$/.test(id)) return true;
+  if (!/^empresa-[a-f0-9]{64}$/.test(id)) return { enabled: true, nombre: '' };
   const snap = await safeGetDoc(doc(db, 'empresas', id));
-  return snap?.exists?.() && snap.data().activo === true;
+  const data = snap?.exists?.() ? snap.data() : null;
+  return { enabled: data?.activo === true, nombre: typeof data?.nombre === 'string' ? data.nombre.trim() : '' };
+}
+
+function withCompanyDisplay(profile, company) {
+  return (isAdmin(profile) || isRecepcion(profile)) && company?.nombre
+    ? { ...profile, empresa_nombre: company.nombre } : profile;
+}
+
+export async function isCompanyEnabled(profile) {
+  return (await readCompanyContext(profile)).enabled;
 }
 
 export async function setCompanyEnabled(actor, company, enabled) {
