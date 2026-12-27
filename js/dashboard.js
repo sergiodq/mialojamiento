@@ -223,7 +223,7 @@ function updateDashboardContent() {
     qs('#dashboardEmptyText').textContent = 'Creá un alojamiento y agregale sus habitaciones para empezar a tomar reservas.';
     qs('#dashboardEmptyAction').hidden = false;
     qs('#dashboardEmptyAction').textContent = 'Cargar mi alojamiento';
-    qs('#dashboardEmptyAction').href = 'propiedades.html';
+    qs('#dashboardEmptyAction').href = 'propiedades.html?nuevo=1';
     qs('#ownerManual').hidden = true;
   } else if (showEmpty && !owner) {
     const hasProperty = properties.some(property => property.activo);
