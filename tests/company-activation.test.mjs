@@ -12,7 +12,7 @@ async function setup({enabled=true, verified=true, linkedUid=''}={}) {
   const docs = new Map([
     ['usuarios/'+id,{uid:linkedUid,email,email_normalizado:email,nombre:'Invitado',rol:'admin',empresa_id:company,propiedad_id:'',propiedad_ids:[],activo:true,eliminado:false,estado_registro:'pendiente_auth'}],
     ['email_index/'+email,{usuario_id:id,uid:linkedUid}],
-    ['empresas/'+company,{activo:enabled}]
+    ['empresas/'+company,{activo:enabled,nombre:'Posada QA'}]
   ]);
   const events = [];
   const user = {uid,email,emailVerified:verified,getIdToken:async()=>{}};
@@ -48,6 +48,8 @@ test('verified invited administrator binds profile before reading its registered
   const profile=await helpers.resolveProfileFromAuthenticatedUser(user);
   assert.equal(profile?.uid,uid);
   assert.equal(profile?.empresa_id,company);
+  assert.equal(profile?.empresa_nombre,'Posada QA');
+  assert.equal(helpers.sanitizeProfileForChrome(profile).empresa_nombre,'Posada QA');
   assert.deepEqual(events,['commit','read-company']);
   assert.equal(docs.get('usuarios/'+id).estado_registro,'activo');
   assert.equal(docs.get('usuarios_auth/'+uid).usuario_id,id);
