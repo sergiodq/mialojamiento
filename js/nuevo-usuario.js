@@ -45,7 +45,9 @@ let companyIds = [];
 let companies = [];
 const companyLabel = id => companies.find(company => company.id === id)?.nombre || id;
 let availableProperties = [];
-let newCompanyChoice = '__nueva_empresa__';
+function creatingCompany(role) {
+  return isSuperadmin(currentProfile) && !existingUser && role === ROLES.ADMIN;
+}
 
 function getCheckedPropertyIds() {
   return [...document.querySelectorAll('#propiedadIdsChips input[type="checkbox"]:checked')]
@@ -110,7 +112,7 @@ function getUserIdFromUrl() {
   return new URLSearchParams(window.location.search).get('id') || '';
 }
 
-function updateRoleUI({ selectedCompany, selectedProperties = getCheckedPropertyIds() } = {}) {
+function updateRoleUI({ selectedProperties = getCheckedPropertyIds() } = {}) {
   const role = qs('[name="rol"]').value;
   const isReception = role === ROLES.RECEPCION;
   const isLocal = isReception || role === ROLES.ADMIN;
@@ -127,11 +129,11 @@ function updateRoleUI({ selectedCompany, selectedProperties = getCheckedProperty
   qs('#roleScopeHint').textContent = roleDescriptions[role] || 'Elegí qué podrá hacer esta persona.';
   const locked = isGlobalManager && Boolean(existingUser);
   qs('#propiedadesAsignadasWrap').hidden = !isReception;
-  qs('#empresaField').hidden = !isGlobalManager || !isLocal;
+  const addingCompany = creatingCompany(role);
+  qs('#empresaField').hidden = !isGlobalManager || !isLocal || !locked;
 
   const choices = [
     ...(locked && existingUser.empresa_id ? [[existingUser.empresa_id, companyLabel(existingUser.empresa_id)]] : []),
-    ...(!locked && role === ROLES.ADMIN ? [[newCompanyChoice, 'Nueva empresa…']] : []),
   ];
   const optionValues = ['', ...choices.map(([id]) => id)];
   if (company.options.length !== optionValues.length ||
@@ -139,17 +141,19 @@ function updateRoleUI({ selectedCompany, selectedProperties = getCheckedProperty
     company.innerHTML = '<option value="">Elegí una empresa</option>' + choices
       .map(([id, label]) => `<option value="${escapeHtml(id)}">${escapeHtml(label)}</option>`).join('');
   }
-  company.value = locked ? existingUser.empresa_id : role === ROLES.ADMIN && isGlobalManager ? newCompanyChoice : '';
-  company.required = isGlobalManager && isLocal;
-  company.disabled = !company.required || locked || (role === ROLES.ADMIN && isGlobalManager);
-  qs('#empresaHint').textContent = locked ? 'La empresa está vinculada y no puede cambiarse.' : 'Cada cliente comienza con una empresa nueva e independiente.';
+  company.value = locked ? existingUser.empresa_id : '';
+  company.required = false;
+  company.disabled = true;
+  qs('#empresaHint').textContent = 'La empresa está vinculada y no puede cambiarse.';
 
-  const addingCompany = company.required && company.value === newCompanyChoice;
   qs('#newCompanyField').hidden = !addingCompany;
+  qs('#companyAdminTitle').hidden = !addingCompany;
+  qs('#companyInvitationHint').hidden = !addingCompany;
   newCompanyId.required = addingCompany;
   newCompanyId.disabled = !addingCompany;
+  qs('#newCompanyPhone').disabled = !addingCompany;
   const companyId = !isLocal ? '' : !isGlobalManager ? currentProfile.empresa_id || ''
-    : addingCompany ? newCompanyId.value.trim() : company.value;
+    : addingCompany ? newCompanyId.value.trim() : existingUser?.empresa_id || '';
   qs('[name="empresa_id"]').value = companyId;
   company.dispatchEvent(new window.Event('input', { bubbles: true }));
 
@@ -187,7 +191,6 @@ async function loadCompanyAndPropertyOptions() {
     ...users.map(user => user.empresa_id),
     existingUser?.empresa_id,
   ].filter(id => id && !companies.some(company => company.id === id && !company.activo)))].sort((a, b) => a.localeCompare(b, 'es'));
-  while (companyIds.includes(newCompanyChoice)) newCompanyChoice += '_';
 }
 
 function renderActivationInstructions() {
@@ -220,7 +223,6 @@ function fillForm() {
   }
 
   updateRoleUI({
-    selectedCompany: existingUser.empresa_id || '',
     selectedProperties: existingUser.propiedad_ids || [],
   });
   renderActivationInstructions();
@@ -237,11 +239,11 @@ async function saveUser(event) {
     setButtonLoading(submit, true, existingUser ? 'Guardando...' : 'Creando...');
 
     const role = qs('[name="rol"]', form).value;
-    const addingCompany = isSuperadmin(currentProfile) && role === ROLES.ADMIN && qs('#empresaChoice').value === newCompanyChoice;
+    const addingCompany = creatingCompany(role);
     const newCompanyName = qs('#newCompanyId').value.trim();
     const company = addingCompany ? { nombre: newCompanyName, telefono: qs('#newCompanyPhone').value.trim() } : null;
     if (company && (!company.nombre || companyIds.some(id => normalizeText(companyLabel(id)) === normalizeText(company.nombre)))) {
-      throw new Error('Ingresá un nombre de empresa nuevo o seleccioná la empresa existente.');
+      throw new Error('Ingresá un nombre de empresa nuevo que no esté registrado.');
     }
     if (!role) throw new Error('Elegí un rol para el usuario.');
     if (isSuperadmin(currentProfile) && !existingUser && ['admin','recepcion'].includes(role) && !company) {
@@ -338,12 +340,12 @@ async function saveUser(event) {
         ? 'Se reactivó el usuario, pero no podrá entrar hasta usar “Olvidé mi clave” y definir una nueva contraseña.'
         : 'Se reactivó el usuario. Quedó pendiente de registrarse en la pantalla de login.';
     } else {
-      if (company && companies.unavailable) throw new Error('No se pudo consultar empresas. Revisá las reglas de Firebase antes de crear un cliente.');
+      if (company && companies.unavailable) throw new Error('No se pudo consultar empresas. Revisá las reglas de Firebase antes de crear la empresa.');
       savedId = await createUserWithSupportDocs(payload, company);
-      infoMessage = 'Usuario creado. Puede solicitar el enlace de activación.';
+      infoMessage = company ? 'Empresa y administrador creados. Puede solicitar el enlace de activación.' : 'Usuario creado. Puede solicitar el enlace de activación.';
       try {
         await sendActivationInvitation(payload.email);
-        infoMessage = 'Usuario creado. Se solicitó el envío de la invitación.';
+        infoMessage = company ? 'Empresa y administrador creados. Se solicitó el envío de la invitación.' : 'Usuario creado. Se solicitó el envío de la invitación.';
       } catch {
         // Creation stays committed so an operator can retry sending without duplicates.
         window.location.href = 'nuevo_usuario.html?id=' + encodeURIComponent(savedId) + '&invitacion=pendiente';
@@ -381,9 +383,9 @@ async function init() {
   const userId = getUserIdFromUrl();
   const clientMode = !userId && isSuperadmin(currentProfile) && new URLSearchParams(window.location.search).get('cliente') === '1';
   renderTopbar({
-    title: userId ? 'Editar usuario' : clientMode ? 'Nuevo cliente' : 'Nuevo usuario',
+    title: userId ? 'Editar usuario' : clientMode ? 'Nueva empresa' : 'Nuevo usuario',
     subtitle: clientMode ? 'Registrá la empresa y su primer administrador.' : owner ? 'Definí a qué puede acceder la persona.' : 'Creá perfiles, reactivá correos dados de baja y definí el alcance por empresa y propiedades.',
-    actionsHtml: `<a class="btn-ghost ${owner ? 'owner-back-link' : ''}" href="usuarios.html">${owner ? '‹ Usuarios' : 'Volver al listado'}</a>`
+    actionsHtml: `<a class="btn-ghost ${owner ? 'owner-back-link' : ''}" href="usuarios.html">${owner ? '‹ Usuarios' : clientMode ? 'Volver' : 'Volver al listado'}</a>`
   });
 
   bindCommonActions();
@@ -411,13 +413,11 @@ async function init() {
     qs('[name="rol"]').disabled = true;
     const form=qs('#usuarioForm');
     form.classList.add('new-client-form');
-    qs('#empresaField').classList.add('full');
-    form.prepend(qs('#empresaField'));
     qs('[name="rol"]').closest('.field').hidden=true;
-    qs('#userFormTitle').textContent = 'Datos del cliente';
-    qs('#userFormTitle').nextElementSibling.textContent = 'El usuario recibirá una invitación para activar su acceso de administrador.';
-    qs('#usuarioForm button[type="submit"]').textContent = 'Crear empresa y acceso';
-    updateRoleUI({selectedCompany: newCompanyChoice});
+    qs('#userFormIntro').hidden = true;
+    document.title = 'DondeParar · Nueva empresa';
+    qs('#usuarioForm button[type="submit"]').textContent = 'Crear empresa y administrador';
+    updateRoleUI();
   } else updateRoleUI();
 
   const recovery = qs('#userPasswordRecovery');
@@ -447,7 +447,6 @@ async function init() {
   }
 
   qs('[name="rol"]')?.addEventListener('change', () => updateRoleUI());
-  qs('#empresaChoice')?.addEventListener('change', () => { updateRoleUI(); if(clientMode) qs('#usuarioForm button[type=submit]').textContent = qs('#empresaChoice').value === newCompanyChoice ? 'Crear empresa y acceso' : 'Crear acceso'; });
   qs('#newCompanyId')?.addEventListener('input', () => updateRoleUI());
   qs('#propiedadIdsChips')?.addEventListener('change', () => {
     syncPropertySelectFromChecks();
