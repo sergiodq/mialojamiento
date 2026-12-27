@@ -1392,3 +1392,6 @@ body.material-app-shell .m3-picker-apply {
     font-size: .75rem;
   }
 }
+
+/* El estado vacío de la lista también cumple contraste AA. */
+body.material-app-shell .table-empty { color: var(--dp-mat-variant, #625769); }
