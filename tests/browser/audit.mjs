@@ -244,8 +244,8 @@ const scenarios=[
  ['menu-superadmin','/dashboard.html#inicio','#dashboardProperties .property-summary-card','superadmin',page=>mobileDashboardNavigation(page,false)],
  ['inicio','/dashboard.html#inicio','#ownerArrivals','admin',async page=>{
    assert.equal(await page.locator('#topbar .company-context-label').innerText(),'Posada QA Empresa');
-   assert.match(await page.locator('.sidebar-user').textContent(),/Posada QA Empresa/);
-   assert.doesNotMatch(await page.locator('.sidebar-user').textContent(),/empresa-qa/);
+   assert.match(await page.locator('#sidebar .sidebar-user').textContent(),/Posada QA Empresa/);
+   assert.doesNotMatch(await page.locator('#sidebar .sidebar-user').textContent(),/empresa-qa/);
  }],
  ['primer-alojamiento-directo','/dashboard.html#inicio','#ownerArrivals','admin',async page=>{
    const original=await page.evaluate(()=>localStorage.getItem('qa-db'));
@@ -264,6 +264,7 @@ const scenarios=[
      assert.equal(await page.locator('[name="nombre"]').inputValue(),'');
      assert.equal(await page.locator('#propertyList').isVisible(),false);
      assert.equal(await page.locator('#topbar .company-context-label').innerText(),'Posada QA Empresa');
+     await page.screenshot({path:resolve(output,'direct-alta-'+page.viewportSize().width+'x'+page.viewportSize().height+'.png'),animations:'disabled'});
      await page.locator('#btnCancelarEdicionPropiedad').click();
      await page.locator('#propertyList:not([hidden])').waitFor();
    }finally{
