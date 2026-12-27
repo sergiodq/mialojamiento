@@ -224,6 +224,11 @@ const scenarios=[
  ['cliente-alta','/nuevo_usuario.html?cliente=1','#newCompanyId','superadmin',async page=>{
    await page.locator('#usuarioForm button[type=submit]:not([disabled])').waitFor();
    assert.equal(await page.locator('#rol').inputValue(),'admin');
+   assert.ok(await page.getByRole('heading',{name:'Nueva empresa',exact:true}).isVisible());
+   assert.ok(await page.getByRole('heading',{name:'Datos de la empresa'}).isVisible());
+   assert.ok(await page.getByRole('heading',{name:'Administrador principal'}).isVisible());
+   assert.equal(await page.locator('#empresaField').isVisible(),false);
+   assert.ok(await page.getByRole('button',{name:'Crear empresa y administrador'}).isVisible());
    await page.fill('#newCompanyId','Hotel QA Exclusivo');
    await page.fill('#nombre','Cliente de prueba');
    await page.fill('#email','cliente-qa@example.invalid');
@@ -361,9 +366,28 @@ const scenarios=[
  }],
  ['cliente-alta-restringida','/nuevo_usuario.html?cliente=1','#newCompanyId:visible','superadmin',async page=>{
    assert.equal(await page.locator('#rol').inputValue(),'admin');
+   assert.ok(await page.locator('#rol').isDisabled());
    assert.ok(await page.locator('#empresaChoice').isDisabled());
-   assert.equal(await page.locator('#empresaChoice option').count(),2);
-   assert.equal(await page.locator('#empresaChoice').inputValue(),'__nueva_empresa__');
+   assert.equal(await page.locator('#empresaField').isVisible(),false);
+   assert.equal(await page.locator('#empresaChoice option').count(),1);
+   const email='empresa-nueva-qa@example.invalid';
+   await page.fill('#newCompanyId','Hotel QA Independiente');
+   await page.fill('#newCompanyPhone','123456789');
+   await page.fill('#nombre','Administrador QA');
+   await page.fill('#email',email);
+   await page.getByRole('button',{name:'Crear empresa y administrador'}).click();
+   await page.waitForURL(/nuevo_usuario\.html\?id=.*&ok=1/);
+   await page.locator('#userActivation').waitFor();
+   const records=await page.evaluate(()=>globalThis.qaRead());
+   const company=Object.entries(records).find(([key,value])=>key.startsWith('empresas/')&&value.nombre==='Hotel QA Independiente');
+   assert.ok(company);
+   assert.equal(company[1].telefono,'123456789');
+   const identity=records['usuarios/'+company[1].admin_inicial_id];
+   assert.equal(identity.rol,'admin');
+   assert.equal(identity.email,email);
+   assert.equal(identity.empresa_id,company[0].split('/')[1]);
+   assert.equal(identity.estado_registro,'pendiente_auth');
+   assert.equal(records['email_index/'+email].usuario_id,company[1].admin_inicial_id);
  }],
 
  ['super-estados-alojamiento','/propiedades.html','[data-property-options="pa"]','superadmin',async page=>{
