@@ -45,6 +45,7 @@ export const query=(c,...filters)=>({...c,filters});
 const snap=(r,value)=>({id:r.id,exists:()=>value!==undefined,data:()=>value});
 export const getDoc=async r=>snap(r,read()[r.path]);
 export const getDocs=async c=>{
+ if(c.path.endsWith('/unidades') && window.failRoomRead && Object.values(read()).some(v=>v.nombre==='Habitación 104')){window.failRoomRead=false;throw Error('Sin conexión')}
  if(c.path==='propiedades' && window.failList){window.failList=false;throw Error('Sin conexión')}
  const matches=(v,o,x)=>o==='>'?v>x:o==='>='?v>=x:o==='<'?v<x:o==='in'?x.includes(v):v===x;
  const docs=Object.entries(read()).filter(([k,v])=>(c.group?k.split('/').at(-2)===c.path:k.split('/').slice(0,-1).join('/')===c.path)

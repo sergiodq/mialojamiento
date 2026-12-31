@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#ff385c">
-  <title>DondeParar · Unidades</title>
+  <title>DondeParar · Habitaciones</title>
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/responsive.css">
   <link rel="stylesheet" href="css/material3.css" data-material3>
@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="css/material-datetime.css">
   <link rel="stylesheet" href="css/material-app.css">
   <link rel="stylesheet" href="css/layout-responsive-2026.css">
+  <link rel="stylesheet" href="css/property-draft-modal.css">
   <link rel="stylesheet" href="css/mobile-audit.css">
   <link rel="stylesheet" href="css/controles.css">
   <link rel="stylesheet" href="css/material-app-shell.css">
@@ -30,10 +31,22 @@
           <div class="card pad management-list" id="unitList" tabindex="-1">
             <div class="management-list-heading"><div><h3 style="margin:0;">Habitaciones y unidades</h3><p>Consultá y administrá las unidades del alojamiento.</p></div><button type="button" id="btnNuevaUnidad" class="btn">+ Nueva habitación</button><a id="editLodgingFromRooms" class="btn-ghost" hidden>Editar alojamiento</a></div>
             <div id="unitPropertyContext" class="management-property-context"></div>
-            <p id="unitListCount" class="management-list-count" role="status"></p>
+            <p id="unitWarning" role="status" hidden></p>
+<div class="room-grid" id="roomFilters">
+<div class="field"><label for="roomSearch">Buscar habitación</label><input type="search" placeholder="Ej. 104" id="roomSearch"></div>
+<div class="field"><label for="roomType">Tipo</label><select id="roomType"><option value="">Todos</option></select></div>
+<div class="field"><label for="roomState">Estado</label><select id="roomState"><option value="">Todos</option><option value="on">Activas</option><option value="off">Inactivas</option></select></div>
+<div class="field"><label for="roomGuests">Plazas mínimas</label><input type="number" min="1" id="roomGuests" placeholder="Todas"></div>
+</div>
+<details id="roomDates"><summary>Consultar disponibilidad por fechas</summary><div class="room-grid">
+<div class="field"><label for="roomStart">Entrada</label><input type="date" id="roomStart"></div>
+<div class="field"><label for="roomEnd">Salida</label><input type="date" id="roomEnd"></div>
+<button id="checkDates" class="btn" type="button">Consultar</button></div><p id="dateResult" role="status"></p></details>
+<button id="clearRooms" class="btn-ghost" type="button" hidden>Limpiar filtros</button>
+<p id="unitListCount" class="management-list-count" role="status"></p>
             
 
-            <div class="table-wrap" style="margin-top:18px;">
+            <div class="table-wrap" role="region" tabindex="0" aria-label="Listado de habitaciones" style="margin-top:18px;">
               <table>
                 <thead>
                   <tr>
@@ -56,65 +69,42 @@
               <summary>Datos del alojamiento</summary>
               <div id="propertyResume" class="stat-list"></div>
             </details>
-            <p id="unitEditorContext" class="management-editor-context">Completá los datos para dar de alta una habitación.</p>
-
-            <h3 id="unitFormTitle" tabindex="-1" style="margin:0 0 12px;">Nueva unidad</h3>
-            <form id="unidadForm" class="form-grid">
-              <div class="field">
-                <label for="unit_codigo">Código interno</label>
-                <input id="unit_codigo" name="codigo" type="text" placeholder="Se genera automáticamente" readonly>
-                <small>Se genera automáticamente.</small>
-              </div>
-
-              <div class="field">
-                <label for="unit_nombre">Nombre</label>
-                <input id="unit_nombre" name="nombre" type="text" placeholder="Habitación 101" required>
-              </div>
-
-              <div class="field">
-                <label for="unit_tipo">Tipo de unidad</label>
-                <select id="unit_tipo" name="tipo_unidad"></select>
-              </div>
-
-              <div class="field">
-                <label class="checkbox-chip" style="margin-top:30px;">
-                  <input name="activa" type="checkbox" checked>
-                  <span>Unidad activa</span>
-                </label>
-              </div>
-
-              <div class="field">
-                <label for="capacidad_max">Capacidad máxima</label>
-                <input id="capacidad_max" name="capacidad_max" type="number" min="1" value="2" required>
-              </div>
-
-              <div class="field">
-                <label for="capacidad_adultos">Capacidad adultos</label>
-                <input id="capacidad_adultos" name="capacidad_adultos" type="number" min="0" value="2">
-              </div>
-
-              <div class="field">
-                <label for="capacidad_ninos">Capacidad niños</label>
-                <input id="capacidad_ninos" name="capacidad_ninos" type="number" min="0" value="0">
-              </div>
-
-              <div class="field full">
-                <label>Camas</label>
-                <div id="camasContainer" class="checkbox-list"></div>
-              </div>
-
-              <div class="field full">
-                <label>Comodidades</label>
-                <div id="comodidadesUnidad" class="checkbox-list"></div>
-              </div>
-
-              <div id="formFeedback" role="status" aria-live="polite" class="full"></div>
-
-              <div class="form-actions full">
-                <button id="btnCancelarEdicionUnidad" type="button" class="btn-ghost">Volver al listado</button>
-                <button type="submit" class="btn">Crear habitación</button>
-              </div>
-            </form>
+            <div class="room-head"><h3 id="unitFormTitle" tabindex="-1">Nueva habitación</h3><button type="button" class="btn-ghost" id="unitBack">‹ Habitaciones</button></div>
+<p id="unitEditorContext" class="management-editor-context"></p>
+<form id="unidadForm" class="form-grid" novalidate>
+  <div class="full room-progress"><span>* Obligatorio</span><span id="roomProgress"></span><progress max="5" value="0" aria-label="Datos obligatorios completos"></progress></div>
+  <details open class="full room-block"><summary>1. Datos principales</summary><div class="room-grid">
+    <div class="field" hidden><input id="unit_codigo" name="codigo" readonly></div>
+    <div class="field"><label for="unit_nombre">Nombre visible *</label><input id="unit_nombre" name="nombre" required maxlength="120" placeholder="Habitación 101"></div>
+    <div class="field"><label for="roomNumber">Número o referencia única</label><input id="roomNumber" name="numero" maxlength="60" placeholder="101 o Cabaña Sur"><small>Si lo dejás vacío, usamos el nombre.</small></div>
+    <div class="field"><label for="unit_tipo">Tipo de habitación *</label><select id="unit_tipo" name="tipo_unidad" required></select></div>
+    <div class="field"><label for="roomFloor">Piso o sector</label><input id="roomFloor" name="sector" maxlength="80" placeholder="Planta baja · Ala norte"></div>
+    <div class="field"><label for="roomArea">Superficie (m²)</label><input id="roomArea" name="superficie" type="number" min="0.1" step="0.1" inputmode="decimal"></div>
+    <div class="field full"><label for="roomAbout">Descripción para huéspedes</label><textarea id="roomAbout" name="descripcion" maxlength="2000" placeholder="Vista al mar, balcón y acceso al jardín"></textarea></div>
+    <div class="full" id="roomSeries"><label class="checkbox-chip"><input type="checkbox" id="batchRooms" name="serie">Crear varias habitaciones iguales</label>
+      <div id="seriesPanel" hidden><p>Usá el nombre como prefijo, por ejemplo “Habitación”. Se agrega un número a cada nombre. Hasta 10 por vez.</p>
+        <div class="room-grid"><div class="field"><label for="roomFrom">Desde *</label><input type="number" name="desde" id="roomFrom" min="1" max="99999" placeholder="101"></div>
+        <div class="field"><label for="roomTo">Hasta *</label><input type="number" name="hasta" id="roomTo" min="1" max="99999" placeholder="110"></div></div><p id="seriesResult" role="status"></p>
+      </div>
+    </div>
+  </div></details>
+  <details open class="full room-block"><summary>2. Capacidad</summary><div class="room-grid">
+    <div class="field"><label for="capacidad_max">Personas en total *</label><input id="capacidad_max" name="capacidad_max" type="number" min="1" max="999" inputmode="numeric" required></div>
+    <div class="field"><label for="capacidad_adultos">Máximo de adultos *</label><input id="capacidad_adultos" name="capacidad_adultos" type="number" min="0" max="999" inputmode="numeric" required></div>
+    <div class="field"><label for="capacidad_ninos">Máximo de niños *</label><input id="capacidad_ninos" name="capacidad_ninos" type="number" min="0" max="999" inputmode="numeric" required></div>
+    <small class="full">Cada máximo se aplica por separado. Con 2 plazas, hasta 2 adultos y hasta 1 niño, podés alojar 2 adultos o 1 adulto y 1 niño.</small>
+  </div></details>
+  <details class="full room-block"><summary>3. Distribución de camas</summary><div class="room-grid" id="camasContainer"></div><p id="bedHint" role="status"></p></details>
+  <details class="full room-block"><summary>4. Comodidades</summary><p>Marcá solo lo que ofrece esta habitación.</p><div id="comodidadesUnidad" class="checkbox-list"></div></details>
+  <details class="full room-block"><summary>5. Fotografías</summary><p>La primera imagen es la portada. Hasta 5 fotos JPG, PNG o WebP de 12 MB cada una.</p><label for="unitPhotos">Elegir fotos</label><input type="file" id="unitPhotos" accept="image/jpeg,image/png,image/webp" multiple><textarea name="galeria" hidden aria-label="Datos de las fotos"></textarea><div id="photoMessage" role="status"></div><div id="roomPhotos"></div></details>
+  <details class="full room-block"><summary>6. Administración</summary><div class="room-grid">
+    <label class="checkbox-chip full"><input name="activa" type="checkbox" checked>Habitación activa</label>
+    <div class="field full"><label for="unitNotes">Notas internas · solo para el equipo</label><textarea id="unitNotes" name="notas" maxlength="3000"></textarea></div>
+  </div></details>
+  <button type="button" class="btn-ghost full" id="previewRoom">Vista previa para huéspedes</button>
+  <div id="formFeedback" role="status" aria-live="polite" class="full"></div>
+  <div class="form-actions full"><button id="btnCancelarEdicionUnidad" type="button" class="btn-ghost">Volver al listado</button><button type="submit" class="btn">Crear habitación</button></div>
+</form>
           </div>
 
         </section>
@@ -126,5 +116,18 @@
   <script type="module" src="js/unidades.js"></script>
   <script type="module" src="js/material-selects.js"></script>
   <script type="module" src="js/material-datetime.js"></script>
-</body>
+<dialog id="propertyDraftDialog" class="property-draft-dialog" aria-labelledby="propertyDraftTitle" aria-describedby="propertyDraftDescription">
+    <section class="property-draft-dialog-content">
+      <div class="property-draft-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 9v5M12 17h.01"/></svg>
+      </div>
+      <h2 id="propertyDraftTitle">Cambios sin guardar</h2>
+      <p id="propertyDraftDescription">Todavía hay datos sin guardar de esta habitación.</p>
+      <div class="property-draft-dialog-actions">
+        <button type="button" id="propertyDraftStay" class="btn-ghost">Seguir editando</button>
+        <button type="button" id="propertyDraftContinue" class="btn">Salir de todos modos</button>
+      </div>
+    </section>
+  </dialog>
+<dialog id="roomPreview" aria-labelledby="roomPreviewTitle"><form method="dialog"><button class="btn-ghost">Cerrar</button></form><h2 id="roomPreviewTitle">Vista previa</h2><div id="roomPublic"></div></dialog></body>
 </html>

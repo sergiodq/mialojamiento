@@ -713,7 +713,7 @@ test('owner can go from alojamientos straight to the rooms and sees plain setup 
   try {
     const doc = roomsPage.window.document;
     assert.equal(doc.querySelector('#btnNuevaUnidad').textContent,'+ Agregar habitación');
-    assert.equal(doc.querySelector('label[for="capacidad_max"]').textContent,'¿Cuántas personas entran?');
+    assert.equal(doc.querySelector('label[for="capacidad_max"]').textContent,'Personas en total *');
     doc.querySelector('#btnNuevaUnidad').click();
     assert.equal(doc.querySelector('#camasContainer').closest('details').open,false);
     assert.equal(doc.querySelector('#unit_codigo').closest('.field').hidden,true);

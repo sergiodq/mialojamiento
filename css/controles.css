@@ -825,3 +825,67 @@ body.properties-page #propiedadesBody .table-actions {gap:6px!important}
  body.properties-page #propiedadForm .property-operation-hours {grid-template-columns:repeat(2,minmax(0,1fr))}
  #setupCount {margin-left:0}
 }
+
+/* Habitaciones */
+body.units-page #unidadForm {display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:14px!important}
+body.units-page [hidden]:is(#unitEditor,#unitList,#clearRooms,#unitWarning,#roomDates,#seriesPanel,#roomSeries),
+body.units-page #unidadForm [hidden] {display:none!important}
+.room-head,.room-progress {display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.room-head h3 {margin:0}
+.room-head #unitBack {width:auto!important}
+.room-progress {font-size:.88rem;color:#55485b}
+.room-progress progress {width:100%;height:9px;accent-color:#a81744}
+#unitEditor #unitEditorContext {background:none!important;padding:0!important;margin:4px 0 12px;overflow-wrap:anywhere}
+#unitEditor .unit-property-details {display:none}
+#unidadForm .room-block,#roomDates {min-width:0;background:white;border:1px solid #dedce6;border-radius:16px;padding:0 16px}
+#unidadForm .room-block[open],#roomDates[open] {padding-bottom:16px}
+#unidadForm .room-block>summary,#roomDates summary {padding:14px 0;cursor:pointer;font-weight:700}
+#unidadForm .room-block[open]>summary,#roomDates[open] summary {color:#991438}
+body.units-page .room-grid,#roomPhotos {display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));align-items:start}
+body.units-page .room-grid>* {min-width:0;margin:0}
+body.units-page .room-grid>.full {grid-column:1/-1!important}
+body.units-page .room-grid .field {grid-column:auto;gap:6px}
+body.units-page .room-grid .field.full {grid-column:1/-1}
+body.units-page .room-grid .field label {font-weight:600;font-size:.88rem}
+body.units-page #roomFilters {grid-template-columns:repeat(4,minmax(0,1fr));margin:14px 0}
+body.units-page #roomDates .room-grid {align-items:end}
+#unitWarning,#bedHint:not(:empty),#dateResult:not(:empty),#photoMessage:not(:empty) {padding:10px 14px;background:#fff0f3;color:#761036;border-radius:12px;margin:10px 0;font-size:.9rem}
+#unitIssue {color:#98143b;font-weight:600}
+#seriesPanel {padding:10px 0}
+#roomPhotos>div {display:grid;gap:8px;text-align:center;color:#921335}
+#unitPhotos {width:100%;min-width:0;margin:10px 0}
+#roomPhotos img,#roomPublic img {width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:12px}
+#roomPublic img~img {width:48%;margin:1%}
+#roomPreview {width:min(94vw,620px);max-height:85dvh;border:none;border-radius:20px;padding:20px;color:#22223b;overflow:auto;overflow-wrap:anywhere}
+#roomPreview form {float:right}
+#roomPreview::backdrop {background:#211e3788}
+#roomPublic p:first-of-type {font-size:1.3rem;font-weight:700}
+.bedStep {display:grid;grid-template-columns:48px minmax(0,1fr) 48px;gap:6px}
+#unidadForm .bedStep button {height:48px;background:#ffe2e8;color:#891338;border:none;font-size:1.4rem;border-radius:14px;cursor:pointer}
+#unidadForm .bedStep input {text-align:center;min-width:0;padding-inline:4px!important}
+#unidadesBody .bed-line {display:block;color:#575468}
+#unidadesBody .room-sub {display:none}
+#unidadesBody a.btn-ghost,body.units-page #unidadesBody .copyUnit {border:0;border-radius:18px;padding:8px 10px;background:#f7f2f6;color:#851538;font-weight:650;cursor:pointer}
+body.units-page #unidadesBody .unit-row-actions {gap:5px;flex-wrap:wrap;justify-content:flex-start}
+body.units-page #unidadesBody .unit-row-actions .management-deactivate {font-weight:500!important;color:#675367!important;background:transparent!important}
+#unitList .table-wrap:focus-visible {outline:2px solid #a51740}
+#unitList #clearRooms {margin-top:8px}
+@media(max-width:839px){
+ body.units-page #roomFilters {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ body.units-page #roomFilters .field input {padding-inline:9px!important}
+ body.units-page #unidadesBody .room-sub {display:block;color:#554a62}
+ body.units-page #unidadesBody .unit-row-actions {display:grid!important;grid-template-columns:1fr 1fr;width:100%}
+ body.units-page #unidadesBody .unit-row-actions>* {width:100%!important;max-width:none!important;min-height:44px!important;text-align:center;justify-content:center}
+ #unidadForm .room-block,#roomDates {padding-inline:12px}
+ body.units-page #roomFilters .field label {font-size:.8rem}
+}
+
+@media (min-width:1050px){
+ body.units-page #unidadForm details:first-of-type .room-grid:first-of-type {grid-template-columns:repeat(6,minmax(0,1fr))}
+ body.units-page #unidadForm details:first-of-type .room-grid:first-of-type>.field:not(.full) {grid-column:span 2}
+ body.units-page #unidadForm details:first-of-type .room-grid:first-of-type>.field:nth-child(2) {grid-column:span 4}
+}
+@media(max-width:839px){
+ body.material-app-shell.units-page #unidadesBody td .table-actions.unit-row-actions {display:grid!important;grid-template-columns:1fr 1fr!important;gap:5px!important}
+ body.material-app-shell.units-page #unidadesBody td .table-actions.unit-row-actions>* {width:100%!important;min-width:0!important;max-width:none!important}
+}

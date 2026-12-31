@@ -42,7 +42,7 @@
             </div>
             <p id="reservationWizardStatus" class="reservation-wizard-status sr-only" aria-live="polite" hidden></p>
 
-            <p id="requiredGuide"><strong>* Campos obligatorios</strong> · Alojamiento, entrada y salida, habitación, nombre del huésped, cantidad de huéspedes y estado.</p>
+            <p id="requiredGuide"><strong>* Campos obligatorios</strong> · Alojamiento, entrada y salida, habitación, nombre del huésped, total de huéspedes, niños y estado.</p>
             <form id="reservaForm" class="section form-grid">
               <div class="reservation-step" data-reservation-step="0">
                 <h4 class="reservation-step-title" data-step-heading tabindex="-1">¿Dónde y cuándo?</h4>
@@ -96,8 +96,10 @@
                     </div>
                   </div>
                   <div class="field full">
-                    <label for="huespedes">Cantidad de huéspedes</label>
+                    <label for="huespedes">Total de huéspedes</label>
                     <input id="huespedes" aria-describedby="capacityHint capacityError" name="huespedes" type="number" min="1" value="1" required>
+                    <label for="guestChildren">De ellos, ¿cuántos son niños?</label>
+                    <input id="guestChildren" name="ninos" type="number" min="0" step="1" value="0" required inputmode="numeric">
                     <small id="capacityHint">Seleccioná una habitación para ver su capacidad.</small>
                     <small id="capacityError" role="alert" hidden></small>
                   </div>

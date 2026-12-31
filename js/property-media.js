@@ -1,6 +1,6 @@
 const validPhoto = url => typeof url === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(url);
 
-async function compress(file) {
+export async function compress(file) {
   if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 12*1024*1024)
     throw Error('Elegí una imagen JPG, PNG o WebP de hasta 12 MB.');
   const image = await createImageBitmap(file);

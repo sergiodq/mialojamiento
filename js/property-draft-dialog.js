@@ -2,6 +2,7 @@
    No interfiere con la advertencia del propio navegador al cerrar la pestaña. */
 export function createPropertyDraftDialog(dialog) {
   if (!dialog) throw new Error('No se encontró el diálogo de borradores.');
+  const subject = dialog.closest('body')?.classList.contains('units-page') ? 'esta habitación' : 'este alojamiento';
   const title = dialog.querySelector('#propertyDraftTitle');
   const description = dialog.querySelector('#propertyDraftDescription');
   const back = dialog.querySelector('#propertyDraftStay');
@@ -34,13 +35,13 @@ export function createPropertyDraftDialog(dialog) {
     previousFocus = dialog.ownerDocument.activeElement;
     if (mode === 'restore') {
       title.textContent = 'Recuperar borrador';
-      description.textContent = 'Encontramos datos de este alojamiento que quedaron sin guardar. ¿Querés continuar donde lo dejaste?';
+      description.textContent = 'Encontramos datos de ' + subject + ' que quedaron sin guardar. ¿Querés continuar donde lo dejaste?';
       back.textContent = 'Descartar borrador';
       proceed.textContent = 'Recuperar datos';
     } else {
       title.textContent = 'Cambios sin guardar';
       description.textContent = discard
-        ? 'Si volvés al listado, se descartarán los cambios de este alojamiento.'
+        ? 'Si volvés al listado, se descartarán los cambios de ' + subject + '.'
         : 'Todavía hay datos sin guardar. Si salís ahora, conservaremos el borrador para que puedas recuperarlo cuando vuelvas.';
       back.textContent = 'Seguir editando';
       proceed.textContent = discard ? 'Descartar y salir' : 'Salir de todos modos';

@@ -247,6 +247,10 @@ function updateCapacityHint() {
   }
 
   const unit = units.find((item) => item.id === unitId);
+  if(unit && !groupFits(unit) && error.hidden){
+    error.hidden=false;
+    error.textContent='El grupo supera los límites de adultos o niños. Cambiá las cantidades o elegí otra habitación.';
+  }
   hint.textContent = unit
     ? `Capacidad máxima: ${unit.capacidad_max}. Adultos: ${unit.capacidad_adultos}. Niños: ${unit.capacidad_ninos}.`
     : qs('#reservaForm').dataset.ownerWizard === 'true'
@@ -316,7 +320,7 @@ async function loadUnits(propertyId, preserveSelection = '') {
 
   select.innerHTML = units.length
     ? `<option value="">${qs('#reservaForm').dataset.ownerWizard === 'true' ? 'Elegí una habitación' : 'Seleccionar unidad...'}</option>${units
-        .map((unit) => `<option value="${escapeHtml(unit.id)}">${escapeHtml(unit.codigo || unit.nombre)} · ${escapeHtml(unit.nombre)}</option>`)
+        .map((unit) => `<option value="${escapeHtml(unit.id)}">${escapeHtml(roomLabel(unit))}</option>`)
         .join('')}`
     : '<option value="">Sin unidades activas</option>';
 
@@ -340,6 +344,7 @@ async function fillEditData() {
   }
   qs('[name="estado"]').value = editingReservation.estado || 'pendiente';
   qs('[name="huespedes"]').value = editingReservation.huespedes || 1;
+  qs('#guestChildren').value=editingReservation.ninos??0;
   qs('[name="total"]').value = editingReservation.total || '';
   qs('[name="observaciones"]').value = editingReservation.observaciones || '';
   qs('[name="propiedad_id"]').value = editingReservation.propiedad_id || '';
@@ -393,6 +398,16 @@ function conflictsForManual(reservations, input, manualLabel, catalog) {
     canonicalUnits.some(unit => hasReservationConflict({ reservations, ...input, unit, manualLabel }));
 }
 
+function roomLabel(unit){
+  const id=unit.numero || (!unit.codigo?.startsWith('UNI-') && unit.codigo);
+  return id && !normalizeText(unit.nombre).split('-').includes(normalizeText(id))?id+' · '+unit.nombre:unit.nombre;
+}
+function groupFits(unit){
+  const total=Number(qs('#huespedes').value||1), children=Number(qs('#guestChildren').value);
+  if(children<0 || children>total || !Number.isInteger(children))return false;
+  if(!unit)return true;
+  return total<=unit.capacidad_max && (!unit.limites || (children<=unit.capacidad_ninos && total-children<=unit.capacidad_adultos));
+}
 function renderAvailability() {
   const hint = qs('#reservationAvailability');
   const retry = qs('#retryAvailability');
@@ -406,14 +421,20 @@ function renderAvailability() {
   if (summary) {
     summary.textContent = input.arrival && input.departure && input.arrival < input.departure
       ? `Entrada: ${formatDate(input.arrival)} · Salida: ${formatDate(input.departure)}` : '';
-    const roomName = manual ? manualLabel : units.find(unit => unit.id === select.value)?.nombre;
+    const room=units.find(unit=>unit.id===select.value);
+    const roomName=manual?manualLabel:room?roomLabel(room):'';
     qs('#ownerBookingReview').textContent = [roomName, summary.textContent].filter(Boolean).join(' · ');
     hint.dataset.state = availability.state;
   }
   const ready = availability.state === 'ready' && active;
   const manualOccupied = ready && manual && manualLabel &&
     conflictsForManual(availability.reservations, input, manualLabel, catalogUnits);
-  const occupiedMessage = 'La habitación elegida está ocupada. Cambiá la habitación o las fechas.';
+  const selectedRoom=units.find(u=>u.id===select.value);
+  const children=qs('#guestChildren');
+  children.max=qs('#huespedes').value||'1';
+  const occupiedMessage = !manual && selectedRoom && !groupFits(selectedRoom)
+    ? 'Revisá el total de huéspedes y los límites de adultos y niños.'
+    : 'La habitación elegida está ocupada. Cambiá la habitación o las fechas.';
 
   retry.hidden = availability.state !== 'error' || !active;
   let availableCount = 0;
@@ -422,14 +443,14 @@ function renderAvailability() {
   for (const option of select.options) {
     const unit = units.find(item => item.id === option.value);
     if (!unit) continue;
-    const incompatible = Number(qs('#huespedes').value || 1) > Number(unit.capacidad_max);
+    const incompatible = !groupFits(unit);
     const occupied = (ready && hasReservationConflict({ reservations: availability.reservations, ...input, unit })) || incompatible;
     if (!occupied) availableCount++;
     if (occupied && option.value === select.value) selectedOccupied = true;
     // Keep the selected room selected when dates change, so the user sees why it needs attention.
     option.disabled = occupied && option.value !== select.value;
     option.dataset.occupied = String(Boolean(occupied));
-    const label = `${unit.codigo || unit.nombre} · ${unit.nombre}${incompatible ? ' (capacidad insuficiente)' : occupied ? ' (ocupada)' : ''}`;
+    const label = `${roomLabel(unit)}${incompatible ? ' (capacidad insuficiente)' : occupied ? ' (ocupada)' : ''}`;
     if (option.textContent !== label) option.textContent = label;
   }
   // The native selector and its Material wrapper reflect the same ordering.
@@ -490,6 +511,7 @@ async function refreshAvailability() {
 }
 
 function bindFormInteractions() {
+  qs('#guestChildren').addEventListener('input',()=>{updateCapacityHint();renderAvailability();});
   qs('#huespedes').addEventListener('input', () => { updateCapacityHint(); renderAvailability(); });
   qs('#requiredGuide').hidden = isSoporte(currentProfile);
   const datesChanged = () => {
@@ -554,6 +576,7 @@ async function saveReservation(event) {
     }
     const selectedUnit = manual ? null : units.find((item) => item.id === (qs('[name="unidad_id"]', form)?.value || ''));
 
+    if(!groupFits(selectedUnit))throw Error('Revisá la cantidad de huéspedes, adultos y niños.');
     if (!manual && !selectedUnit) {
       throw new Error('Seleccioná una unidad real para la reserva.');
     }
@@ -638,7 +661,7 @@ async function init() {
 
   if (presetPropertyId && properties.some((item) => item.id === presetPropertyId)) {
     qs('[name="propiedad_id"]').value = presetPropertyId;
-    await loadUnits(presetPropertyId);
+    qs('#propiedad_id').dispatchEvent(new window.Event('m3:sync'));
   }
 
   if (reservationId) {
@@ -651,7 +674,20 @@ async function init() {
     const extra = qs('.owner-optional-fields');
     if (extra && (editingReservation.total || editingReservation.observaciones)) extra.open = true;
   } else {
-    await loadUnits(qs('[name="propiedad_id"]')?.value || '');
+    const link=new URLSearchParams(window.location.search);
+    const property=qs('#propiedad_id').value;
+    const preset=property===presetPropertyId && link.get('habitacion');
+    if(preset){
+      for(const id of ['fecha_inicio','fecha_fin','huespedes']){
+        const value=link.get(id);
+        if(value && (id==='huespedes'?/^[1-9]\d{0,2}$/:/^\d{4}-\d{2}-\d{2}$/).test(value)){
+          qs('#'+id).value=value;
+          qs('#'+id).dispatchEvent(new window.Event('input'));
+        }
+      }
+    }
+    await loadUnits(property,preset||'');
+    if(preset)qs('#unidad_id').dispatchEvent(new window.Event('change',{bubbles:true}));
   }
   updateDateLimits();
   if (isSoporte(currentProfile)) {

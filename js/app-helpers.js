@@ -466,8 +466,13 @@ export function normalizeUnitDoc(raw = {}, id = '') {
     nombre: raw.nombre || '',
     tipo_unidad: raw.tipo_unidad || '',
     capacidad_max: toNumber(raw.capacidad_max, 0),
-    capacidad_adultos: toNumber(raw.capacidad_adultos, 0),
-    capacidad_ninos: toNumber(raw.capacidad_ninos, 0),
+    capacidad_adultos: toNumber(raw.max_adultos ?? raw.capacidad_adultos,0),
+    capacidad_ninos: toNumber(raw.max_ninos ?? raw.capacidad_ninos,0),
+    limites: raw.max_adultos != null && raw.max_ninos != null,
+    numero: raw.numero || '', sector:raw.sector || '', superficie:raw.superficie ?? '',
+    descripcion:raw.descripcion || '', notas:raw.notas || '', revision:raw.revision || '',
+    distribucion: raw.distribucion || null,
+    galeria:Array.isArray(raw.galeria)?raw.galeria:[],
     camas: uniqueStrings(raw.camas || []),
     comodidades: uniqueStrings(raw.comodidades || []),
     activa: raw.activa !== false,
@@ -504,6 +509,7 @@ export function normalizeReservationDoc(raw = {}, id = '') {
     fecha_fin: fechaFin,
     estado: raw.estado || 'pendiente',
     huespedes: toNumber(raw.huespedes, 1),
+    ninos: raw.ninos ?? null,
     total: toNumber(raw.total, 0),
     observaciones: raw.observaciones || '',
     empresa_id: raw.empresa_id || '',
@@ -1586,9 +1592,10 @@ export async function listScopedProperties(profile, { includeInactive = false } 
   return includeInactive ? items : items.filter(item => item.activo);
 }
 
-export async function listUnitsByProperty(propertyId, { includeInactive = false } = {}) {
+export async function listUnitsByProperty(propertyId, { includeInactive = false, requireFresh = false } = {}) {
   if (!propertyId) return [];
   const snap = await getDocs(query(collection(db, 'propiedades', propertyId, 'unidades'), orderBy('codigo')));
+  if(requireFresh && snap.metadata?.fromCache) throw Error('No se pudo comprobar la lista de habitaciones en línea.');
   const items = snap.docs.map(docSnap => normalizeUnitDoc(docSnap.data(), docSnap.id));
   return includeInactive ? items : items.filter(item => item.activa);
 }
@@ -1805,7 +1812,9 @@ export function buildReservationPayload({
     propiedad_nombre: selectedProperty.nombre,
     unidad_id: selectedUnit?.id || '',
     unidad: unitLabel,
-    unidad_nombre: selectedUnit?.nombre || unidadManual || unitLabel,
+    unidad_nombre: selectedUnit?.numero && !normalizeText(selectedUnit.nombre).split('-').includes(normalizeText(selectedUnit.numero))
+      ? selectedUnit.numero+' · '+selectedUnit.nombre : selectedUnit?.nombre || unidadManual || unitLabel,
+    ninos: toNumber(qs('#guestChildren',form)?.value,0),
     unidad_key: selectedUnit?.id || normalizeText(unitLabel || 'unidad-manual'),
     capacidad_unidad: selectedUnit?.capacidad_max || toNumber(qs('[name="capacidad_manual"]', form)?.value, 0),
     fecha_inicio: qs('[name="fecha_inicio"]', form)?.value || '',
@@ -1866,6 +1875,9 @@ export function validateReservationData(reservation, { existingReservation = nul
   if (!Number.isInteger(reservation.huespedes) || reservation.huespedes < 1) {
     throw new Error('Indicá una cantidad entera de huéspedes, mayor a cero.');
   }
+  if (reservation.ninos!=null && (!Number.isInteger(reservation.ninos) || reservation.ninos<0 || reservation.ninos>reservation.huespedes)) {
+    throw Error('Revisá la cantidad de niños en relación con el total de huéspedes.');
+  }
   if (!Number.isFinite(reservation.total) || reservation.total < 0) {
     throw new Error('El importe total no puede ser negativo.');
   }
@@ -1921,6 +1933,12 @@ export async function saveReservationWithLocks(reservationPayload, reservationId
           (!preservesRoomAndNights || reservationPayload.huespedes > previous.huespedes)) {
         throw new Error('La cantidad de huéspedes supera la capacidad actual de la habitación.');
       }
+      if (currentUnit.limites && reservationPayload.ninos != null &&
+          (!preservesRoomAndNights || previous.huespedes!==reservationPayload.huespedes || previous.ninos!==reservationPayload.ninos) &&
+          (reservationPayload.ninos<0 || !Number.isInteger(reservationPayload.ninos) ||
+           reservationPayload.ninos>reservationPayload.huespedes || reservationPayload.ninos>currentUnit.capacidad_ninos ||
+           reservationPayload.huespedes-reservationPayload.ninos>currentUnit.capacidad_adultos))
+        throw Error('La cantidad de adultos o niños supera el límite de la habitación.');
       reservationPayload = { ...reservationPayload, capacidad_unidad: currentUnit.capacidad_max };
     }
 
@@ -2018,7 +2036,7 @@ export async function assertPropertyCanBeDeactivated(profile, property) {
 export async function assertUnitCanBeDeactivated(profile, propertyId, unit) {
   let reservations;
   try {
-    reservations = await listReservationsForAvailability(profile, propertyId);
+    reservations = await listReservationsForAvailability(profile, propertyId,{requireFresh:true});
   } catch {
     throw new Error('No pudimos comprobar las reservas de la habitación. Reintentá antes de desactivarla.');
   }

@@ -505,3 +505,29 @@ test('owner can create a lodging with its gallery and edit it transactionally wi
   await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(),'propiedades',ref.id)));
   await assertFails(updateDoc(doc(dbFor('desk'),'propiedades',ref.id),{revision:'denied'}));
 });
+
+test('room inventory serializes duplicate numbers and checks independent guest limits',async()=>{
+  const db=dbFor('admin'),helpers=await realHelpers(db,'admin');
+  const parent=doc(db,'propiedades','pa');
+  const create=async()=>{
+    const ref=doc(collection(parent,'unidades'));
+    await firestore.runTransaction(db,async tx=>{
+      await tx.get(parent);
+      const list=await helpers.listUnitsByProperty('pa',{includeInactive:true,requireFresh:true});
+      if(list.some(u=>u.numero==='104'))throw Error('Duplicado');
+      tx.update(parent,{inventario_revision:ref.id});
+      tx.set(ref,{nombre:'Doble',numero:'104',codigo:ref.id,activa:true,capacidad_max:2,
+        capacidad_adultos:2,capacidad_ninos:0,max_adultos:2,max_ninos:1,revision:ref.id});
+    });
+    return ref.id;
+  };
+  const results=await Promise.allSettled([create(),create()]);
+  assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
+  assert.match(results.find(r=>r.status==='rejected').reason.message,/Duplicado/);
+  const id=results.find(r=>r.status==='fulfilled').value;
+  const arrival=helpers.addDaysISO(helpers.todayISO(),10);
+  const payload={...reservation(),unidad_id:id,unidad_key:id,huespedes:2,ninos:2,fecha_inicio:arrival,fecha_fin:helpers.addDaysISO(arrival,1)};
+  await assert.rejects(helpers.saveReservationWithLocks(payload),/adultos o niños/);
+  await helpers.saveReservationWithLocks({...payload,ninos:1});
+  await assertFails(updateDoc(doc(dbFor('desk'),'propiedades','pa','unidades',id),{activa:false}));
+});

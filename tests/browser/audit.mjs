@@ -204,7 +204,88 @@ async function fillLodging(p,mode){
  },mode);
 }
 
+const roomPath='/unidades.html?propiedad=pa',newRoom=roomPath+'&agregar=1',roomReady='#unit_nombre',roomTable='#unidadesBody tr',roomSave='#unidadForm button[type=submit]';
+async function fillUnit(p,name='Habitación 104'){
+ await p.fill(roomReady,name);
+ await p.evaluate(()=>{const el=document.querySelector('#unit_tipo');el.value='doble';el.dispatchEvent(new Event('change',{bubbles:true}))});
+ await p.fill('#capacidad_ninos','1');
+}
+async function cleanUnit(p){await p.evaluate(()=>localStorage.removeItem('qa-db'))}
+const roomTests=[
+ ['room-retry',newRoom,roomReady,'admin',async p=>{
+   await fillUnit(p);await p.evaluate(()=>window.failRoomRead=true);await p.click(roomSave);
+   await p.locator('#unitWarning').waitFor();
+   assert.equal(await p.isVisible(roomSave),false);
+   assert.equal(await p.evaluate(()=>Object.values(qaRead()).filter(x=>x.nombre==='Habitación 104').length),1);
+   await cleanUnit(p)
+ }],
+ ['room-limits',newRoom,roomReady,'admin',async p=>{
+   await fillUnit(p);await p.click(roomSave);
+   await p.locator('tr').filter({hasText:'104'}).locator('a').click();
+   await p.waitForFunction(()=>document.querySelector('#unidad_id')?.value);
+   await p.fill('#huespedes','2');await p.fill('#guestChildren','1');
+   assert.equal(await p.locator('#unidad_id').evaluate(el=>el.selectedOptions[0].dataset.occupied),'false');
+   await p.fill('#guestChildren','2');
+   assert.equal(await p.locator('#unidad_id').evaluate(el=>el.selectedOptions[0].dataset.occupied),'true');
+   await cleanUnit(p)
+ }],
+ ['room-draft',newRoom,roomReady,'admin',async p=>{
+   await fillUnit(p);await p.locator('#topbar a[href*="propiedades"]').first().click();
+   await p.click('#propertyDraftContinue');await p.waitForURL('**/propiedades.html*');
+   await p.goto(new URL(newRoom,p.url()).href);await p.click('#propertyDraftContinue');
+   assert.equal(await p.inputValue(roomReady),'Habitación 104');
+   assert.equal(await p.inputValue('#unit_tipo'),'doble');
+ }],
+ ['room-new',newRoom,roomReady,'admin'],
+ ['room-batch',newRoom,roomReady,'admin',async p=>{
+   await fillUnit(p,'Habitación');await p.check('#batchRooms');await p.fill('#roomFrom','101');await p.fill('#roomTo','110');await p.click(roomSave);
+   await p.locator('#unitList:visible').waitFor();assert.equal(await p.locator(roomTable).count(),13);
+   await p.click('#btnNuevaUnidad');await fillUnit(p,'Otra');await p.check('#batchRooms');await p.fill('#roomFrom','110');await p.fill('#roomTo','112');await p.click(roomSave);
+   await p.locator('#formFeedback .callout').waitFor();assert.match(await p.innerText('#formFeedback'),/existe/);
+   assert.equal(await p.evaluate(()=>Object.values(qaRead()).some(v=>v.nombre==='Otra 111')),false);await cleanUnit(p);
+ }],
+ ['room-copy',roomPath,roomTable,'admin',async p=>{
+   await p.click('.copyUnit[data-id=existing]');assert.equal(await p.inputValue('#unit_tipo'),'Habitación doble');
+   await p.fill(roomReady,'Habitación 105');await p.click(roomSave);await p.locator('#unitList:visible').waitFor();
+   await p.fill('#roomSearch','105');assert.equal(await p.locator(roomTable).count(),1);await cleanUnit(p)
+ }],
+ ['room-photo',newRoom,roomReady,'admin',async p=>{
+   await fillUnit(p);
+   await p.locator('#camasContainer').evaluate(el=>el.closest('details').open=true);
+   await p.locator('#camasContainer [data-step="1"]').first().click();
+   await p.locator('summary').filter({hasText:'Fotografías'}).click();
+   await p.setInputFiles('#unitPhotos',[resolve(root,'img/costa-las-grutas.jpg'),resolve(root,'img/ilustracion-cabana.jpg')]);await p.locator('#roomPhotos img').nth(1).waitFor();
+   await p.click('[data-cover="1"]');const cover=await p.locator('#roomPhotos img').first().getAttribute('src');
+   await p.locator('summary').filter({hasText:'Administración'}).click();await p.fill('#unitNotes','interno QA');await p.click('#previewRoom');assert.doesNotMatch(await p.innerText('#roomPublic'),/interno QA/);
+   await p.click('#roomPreview button');await p.click(roomSave);await p.locator('tr').filter({hasText:'104'}).locator('.btnEditUnit').click();
+   assert.equal(await p.inputValue('#bed0'),'1');assert.equal(await p.inputValue('#capacidad_ninos'),'1');assert.equal(await p.locator('#roomPhotos img').first().getAttribute('src'),cover);
+   await p.fill(roomReady,'Habitación 105');await p.click(roomSave);await p.locator('tr').filter({hasText:'105'}).waitFor();await cleanUnit(p)
+ }],
+ ['room-stay',roomPath,roomTable,'admin',async p=>{
+   await p.evaluate(()=>{const db=qaRead();db['reservas/qa-stay'].huespedes=2;localStorage.setItem('qa-db',JSON.stringify(db))});
+   await p.click('.btnEditUnit[data-id=existing]');await p.fill('#capacidad_max','1');await p.fill('#capacidad_adultos','1');await p.click(roomSave);
+   await p.locator('#formFeedback .callout').waitFor();assert.match(await p.innerText('#formFeedback'),/reserva vigente/);await cleanUnit(p)
+ }],
+ ['room-race',roomPath,roomTable,'admin',async p=>{
+   await p.click('.btnEditUnit[data-id=existing]');await p.evaluate(()=>{const db=qaRead();db['propiedades/pa/unidades/existing'].revision='other';localStorage.setItem('qa-db',JSON.stringify(db))});await p.click(roomSave);
+   await p.locator('#formFeedback .callout').waitFor();assert.match(await p.innerText('#formFeedback'),/cambió/);await cleanUnit(p)
+ }],
+ ['room-back',newRoom,roomReady,'admin',async p=>{
+   await fillUnit(p);await p.click('#unitBack');await p.click('#propertyDraftStay');assert.equal(await p.inputValue(roomReady),'Habitación 104');
+   await p.click('#btnCancelarEdicionUnidad');await p.click('#propertyDraftContinue');await p.locator('#unitList:visible').waitFor();
+   assert.equal(new URL(p.url()).searchParams.has('agregar'),false);
+ }],
+ ['room-book',roomPath,roomTable,'admin',async p=>{
+   await p.click('#roomDates summary');await p.evaluate(()=>{for(const [k,v] of [['roomStart','2030-04-12'],['roomEnd','2030-04-15']])document.getElementById(k).value=v});await p.click('#checkDates');
+   await p.locator('#dateResult').filter({hasText:'disponibles'}).waitFor();
+   await p.click('a[href*="habitacion=disponible"]');await p.locator('#reservationWizardNext').waitFor();
+   await p.waitForFunction(()=>document.querySelector('#unidad_id').value==='disponible');
+   assert.equal(await p.inputValue('#fecha_inicio'),'2030-04-12');await p.click('#reservationWizardNext');await p.locator('#unidad_id + .m3-select-field button').first().waitFor()
+ }],
+ ['room-readonly',roomPath,roomTable,'soporte']
+];
 const scenarios=[
+ ...roomTests,
  ['inactivo-ficha',createLodge,readyLodge,'admin',async p=>{
    await fillLodging(p,'inactive');await p.click(saveLodge);
    await p.locator('#propertyList:not([hidden])').waitFor();
