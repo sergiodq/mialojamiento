@@ -415,6 +415,38 @@ const scenarios=[
    if(await account.isVisible()){await account.click();await page.locator('#m3-options-drawer:not([hidden])').waitFor();assert.match(await page.locator('#m3-options-drawer').textContent(),/Posada QA Empresa/);}
  }],
  ['usuario-alta','/nuevo_usuario.html','#usuarioForm #nombre','admin'],
+ ['clave-propia','/nuevo_usuario.html?id=qa','#ownPassword','admin',async p=>{
+   await p.click('#ownPassword summary');
+   await p.fill('#currentPassword','incorrecta');
+   await p.fill('#nextPassword','nueva-qa');
+   await p.fill('#repeatPassword','distinta');
+   await p.click('#passwordForm button');
+   assert.match(await p.innerText('#passwordFeedback'),/no coinciden/);
+   await p.fill('#repeatPassword','nueva-qa');
+   await p.click('#passwordForm button');
+   assert.match(await p.innerText('#passwordFeedback'),/incorrecta/);
+   assert.equal(await p.evaluate(()=>!!window.qaUpdated),false);
+   await p.fill('#currentPassword','actual-qa');
+   await p.click('#passwordForm button');
+   assert.equal(await p.evaluate(()=>window.qaUpdated),true);
+   assert.equal(await p.inputValue('#nextPassword'),'');
+ }],
+ ['clave-ajena','/nuevo_usuario.html?id=reader','#sendUserPasswordReset','admin',async p=>{
+   assert.equal(await p.isVisible('#ownPassword'),false);
+ }],
+ ['servicios-unicos','/propiedades.html?editar=pa','#propertyEditor:not([hidden]) #prop_nombre','admin',async p=>{
+   await p.evaluate(()=>{
+     const db=window.qaRead();
+     db['propiedades/pa'].comodidades_generales=['desayuno','pet friendly','recepción 24h','wifi'];
+     localStorage.setItem('qa-db',JSON.stringify(db));
+   });
+   await p.goto(new URL('/propiedades.html?editar=pa',p.url()).href);
+   await p.locator('#propertyEditor:not([hidden]) #prop_nombre').waitFor();
+   for(const id of ['recepcion24h','incluyeDesayuno','admiteMascotas']) assert.ok(await p.isChecked('#'+id));
+   assert.doesNotMatch(await p.textContent('#comodidadesGenerales'),/desayuno|pet friendly|recepción 24h/i);
+   assert.ok(await p.isChecked('#comodidadesGenerales input[value="wifi"]'));
+   await p.evaluate(()=>localStorage.removeItem('qa-db'));
+ }],
  ['usuario-editar','/nuevo_usuario.html?id=pending','#userActivation','superadmin',async page=>{
    assert.ok(await page.locator('#rol').isDisabled());
    assert.ok(await page.locator('#empresaChoice').isDisabled());

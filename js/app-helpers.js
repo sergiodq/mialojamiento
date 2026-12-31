@@ -76,13 +76,10 @@ export const UNIT_TYPES = [
 
 export const GENERAL_AMENITIES = [
   'wifi',
-  'desayuno',
   'estacionamiento',
   'pileta',
   'spa',
   'gimnasio',
-  'pet friendly',
-  'recepción 24h',
   'aire acondicionado',
   'restaurante',
   'traslado',
@@ -418,6 +415,10 @@ export function normalizeUserDoc(raw = {}, id = '') {
 }
 
 export function normalizePropertyDoc(raw = {}, id = '') {
+  // Older records could store the same service only in the checklist.
+  const amenities = uniqueStrings(raw.comodidades_generales || []);
+  const legacy = new Set(amenities.map(normalizeText));
+  const separate = ['recepcion-24h','recepcion-24-horas','desayuno','incluye-desayuno','pet-friendly','admite-mascotas'];
   return {
     id,
     nombre: raw.nombre || '',
@@ -436,16 +437,16 @@ export function normalizePropertyDoc(raw = {}, id = '') {
     empresa_id: raw.empresa_id || '',
     check_in: raw.check_in || '14:00',
     check_out: raw.check_out || '10:00',
-    recepcion_24h: raw.recepcion_24h === true,
+    recepcion_24h: raw.recepcion_24h === true || legacy.has('recepcion-24h') || legacy.has('recepcion-24-horas'),
     horario_recepcion_desde: raw.horario_recepcion_desde || '08:00',
     horario_recepcion_hasta: raw.horario_recepcion_hasta || '22:00',
     telefono: raw.telefono || '',
     email_contacto: raw.email_contacto || '',
-    incluye_desayuno: raw.incluye_desayuno === true,
-    admite_mascotas: raw.admite_mascotas === true,
+    incluye_desayuno: raw.incluye_desayuno === true || legacy.has('desayuno') || legacy.has('incluye-desayuno'),
+    admite_mascotas: raw.admite_mascotas === true || legacy.has('pet-friendly') || legacy.has('admite-mascotas'),
     politica_cancelacion: raw.politica_cancelacion || '',
     observaciones_internas: raw.observaciones_internas || '',
-    comodidades_generales: uniqueStrings(raw.comodidades_generales || []),
+    comodidades_generales: amenities.filter(value => !separate.includes(normalizeText(value))),
     created_at: raw.created_at || null,
     updated_at: raw.updated_at || null,
     creado_por: raw.creado_por || '',

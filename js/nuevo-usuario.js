@@ -1,10 +1,5 @@
-import {
-  db,
-  doc,
-  setDoc,
-  updateDoc,
-  serverTimestamp
-} from './firebase-config.js';
+import * as firebase from './firebase-config.js';
+const { db, doc, setDoc, updateDoc, serverTimestamp } = firebase;
 import {
   requireAuth,
   confirmAppAction,
@@ -362,6 +357,50 @@ async function saveUser(event) {
   }
 }
 
+function bindOwnPassword(uid) {
+  const panel = qs('#ownPassword');
+  const form = qs('#passwordForm');
+  const feedback = qs('#passwordFeedback');
+  const submit = form.querySelector('button');
+  const current = qs('#currentPassword'), next = qs('#nextPassword'), repeat = qs('#repeatPassword');
+  qs('#passwordAccount').defaultValue = firebase.auth.currentUser.email;
+  panel.hidden = false;
+  panel.addEventListener('toggle', () => {
+    if (!panel.open) { form.reset(); setFeedback(feedback); }
+  });
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    const user = firebase.auth.currentUser;
+    const fail = message => setFeedback(feedback, message, 'error');
+    if (!user?.email || user.uid !== uid) return fail('La sesión cambió. Volvé a ingresar.');
+    if (next.value !== repeat.value) return fail('Las contraseñas nuevas no coinciden.');
+    if (next.value === current.value) return fail('Elegí una contraseña distinta de la actual.');
+    const password = next.value;
+    setFeedback(feedback);
+    setButtonLoading(submit,true,'Actualizando…');
+    try {
+      const credential = firebase.EmailAuthProvider.credential(user.email, current.value);
+      await firebase.reauthenticateWithCredential(user, credential);
+      if (firebase.auth.currentUser !== user) return fail('La sesión cambió. Volvé a ingresar.');
+      await firebase.updatePassword(user, password);
+      form.reset();
+      setFeedback(feedback,'Tu contraseña se actualizó correctamente.','success');
+    } catch (error) {
+      current.value = '';
+      const messages = {
+        'auth/invalid-credential':'La contraseña actual es incorrecta.',
+        'auth/wrong-password':'La contraseña actual es incorrecta.',
+        'auth/weak-password':'Elegí una contraseña más segura.',
+        'auth/too-many-requests':'Hubo demasiados intentos. Probá más tarde.'
+      };
+      fail(messages[error.code] || 'No pudimos cambiar tu contraseña. Volvé a intentarlo.');
+    } finally {
+      setButtonLoading(submit,false);
+    }
+  });
+}
+
 async function init() {
   primeSidebarFromCache('usuarios');
   currentProfile = await requireAuth({ roles: ['superadmin', 'admin'], pageKey: 'usuarios' });
@@ -426,6 +465,11 @@ async function init() {
       existingUser.uid && existingUser.email &&
       canManageTargetUser(currentProfile, existingUser)) {
     recovery.hidden = false;
+    if (existingUser.uid === firebase.auth.currentUser?.uid && existingUser.uid === currentProfile.uid) {
+      bindOwnPassword(existingUser.uid);
+      recovery.querySelector('p').textContent = 'Si olvidaste tu contraseña, podés solicitar un enlace por correo.';
+      recoveryButton.textContent = 'Enviar enlace a mi correo';
+    }
     recoveryButton.addEventListener('click', async () => {
       const feedback = qs('#userPasswordRecoveryFeedback');
       setFeedback(feedback, '');

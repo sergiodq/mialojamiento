@@ -42,6 +42,22 @@
             <button type="button" id="userActivationCopy" class="btn-ghost" hidden>Copiar enlace de activación</button>
           </aside>
 
+          <details id="ownPassword" hidden>
+            <summary>Cambiar mi contraseña</summary>
+            <form id="passwordForm" method="post">
+              <input type="text" hidden autocomplete="username" id="passwordAccount" readonly>
+              <div class="field"><label for="currentPassword">Contraseña actual</label>
+                <input type="password" id="currentPassword" autocomplete="current-password" required></div>
+              <div class="field"><label for="nextPassword">Nueva contraseña</label>
+                <input type="password" id="nextPassword" autocomplete="new-password" minlength="6" required aria-describedby="passwordHint">
+                <small id="passwordHint">Mínimo 6 caracteres. Debe ser distinta de la actual.</small></div>
+              <div class="field"><label for="repeatPassword">Repetí la nueva contraseña</label>
+                <input type="password" id="repeatPassword" autocomplete="new-password" minlength="6" required></div>
+              <button type="submit" class="btn">Actualizar contraseña</button>
+            </form>
+            <div role="status" id="passwordFeedback"></div>
+          </details>
+
           <aside id="userPasswordRecovery" class="callout" hidden>
             <strong>Acceso y contraseña</strong>
             <p>Si la persona olvidó su contraseña, podés enviarle un enlace por correo para que elija una nueva.</p>

@@ -762,3 +762,11 @@ body .toast-wrap .toast-title { font-size: .9rem; font-weight: 750; color: var(-
   #usuarioForm.new-client-form > .form-actions > a { display:none!important; }
 }
 
+
+#ownPassword[hidden] {display:none!important}
+#ownPassword {margin:14px 0;border:1px solid #dfd8e2;border-radius:16px;background:white}
+#ownPassword summary {padding:15px 16px;cursor:pointer;color:#971238;font-weight:700}
+#passwordForm {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));align-items:start;gap:14px;padding:4px 16px 16px}
+#passwordForm .field {margin:0;min-width:0}
+#passwordForm button {grid-column:1/-1;justify-self:end}
+#passwordFeedback:not(:empty) {padding:0 16px 16px}

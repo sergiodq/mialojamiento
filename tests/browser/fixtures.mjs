@@ -60,5 +60,8 @@ export const serverTimestamp=()=>null;
 function writer(s){return {get:async r=>snap(r,s[r.path]),set:(r,v,o)=>put(s,r,v,o?.merge),update:(r,v)=>put(s,r,v,true),delete:r=>delete s[r.path],commit:async()=>persist(s)}}
 export const writeBatch=()=>writer(read());
 export const runTransaction=async(_,fn)=>{const w=writer(read());await fn(w);await w.commit()};
-export const onAuthStateChanged=()=>()=>{},signOut=async()=>{},signInWithEmailAndPassword=()=>{},createUserWithEmailAndPassword=()=>{},sendPasswordResetEmail=()=>{},sendSignInLinkToEmail=async()=>{},isSignInWithEmailLink=()=>false,signInWithEmailLink=()=>{},updatePassword=()=>{},deleteUser=()=>{},onSnapshot=()=>()=>{},Timestamp={};
+export const onAuthStateChanged=()=>()=>{},signOut=async()=>{},signInWithEmailAndPassword=()=>{},createUserWithEmailAndPassword=()=>{},sendPasswordResetEmail=()=>{},sendSignInLinkToEmail=async()=>{},isSignInWithEmailLink=()=>false,signInWithEmailLink=()=>{},EmailAuthProvider={credential:(email,password)=>({email,password})},reauthenticateWithCredential=async(user,cred)=>{
+ if(user!==auth.currentUser||cred.email!==user.email||cred.password!=='actual-qa')throw {code:'auth/invalid-credential'};
+ window.qaVerified=true;
+},updatePassword=async(user,password)=>{window.qaUpdated=window.qaVerified&&user===auth.currentUser&&password==='nueva-qa'},deleteUser=()=>{},onSnapshot=()=>()=>{},Timestamp={};
 `;
