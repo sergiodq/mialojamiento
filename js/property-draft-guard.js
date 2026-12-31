@@ -2,8 +2,14 @@
 const MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 export function formSnapshot(form) {
   const values = {};
+  const groups = new Set();
   for (const field of form.querySelectorAll('input[name],select[name],textarea[name]')) {
     if (field.disabled || field.readOnly || field.type === 'hidden' || field.type === 'password' || field.type === 'file') continue;
+    if (field.type === 'checkbox' && form.querySelectorAll('input[type="checkbox"][name="'+field.name+'"]').length > 1) {
+      if (!groups.has(field.name)) { values[field.name] = []; groups.add(field.name); }
+      if (field.checked) values[field.name].push(field.value);
+      continue;
+    }
     if (field.type === 'checkbox' || field.type === 'radio') {
       if (field.type === 'radio' && !field.checked) continue;
       if (field.type === 'checkbox' && field.name in values) {

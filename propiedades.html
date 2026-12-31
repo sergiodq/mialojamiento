@@ -30,7 +30,10 @@
 
         <section class="propiedades-stack management-layout">
           <div class="card pad propiedades-list-card management-list" id="propertyList" tabindex="-1">
-            <div class="management-list-heading"><div><h3>Alojamientos</h3><p>Consultá los alojamientos y administrá sus habitaciones.</p></div><button id="btnNuevaPropiedad" type="button" class="btn">+ Nuevo alojamiento</button></div>
+            <div class="management-list-heading">
+                <div><h3>Alojamientos</h3>
+                <p>Consultá los alojamientos y administrá sus habitaciones.</p></div>
+                <button id="btnNuevaPropiedad" type="button" class="btn">+ Nuevo alojamiento</button></div>
             <aside class="owner-first-room" id="ownerFirstRoom" hidden aria-live="polite">
               <strong id="ownerFirstRoomTitle"></strong>
               <a class="btn" id="ownerFirstRoomAction" href="unidades.html">Agregar mi primera habitación</a>
@@ -49,12 +52,12 @@
               </label>
             </div>
 
-            <ul id="mobilePropertyList" aria-label="Alojamientos"></ul>
+            <p id="listWarning" role="status" hidden></p><ul id="mobilePropertyList" aria-label="Alojamientos"></ul>
             <div class="table-wrap" style="margin-top:18px;">
               <table>
                 <thead>
                   <tr>
-                    <th>Propiedad</th>
+                    <th>Alojamiento</th>
                     <th>Código</th>
                     <th>Tipo</th>
                     <th>Ciudad</th>
@@ -73,16 +76,23 @@
               <div>
                 <h3 id="propertyFormTitle" tabindex="-1" style="margin:0 0 6px;">Nuevo alojamiento</h3>
                 <p id="propertyEditorContext" class="management-editor-context">Completá los datos para crear un alojamiento.</p>
-                
+
               </div>
+              <button type="button" id="propertyBack" class="btn-ghost">‹ Volver</button>
             </div>
 
-            <form id="propiedadForm" class="section form-grid property-form-grid">
-              <div class="full form-block-title">Identificación</div>
+            <form id="propiedadForm" novalidate class="section form-grid property-form-grid">
 
-              <div class="field compact-span-2 property-col ident-name">
+<div class="full" id="setupGuide">
+                <span>* Obligatorio · Datos básicos</span>
+                <span id="setupCount"></span>
+                <progress max="7" value="0" aria-label="Datos obligatorios completos"></progress></div>
+                <details class="full property-section" open>
+                <summary>1. Datos principales</summary>
+                <div class="property-section-fields">
+                <div class="field compact-span-2 property-col ident-name">
                 <label for="prop_nombre">Nombre comercial</label>
-                <input id="prop_nombre" name="nombre" type="text" placeholder="Hotel Centro" required>
+                <input id="prop_nombre" maxlength="320" name="nombre" type="text" placeholder="Hotel Centro" required>
               </div>
 
               <div class="field compact-span-1 property-col ident-code">
@@ -100,11 +110,14 @@
                 <label for="empresa_prop">Empresa</label>
                 <input id="empresa_prop" name="empresa_id" type="text" placeholder="empresa-demo">
               </div>
-
-
-              <div class="full form-block-title">Ubicación</div>
-
-              <div class="field compact-span-1 property-col loc-country">
+                <div class="field compact-span-4 property-col loc-description">
+                <label for="prop_descripcion">Descripción para huéspedes</label>
+                <textarea id="prop_descripcion" name="descripcion" placeholder="Contá qué distingue a tu alojamiento"></textarea>
+              </div></div></details>
+              <details class="full property-section" open>
+                <summary>2. Ubicación</summary>
+                <div class="property-section-fields">
+                <div class="field compact-span-1 property-col loc-country">
                 <label for="prop_pais">País</label>
                 <select id="prop_pais" name="pais" required><option value="Argentina">Argentina</option></select>
               </div>
@@ -130,40 +143,45 @@
                 <label for="prop_direccion">Dirección</label>
                 <input id="prop_direccion" name="direccion" type="text" placeholder="Av. Siempre Viva 123">
               </div>
-
-              <div class="field compact-span-4 property-col loc-description">
-                <label for="prop_descripcion">Descripción comercial</label>
-                <textarea id="prop_descripcion" name="descripcion" placeholder="Descripción comercial o operativa de la propiedad"></textarea>
-              </div>
-
-              <details class="full property-section">
-                <summary>Operación hotelera</summary>
+<div class="full">
+                <button class="btn-ghost" id="openPin" type="button">Ubicar en el mapa</button>
+<span id="pinSummary"></span>
+<div id="pinPanel" hidden>
+<p id="mapNotice" role="status">Tocá el mapa o ingresá las coordenadas.</p>
+                <div id="pinMap"></div>
+<div class="pinInputs">
+                <label>Latitud<input name="latitud" type="number" min="-90" max="90" step="any" placeholder="-40.81"></label>
+<label>Longitud<input name="longitud" type="number" min="-180" max="180" step="any" placeholder="-65.08"></label>
+<button type="button" id="locateMe" class="btn-ghost">Usar mi ubicación</button>
+                <button id="clearPin" type="button" class="btn-ghost">Quitar punto</button></div></div></div></div></details>
+              <details class="full property-section" open>
+                <summary>3. Contacto</summary>
                 <div class="property-section-fields">
-
-              <div class="full property-operation-options" role="group" aria-label="Opciones de operación">
+                <div class="field compact-span-2 property-col contact-phone">
+                <label for="prop_telefono">Teléfono</label>
+                <input id="prop_telefono" name="telefono" type="tel" autocomplete="tel" placeholder="+54 9 294 123 4567">
+              </div>
+                <div class="field compact-span-2 property-col contact-email">
+                <label for="prop_email">Email de contacto</label>
+                <input id="prop_email" name="email_contacto" type="email" placeholder="reservas@tuempresa.com">
+              </div>
+<div class="field">
+                <label for="propWhats">WhatsApp (opcional)</label>
+                <input id="propWhats" name="whatsapp" type="tel" placeholder="+54 9 294 123 4567">
+                <small>Incluí el código de país.</small></div>
+<label class="full checkbox-chip">
+                <input type="checkbox" name="mostrar_contacto">Mostrar estos datos en la ficha para huéspedes</label></div></details>
+              <details class="full property-section" >
+                <summary>4. Horarios y políticas</summary>
+                <div class="property-section-fields">
+                <div class="full property-operation-options">
                 <div class="field compact-span-1 property-col op-24h">
                   <label class="checkbox-chip property-toggle-chip">
                     <input id="recepcion24h" name="recepcion_24h" aria-controls="horarioRecepcionDesdeField horarioRecepcionHastaField" type="checkbox">
                     <span>Recepción 24 horas</span>
                   </label>
-                </div>
-
-                <div class="field compact-span-1 property-col op-breakfast">
-                  <label class="checkbox-chip property-toggle-chip">
-                    <input id="incluyeDesayuno" name="incluye_desayuno" type="checkbox">
-                    <span>Incluye desayuno</span>
-                  </label>
-                </div>
-
-                <div class="field compact-span-1 property-col op-pets">
-                  <label class="checkbox-chip property-toggle-chip">
-                    <input id="admiteMascotas" name="admite_mascotas" type="checkbox">
-                    <span>Admite mascotas</span>
-                  </label>
-                </div>
-              </div>
-
-              <div class="full property-operation-hours" role="group" aria-label="Horarios del alojamiento">
+                </div></div>
+                <div class="full property-operation-hours" role="group" aria-label="Horarios del alojamiento">
                 <div class="field compact-span-1 property-col op-checkin">
                   <label for="check_in">Check-in</label>
                   <input id="check_in" name="check_in" type="time" value="14:00">
@@ -184,52 +202,55 @@
                   <input id="horario_recepcion_hasta" name="horario_recepcion_hasta" type="time" value="22:00">
                 </div>
               </div>
-
-              <div class="field compact-span-2 property-col op-policy">
+                <div class="field compact-span-2 property-col op-policy">
                 <label for="politica_cancelacion">Política de cancelación</label>
                 <textarea id="politica_cancelacion" name="politica_cancelacion" placeholder="Ej.: cancelación sin cargo hasta 72 hs antes del check-in"></textarea>
-              </div>
-                </div>
-              </details>
-              <details class="full property-section">
-                <summary>Contacto y gestión interna</summary>
+              </div></div></details>
+              <details class="full property-section" >
+                <summary>5. Servicios</summary>
                 <div class="property-section-fields">
-
-              <div class="field compact-span-2 property-col contact-phone">
-                <label for="prop_telefono">Teléfono</label>
-                <input id="prop_telefono" name="telefono" type="text" placeholder="+54 9 294 123 4567">
-              </div>
-
-              <div class="field compact-span-2 property-col contact-email">
-                <label for="prop_email">Email de contacto</label>
-                <input id="prop_email" name="email_contacto" type="email" placeholder="reservas@tuempresa.com">
-              </div>
-
-              <div class="field compact-span-2 property-col contact-notes">
-                <label for="observaciones_internas">Observaciones internas</label>
-                <textarea id="observaciones_internas" name="observaciones_internas" placeholder="Notas internas para administración, recepción o reservas"></textarea>
-              </div>
+                <div class="full property-operation-options">
+                <div class="field compact-span-1 property-col op-breakfast">
+                  <label class="checkbox-chip property-toggle-chip">
+                    <input id="incluyeDesayuno" name="incluye_desayuno" type="checkbox">
+                    <span>Incluye desayuno</span>
+                  </label>
                 </div>
-              </details>
-              <details class="full property-section">
-                <summary>Comodidades generales</summary>
+                <div class="field compact-span-1 property-col op-pets">
+                  <label class="checkbox-chip property-toggle-chip">
+                    <input id="admiteMascotas" name="admite_mascotas" type="checkbox">
+                    <span>Admite mascotas</span>
+                  </label>
+                </div></div>
+                <div class="field compact-span-2 property-col amenities-grid">
+
+                <div id="comodidadesGenerales" class="checkbox-list"></div></div></details>
+              <details class="full property-section" >
+                <summary>6. Fotografías</summary>
                 <div class="property-section-fields">
-
-              <div class="field compact-span-2 property-col amenities-grid">
-                <label>Otros servicios</label>
-                <div id="comodidadesGenerales" class="checkbox-list"></div>
+                <div class="full">
+                <p>Hasta 5 fotos JPG, PNG o WebP de hasta 12 MB cada una. La primera es la portada.</p>
+                <label for="photoFiles">Elegir fotos</label>
+                <input id="photoFiles" type="file" multiple accept="image/jpeg,image/png,image/webp">
+                <p id="photoStatus" role="status"></p>
+                <div id="propertyGallery"></div>
+                <textarea name="galeria" hidden aria-label="Datos de fotos"></textarea></div></div></details>
+              <details class="full property-section" >
+                <summary>7. Administración</summary>
+                <div class="property-section-fields">
+                <div class="field compact-span-2 property-col contact-notes">
+                <label for="observaciones_internas">Notas internas · solo para el equipo</label>
+                <textarea id="observaciones_internas" maxlength="10000" name="observaciones_internas" placeholder="Notas internas para administración, recepción o reservas"></textarea>
               </div>
-                </div>
-              </details>
-              <div class="field full property-col ident-active form-final-toggle">
+                <div class="field full property-col ident-active form-final-toggle">
                 <label class="checkbox-chip property-toggle-chip">
                   <input name="activo" type="checkbox" checked>
-                  
-                  <span>Propiedad activa</span>
+
+                  <span>Alojamiento activo</span>
                 </label>
               </div>
-
-              <div id="formFeedback" role="status" aria-live="polite" class="full"></div>
+                <small class="full">Si lo desactivás, no admitirá reservas y solo aparecerá al ver todos los estados.</small></div></details>
+                <button type="button" class="btn-ghost full" id="showPreview">Vista previa para huéspedes</button>              <div id="formFeedback" role="status" aria-live="polite" class="full"></div>
 
               <div class="form-actions full">
                 <button id="btnCancelarEdicionPropiedad" type="button" class="btn-ghost">Volver al listado</button>
@@ -243,6 +264,10 @@
     </main>
   </div>
 
+  <dialog id="guestPreview" aria-labelledby="previewTitle"><form method="dialog">
+                <button class="btn-ghost">Cerrar</button></form><h2 id="previewTitle">Vista previa para huéspedes</h2>
+                <p>Esta ficha todavía no está publicada.</p>
+                <div id="guestContent"></div></dialog>
   <dialog id="propertyDraftDialog" class="property-draft-dialog" aria-labelledby="propertyDraftTitle" aria-describedby="propertyDraftDescription">
     <section class="property-draft-dialog-content">
       <div class="property-draft-icon" aria-hidden="true">
@@ -261,7 +286,8 @@
     <section class="property-sheet-content">
       <div class="property-sheet-grip" aria-hidden="true"></div>
       <header>
-        <div><small>Alojamiento</small><h2 id="propertyOptionsTitle"></h2></div>
+        <div>
+                <small>Alojamiento</small><h2 id="propertyOptionsTitle"></h2></div>
         <button type="button" id="propertyOptionsClose" class="m3-icon-button" aria-label="Cerrar opciones" autofocus>×</button>
       </header>
       <div id="propertyOptionsActions"></div>

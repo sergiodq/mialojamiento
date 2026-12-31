@@ -190,7 +190,94 @@ async function checkSharedDialog(page, title) {
   if(geometry.w<600) assert.ok(Math.abs(geometry.h-geometry.bottom)<=2,JSON.stringify(geometry));
   else assert.ok(Math.abs((geometry.top+geometry.bottom)/2-geometry.h/2)<=2,JSON.stringify(geometry));
 }
+const createLodge='/propiedades.html?nuevo=1',readyLodge='#propertyEditor:not([hidden]) #prop_nombre',saveLodge='#propiedadForm button[type=submit]';
+async function fillLodging(p,mode){
+ await p.fill('#prop_nombre','Hostería Horizonte');
+ await p.evaluate(mode=>{
+ const set=(id,v)=>{let e=document.querySelector(id);e.value=v;e.dispatchEvent(new Event('change',{bubbles:true}))};
+ set('#prop_tipo',document.querySelector('#prop_tipo option:not([value=""])').value);
+ set('#prop_provincia','Río Negro');
+ if(mode!=='city')set('#prop_ciudad','San Carlos de Bariloche');
+ set('#prop_telefono',mode==='bad'?'abc':'2944123456');set('#prop_email','qa@example.invalid');
+ if(mode==='inactive')document.querySelector('[name=activo]').checked=false;
+ if(mode==='bad')set('#check_in','');
+ },mode);
+}
+
 const scenarios=[
+ ['inactivo-ficha',createLodge,readyLodge,'admin',async p=>{
+   await fillLodging(p,'inactive');await p.click(saveLodge);
+   await p.locator('#propertyList:not([hidden])').waitFor();
+   assert.equal(await p.isChecked('#verInactivas'),true);
+   assert.equal(await p.isVisible('#ownerFirstRoom'),false);
+   await p.locator('#btnNuevaPropiedad:visible,#mobileNewProperty:visible').first().click();
+   await fillLodging(p,'valid');await p.click(saveLodge);
+   await p.locator('#dpAppDialog[open]').waitFor();
+   assert.match(await p.innerText('#dpAppDialog'),/duplicado/i);
+   await p.getByRole('button',{name:'Revisar',exact:true}).click();
+   assert.equal(await p.inputValue('#prop_nombre'),'Hostería Horizonte');
+   await p.evaluate(()=>localStorage.removeItem('qa-db'));
+ }],
+ ['ciudad-ficha',createLodge,readyLodge,'admin',async p=>{
+   await fillLodging(p,'city');await p.click(saveLodge);
+   assert.match(await p.innerText('#fieldIssue'),/localidad/);
+   assert.ok(await p.locator('#prop_ciudad + .m3-select-field button').first().evaluate(el=>document.activeElement===el));
+ }],
+ ['alta-ficha',createLodge,readyLodge,'admin'],
+ ['reintento-ficha',createLodge,readyLodge,'admin',async p=>{
+   await fillLodging(p,'valid');
+   await p.evaluate(()=>window.failList=true);
+   await p.click(saveLodge);
+   await p.locator('#listWarning').waitFor();
+   assert.equal(await p.isVisible(saveLodge),false);
+   assert.equal(await p.evaluate(()=>Object.values(qaRead()).filter(x=>x.nombre==='Hostería Horizonte').length),1);
+   await p.evaluate(()=>localStorage.removeItem('qa-db'));
+ }],
+ ['validar-ficha',createLodge,readyLodge,'admin',async p=>{
+   await fillLodging(p,'bad');await p.click(saveLodge);
+   assert.match(await p.innerText('#fieldIssue'),/teléfono/);
+   await p.fill('#prop_telefono','2944123456');await p.click(saveLodge);
+   assert.match(await p.innerText('#fieldIssue'),/horario/);
+   await p.evaluate(()=>{document.querySelector('#check_in').value='14:00';document.querySelector('#horario_recepcion_hasta').value='08:00'});
+   await p.click(saveLodge);assert.match(await p.innerText('#fieldIssue'),/cierre/);
+ }],
+ ['galeria-ficha',createLodge,readyLodge,'admin',async p=>{
+   await fillLodging(p,'valid');
+   await p.fill('#propWhats','+5492944123456');
+   await p.click('#openPin');
+   await p.fill('[name=latitud]','-41.13');await p.fill('[name=longitud]','-71.31');
+   await p.locator('summary').filter({hasText:'Fotografías'}).click();
+   await p.setInputFiles('#photoFiles',[resolve(root,'img/costa-las-grutas.jpg'),resolve(root,'img/ilustracion-cabana.jpg')]);
+   await p.locator('#propertyGallery img').nth(1).waitFor();
+   await p.getByRole('button',{name:/Usar de portada/}).click();
+   const cover=await p.locator('#propertyGallery img').first().getAttribute('src');
+   await p.locator('summary').filter({hasText:'Administración'}).click();
+   await p.fill('#observaciones_internas','privado-qa');
+   await p.click('#showPreview');
+   assert.doesNotMatch(await p.innerText('#guestContent'),/privado-qa|2944123456/);
+   await p.click('#guestPreview button');await p.click(saveLodge);
+   await p.locator('#ownerFirstRoomAction').waitFor();
+   const id=await p.evaluate(()=>Object.keys(qaRead()).find(k=>qaRead()[k].nombre==='Hostería Horizonte').split('/')[1]);
+   await p.goto(new URL('/propiedades.html?editar='+id,p.url()).href);
+   await p.locator(readyLodge).waitFor();
+   assert.equal(await p.locator('#propertyGallery img').first().getAttribute('src'),cover);
+   assert.equal(await p.inputValue('[name=longitud]'),'-71.31');
+   await p.fill('#prop_nombre','Horizonte actualizado');await p.click(saveLodge);
+   await p.locator('#propertyList:not([hidden])').waitFor();
+   assert.equal(await p.evaluate(id=>qaRead()['propiedades/'+id].nombre,id),'Horizonte actualizado');
+   await p.evaluate(()=>localStorage.removeItem('qa-db'));
+ }],
+ ['conflicto-ficha',createLodge,readyLodge,'admin',async p=>{
+   await fillLodging(p,'valid');await p.click(saveLodge);
+   await p.locator('#ownerFirstRoomAction').waitFor();
+   const id=await p.evaluate(()=>Object.keys(qaRead()).find(k=>qaRead()[k].nombre==='Hostería Horizonte').split('/')[1]);
+   await p.goto(new URL('/propiedades.html?editar='+id,p.url()).href);
+   await p.locator(readyLodge).waitFor();
+   await p.evaluate(id=>{const db=qaRead();db['propiedades/'+id].revision='otra';localStorage.setItem('qa-db',JSON.stringify(db))},id);
+   await p.fill('#prop_nombre','Nombre obsoleto');await p.click(saveLodge);
+   await p.locator('#formFeedback .callout').waitFor();assert.match(await p.innerText('#formFeedback'),/Otra persona/);
+   await p.evaluate(()=>localStorage.removeItem('qa-db'));
+ }],
  ['directorio','/','#destination','superadmin'],
  ['resultados','/','#destination','superadmin',async page=>{
    await page.selectOption('#lodging-kind','');await page.fill('#destination','Posada del Valle');await page.click('form.search button[type=submit]');

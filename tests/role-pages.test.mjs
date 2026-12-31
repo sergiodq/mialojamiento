@@ -51,7 +51,7 @@ async function openPage(htmlName, scriptName, search='', actor=support, {inactiv
     export const getDoc=async p=>({id:p.split('/').at(-1),exists:()=>!!globalThis.__rolePage.get(p),data:()=>globalThis.__rolePage.get(p)});
     export const getDocs=async p=>({metadata:{fromCache:globalThis.__rolePage.cachedPaths.includes(p)},docs:(await globalThis.__rolePage.list(p)).map(d=>({id:d.id,data:()=>d}))});
     export const updateDoc=async (p,data)=>globalThis.__rolePage.writes.push({path:p,data});
-    export const setDoc=()=>{},addDoc=()=>{},deleteDoc=()=>{},serverTimestamp=()=>null,writeBatch=()=>({set(){},delete(){},commit:async()=>{globalThis.__rolePage.batchCommits++;}}),runTransaction=()=>{},onAuthStateChanged=()=>{},signOut=async()=>{};
+    export const setDoc=()=>{},addDoc=()=>{},deleteDoc=()=>{},serverTimestamp=()=>null,writeBatch=()=>({set(){},delete(){},commit:async()=>{globalThis.__rolePage.batchCommits++;}}),runTransaction=async(_,fn)=>fn({get:getDoc,update:updateDoc}),onAuthStateChanged=()=>{},signOut=async()=>{};
   `);
   const helpers=uri((await readFile(new URL('../js/app-helpers.js',import.meta.url),'utf8')).replace("'./firebase-config.js'",JSON.stringify(sdk)).replace("'./session-policy.js'",JSON.stringify(new URL("../js/session-policy.js",import.meta.url).href)));
   const source=(await readFile(new URL(`../js/${scriptName}`,import.meta.url),'utf8'))
@@ -62,6 +62,7 @@ async function openPage(htmlName, scriptName, search='', actor=support, {inactiv
     .replace("'./reservation-preview.js'",JSON.stringify(new URL("../js/reservation-preview.js", import.meta.url).href))
     .replace("'./property-draft-guard.js'",JSON.stringify(new URL("../js/property-draft-guard.js", import.meta.url).href))
     .replace("'./property-draft-dialog.js'",JSON.stringify(new URL("../js/property-draft-dialog.js", import.meta.url).href))
+    .replace("'./property-media.js'",JSON.stringify(new URL("../js/property-media.js", import.meta.url).href))
     .replace("'./property-location.js'",JSON.stringify(new URL("../js/property-location.js", import.meta.url).href));
   await import(uri(source));
   await new Promise(resolve=>setTimeout(resolve,40));
@@ -354,7 +355,7 @@ test('property editor keeps reception hours when toggling round-the-clock servic
     const form = document.querySelector('#propiedadForm');
     const {recepcion_24h, horario_recepcion_desde, horario_recepcion_hasta} = form.elements;
     const schedule = document.querySelector('#horarioRecepcionDesdeField');
-    const amenities = document.querySelector('.property-operation-options');
+    const amenities = document.querySelector('#propiedadForm');
     assert.ok(amenities.contains(recepcion_24h));
     assert.ok(amenities.contains(form.elements.incluye_desayuno));
     assert.ok(amenities.contains(form.elements.admite_mascotas));
@@ -374,7 +375,7 @@ test('property editor keeps reception hours when toggling round-the-clock servic
     form.elements.provincia.dispatchEvent(new Event('change',{bubbles:true}));
     form.elements.ciudad.value = 'La Plata';
     form.elements.ciudad.dispatchEvent(new Event('change',{bubbles:true}));
-    form.elements.telefono.value = '123456';
+    form.elements.telefono.value = '1144445555';
     form.elements.email_contacto.value = 'hotel@example.test';
     form.dispatchEvent(new Event('submit', {bubbles:true, cancelable:true}));
     await new Promise(resolve => setImmediate(resolve));

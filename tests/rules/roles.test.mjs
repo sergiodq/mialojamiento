@@ -489,3 +489,19 @@ test('suspended registered tenant cannot activate its pending administrator',asy
   assert.equal((await getDoc(doc(root,'email_index',pending.email))).data().uid,'');
   assert.equal((await getDoc(doc(root,'usuarios_auth','suspended-invite'))).exists(),false);
 });
+
+test('owner can create a lodging with its gallery and edit it transactionally within the company',async()=>{
+  const db=dbFor('admin');
+  const ref=doc(collection(db,'propiedades'));
+  const photos=Array.from({length:5},(_,i)=>'data:image/jpeg;base64,'+String(i).repeat(139900));
+  await assertSucceeds(setDoc(ref,{...property('a'),revision:'initial',updated_at:serverTimestamp(),
+    latitud:-41.13,longitud:-71.31,galeria:photos,whatsapp:'+5492944123456',mostrar_contacto:false}));
+  await assertSucceeds(firestore.runTransaction(db,async tx=>{
+    const snap=await tx.get(ref);
+    assert.equal(snap.data().galeria.length,5);
+    tx.update(ref,{revision:'updated',galeria:photos.reverse(),updated_at:serverTimestamp()});
+  }));
+  assert.equal((await getDoc(ref)).data().revision,'updated');
+  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(),'propiedades',ref.id)));
+  await assertFails(updateDoc(doc(dbFor('desk'),'propiedades',ref.id),{revision:'denied'}));
+});

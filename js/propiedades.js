@@ -1,7 +1,8 @@
 import {
   db,
   collection,
-  addDoc,
+  setDoc,
+  runTransaction,
   doc,
   updateDoc,
   serverTimestamp
@@ -10,6 +11,7 @@ import {
   requireAuth,
   confirmAppAction,
   escapeHtml,
+  normalizeText,
   canManageProperties,
   canReadProperties,
   canAccessProperty,
@@ -41,6 +43,8 @@ import { createPropertyDraftGuard } from './property-draft-guard.js';
 import { createPropertyDraftDialog } from './property-draft-dialog.js';
 import { bindPropertyLocation } from './property-location.js';
 
+import { bindPropertyMedia } from './property-media.js';
+let media,creationRef,savingProperty=false;
 let currentProfile = null;
 let properties = [];
 let editingProperty = null;
@@ -62,6 +66,7 @@ function assignGeneratedPropertyCode() {
 
 function toggleReceptionHours() {
   const is24h = qs('[name="recepcion_24h"]')?.checked;
+  for(const id of ['horario_recepcion_desde','horario_recepcion_hasta'])qs('#'+id).required=!is24h;
   qs('#horarioRecepcionDesdeField')?.toggleAttribute('hidden', Boolean(is24h));
   qs('#horarioRecepcionHastaField')?.toggleAttribute('hidden', Boolean(is24h));
 }
@@ -99,7 +104,7 @@ function renderTable(filtered = properties) {
   tbody.innerHTML = filtered
     .map((property) => `
       <tr>
-        <td data-label="Propiedad">
+        <td data-label="Alojamiento">
           <div class="table-cell-content">
             <strong>${escapeHtml(property.nombre)}</strong>
             <small class="mobile-inventory-meta">${escapeHtml([property.ciudad, property.tipo].filter(Boolean).join(' · ') || 'Alojamiento')}</small>
@@ -126,6 +131,9 @@ function renderTable(filtered = properties) {
     .join('');
 }
 
+function roomLabel(count){
+  return 'Ver habitaciones · '+(count==null?'—':count+(count===1?' activa':' activas'));
+}
 function renderMobileProperties(filtered, searching) {
   const list = qs('#mobilePropertyList');
   if (!list) return;
@@ -135,13 +143,15 @@ function renderMobileProperties(filtered, searching) {
     const name = property.nombre || 'Alojamiento';
     const label = [property.ciudad, property.tipo].filter(Boolean).join(' · ');
     const id = escapeHtml(property.id);
-    return `<li class="compact-property-item">
+    return `<li class="compact-property-item ${editable?"owner-list-row":""}">
       <a class="compact-property-link" href="unidades.html?propiedad=${encodeURIComponent(property.id)}" aria-label="${escapeHtml(['Ver habitaciones de ' + name, label, property.activo ? '' : 'Inactiva'].filter(Boolean).join(' · '))}">
         <span class="compact-property-text"><strong>${escapeHtml(name)}</strong>
           ${label ? `<small>${escapeHtml(label)}</small>` : ''}
-          ${property.activo ? '' : propertyBadge(property)}</span>
+          ${property.activo ? '' : propertyBadge(property)}
+        ${editable && property.activo ? `<small data-room-count="${id}">${roomLabel(propertyRoomCounts.get(property.id))}</small>` : ''}</span>
         <span aria-hidden="true" class="compact-property-arrow">›</span>
       </a>
+      ${canManageProperties(currentProfile,property)?`<button type="button" class="btnEditProperty direct-edit" data-id="${id}">Editar</button>`:''}
       ${typeof qs('#propertyOptionsSheet')?.showModal === 'function'
         ? `<button type="button" class="compact-property-trigger" data-property-options="${id}" aria-haspopup="dialog" aria-controls="propertyOptionsSheet" aria-label="${escapeHtml('Opciones de ' + name)}"><span aria-hidden="true">⋮</span></button>`
         : `<details class="compact-property-options" name="lodging-actions">
@@ -295,6 +305,10 @@ function fillForm() {
 
   qs('[name="nombre"]', form).value = editingProperty?.nombre || '';
   qs('[name="codigo"]', form).value = editingProperty?.codigo || generateInternalCode('PRO');
+  clearProblem();
+  for (const name of ['whatsapp','latitud','longitud'])form.elements[name].value=editingProperty?.[name]??'';
+  form.elements.mostrar_contacto.checked=editingProperty?.mostrar_contacto||false;
+  form.elements.galeria.value=JSON.stringify(editingProperty?.galeria||[]);
   const typeSelect = qs('[name="tipo"]', form);
   typeSelect.value = editingProperty?.tipo || '';
   typeSelect.dispatchEvent(new window.Event('input', { bubbles: true }));
@@ -327,7 +341,7 @@ function fillForm() {
     title.textContent = editingProperty ? 'Editar alojamiento' : 'Nuevo alojamiento';
   }
   const context = qs('#propertyEditorContext');
-  form.querySelectorAll('.property-section').forEach(section => { section.open = isSoporte(currentProfile); });
+  form.querySelectorAll('.property-section').forEach((section,i) => { section.open = i<3 || isSoporte(currentProfile); });
   if (context) context.textContent = editingProperty
     ? `${editingProperty.nombre}`
     : 'Completá los datos para crear un alojamiento.';
@@ -342,6 +356,8 @@ function fillForm() {
   } else {
     if (submit) {submit.disabled=false; submit.hidden=false;}
   }
+  media.reset();progress();
+  for(const el of form.querySelectorAll('#comodidadesGenerales span'))el.textContent=el.textContent==='wifi'?'Wi-Fi':el.textContent[0].toUpperCase()+el.textContent.slice(1);
 }
 
 let editorOpener = null;
@@ -368,6 +384,7 @@ function setEditorVisible(visible) {
 
 function resetForm({ discardDraft = false } = {}) {
   draftGuard?.close({discard: discardDraft});
+  creationRef=null;
   editingProperty = null;
   qs('#propiedadForm')?.reset();
   renderAmenities();
@@ -384,7 +401,7 @@ function resetForm({ discardDraft = false } = {}) {
 }
 
 async function startNewProperty() {
-  if (!canManageProperties(currentProfile)) return;
+  if (!canManageProperties(currentProfile)||savingProperty) return;
   resetForm();
   qs('#ownerFirstRoom').hidden = true;
   setEditorVisible(true);
@@ -425,69 +442,145 @@ function validateUniqueCode(payload) {
   );
 
   if (duplicated) {
-    throw new Error('Ya existe una propiedad con ese código dentro del mismo ámbito/empresa.');
+    throw new Error('Ya existe un alojamiento con ese código en esta empresa.');
   }
+}
+
+const requiredNames=['nombre','tipo','pais','provincia','ciudad','telefono','email_contacto'];
+function validPhone(value){
+  return /^\+?[0-9 ().-]+$/.test(value) && /^\d{7,15}$/.test(value.replace(/\D/g,''));
+}
+function progress() {
+  const fields=qs('#propiedadForm').elements;
+  const count=requiredNames.filter(name=>{
+    const field=fields[name], value=field.value.trim();
+    if(name==='telefono')return validPhone(value);
+    if(name==='email_contacto')return field.validity.valid && /@[^@]+\.[^@]+$/.test(value);
+    return value && field.validity.valid;
+  }).length;
+  qs('#setupCount').textContent=count+' de 7 completos';
+  qs('#setupGuide progress').value=count;
+}
+function showProblem(field,message){
+  const feedback=qs('#formFeedback');
+  setFeedback(feedback,message,'error');
+  const group=field.closest('details');
+  if(group)group.open=true;
+  const focus=field.closest('.field')?.querySelector('.m3-select-trigger,.m3-datetime-trigger')||field;
+  focus.setAttribute('aria-invalid','true');
+  focus.setAttribute('aria-describedby','fieldIssue');
+  const hint=document.createElement('small');
+  hint.id='fieldIssue';hint.textContent=message;
+  (field.closest('.field')||field.parentElement).append(hint);
+  focus.scrollIntoView?.({block:'center'});
+  focus.focus({preventScroll:true});
+}
+function clearProblem(){
+  const prior=qs('#propiedadForm [aria-describedby="fieldIssue"]');
+  if(prior){prior.removeAttribute('aria-invalid');prior.removeAttribute('aria-describedby');}
+  qs('#fieldIssue')?.remove();
+  setFeedback(qs('#formFeedback'),'');
+}
+function validateProperty(form){
+  const f=form.elements;
+  const messages={nombre:'Ingresá el nombre del alojamiento.',tipo:'Elegí el tipo de alojamiento.',pais:'Elegí un país.',provincia:'Elegí una provincia.',ciudad:'Elegí la localidad.',telefono:'Ingresá un teléfono.',email_contacto:'Ingresá el correo de contacto.'};
+  const fail=(field,message)=>{showProblem(field,message);return false;};
+  for(const name of requiredNames){
+    if(!f[name].value.trim()) return fail(f[name],messages[name]);
+  }
+  try{propertyLocation.validate(editingProperty);}catch(error){
+    return fail(/CPA|postal/i.test(error.message)?f.codigo_postal:f.ciudad,error.message);
+  }
+  for(const key of ['telefono','whatsapp']){
+    const value=f[key].value.trim();
+    if(!value && key==='whatsapp')continue;
+    if(!validPhone(value)|| (key==='whatsapp' && !/^\+[1-9]/.test(value)))
+      return fail(f[key],key==='telefono'?'Ingresá un teléfono de 7 a 15 dígitos.':'Incluí el prefijo internacional, por ejemplo +54 9 294 123 4567.');
+  }
+  if(!f.email_contacto.validity.valid||!/^\S+@[^\s@]+\.[^\s@]+$/.test(f.email_contacto.value))return fail(f.email_contacto,'Revisá el correo de contacto.');
+  for(const name of ['check_in','check_out',...f.recepcion_24h.checked?[]:['horario_recepcion_desde','horario_recepcion_hasta']]){
+    if(!f[name].value)return fail(f[name],'Elegí un horario.');
+  }
+  if(!f.recepcion_24h.checked && f.horario_recepcion_desde.value===f.horario_recepcion_hasta.value)
+    return fail(f.horario_recepcion_hasta,'Elegí otra hora de cierre o marcá Recepción 24 horas.');
+  if(Boolean(f.latitud.value)!==Boolean(f.longitud.value)||!f.latitud.validity.valid||!f.longitud.validity.valid){
+    if(qs('#pinPanel').hidden)qs('#openPin').click();
+    return fail(!f.latitud.value||!f.latitud.validity.valid?f.latitud:f.longitud,'Revisá ambas coordenadas del mapa.');
+  }
+  return true;
 }
 
 async function saveProperty(event) {
   event.preventDefault();
-  const form = event.currentTarget;
-  const feedback = qs('#formFeedback');
-  const submit = qs('button[type="submit"]', form);
-  setFeedback(feedback, '');
-  let newOwnerProperty = null;
-
-  try {
-    if (!canManageProperties(currentProfile,editingProperty)) throw new Error('Solo lectura.');
-    setButtonLoading(submit, true, editingProperty ? 'Guardando...' : 'Creando...');
-    propertyLocation.validate(editingProperty);
-    const payload = buildPropertyPayloadFromForm(form, currentProfile, editingProperty);
-
-    if (!payload.nombre) throw new Error('Ingresá el nombre de la propiedad.');
-    if (!payload.codigo) throw new Error('Ingresá el código interno.');
-    if (!payload.tipo) throw new Error('Seleccioná el tipo de propiedad.');
-    if (!payload.empresa_id) throw new Error('Definí el ámbito/empresa de la propiedad.');
-    if (!payload.pais) throw new Error('Indicá el país de la propiedad.');
-    if (!payload.provincia) throw new Error('Indicá la provincia o estado.');
-    if (!payload.telefono) throw new Error('Ingresá un teléfono de contacto.');
-    if (!payload.email_contacto) throw new Error('Ingresá un email de contacto.');
-    if (!payload.recepcion_24h && (!payload.horario_recepcion_desde || !payload.horario_recepcion_hasta)) {
-      throw new Error('Completá el horario de recepción o marcá recepción 24 horas.');
-    }
-
+  const form=event.currentTarget, submit=qs('button[type="submit"]',form);
+  if(savingProperty || !canManageProperties(currentProfile,editingProperty))return;
+  clearProblem();
+  if(!validateProperty(form))return;
+  const feedback=qs('#formFeedback');
+  if(media.busy()){setFeedback(feedback,'Esperá a que terminen de procesarse las fotos.','info');return;}
+  const editing=editingProperty;
+  savingProperty=true;
+  setButtonLoading(submit,true,'Guardando…');
+  try{
+    const payload=buildPropertyPayloadFromForm(form,currentProfile,editing);
+    const f=form.elements;
+    Object.assign(payload,{
+      whatsapp:f.whatsapp.value.trim(),mostrar_contacto:f.mostrar_contacto.checked,
+      latitud:f.latitud.value?Number(f.latitud.value):null,longitud:f.longitud.value?Number(f.longitud.value):null,
+      galeria:media.photos(),revision:window.crypto.randomUUID()
+    });
+    if(!payload.empresa_id || !payload.codigo)throw Error('Revisá la empresa y el código del alojamiento.');
+    if(new Blob([JSON.stringify(payload)]).size>900000)throw Error('La ficha es demasiado grande. Quitá una foto o acortá los textos.');
     validateUniqueCode(payload);
-
-    if (editingProperty) {
-      if (editingProperty.activo && !payload.activo) await assertPropertyCanBeDeactivated(currentProfile, editingProperty);
-      await updateDoc(doc(db, 'propiedades', editingProperty.id), {
-        ...payload,
-        updated_at: serverTimestamp()
+    const duplicate=properties.find(p=>p.id!==editing?.id && p.empresa_id===payload.empresa_id &&
+      ['nombre','ciudad','provincia'].every(k=>normalizeText(p[k])===normalizeText(payload[k])));
+    if(duplicate && (!editing || ['nombre','ciudad','provincia'].some(k=>payload[k]!==editing[k])) &&
+      !await confirmAppAction({title:'Posible duplicado',message:'Ya existe un alojamiento con ese nombre en la misma localidad. ¿Querés guardar otro?',confirmLabel:'Guardar igualmente',cancelLabel:'Revisar'}))return;
+    form.inert=true;
+    if(editing){
+      if(editing.activo && !payload.activo)await assertPropertyCanBeDeactivated(currentProfile,editing);
+      const ref=doc(db,'propiedades',editing.id);
+      await runTransaction(db,async tx=>{
+        const current=await tx.get(ref);
+        const latest=current.data();
+        if(!current.exists() || (latest.revision||'')!==editing.revision ||
+          JSON.stringify(latest.updated_at||null)!==JSON.stringify(editing.updated_at) ||
+          latest.activo!==editing.activo) throw Error('Otra persona modificó este alojamiento. Tus cambios siguen en pantalla. Revisá la versión actual antes de volver a editar.');
+        tx.update(ref,payload);
       });
-      showToast('Propiedad actualizada correctamente.', 'success', 'Hecho');
-    } else {
-      const created = await addDoc(collection(db, 'propiedades'), payload);
-      if (isAdmin(currentProfile) && created?.id) newOwnerProperty = { id: created.id, name: payload.nombre };
-      showToast('Alojamiento creado correctamente.', 'success', 'Hecho');
+    }else{
+      creationRef ||= doc(collection(db,'propiedades'));
+      await setDoc(creationRef,payload);
     }
-
+    const id=editing?.id||creationRef.id;
     draftGuard?.clear();
-    await loadProperties();
     resetForm();
-    if (newOwnerProperty) {
-      qs('#ownerFirstRoomTitle').textContent = newOwnerProperty.name + ' ya está creado.';
-      const next = qs('#ownerFirstRoomAction');
-      next.href = `unidades.html?propiedad=${encodeURIComponent(newOwnerProperty.id)}&agregar=1`;
-      qs('#ownerFirstRoom').hidden = false;
-      next.focus();
+    qs('#propertyList').scrollIntoView?.({block:'start'});
+    qs('#filtroPropiedad').value='';
+    if(!payload.activo){qs('#verInactivas').checked=true;qs('#mobilePropertyFilters').setAttribute('aria-expanded','true');}
+    qs('#ownerFirstRoom').hidden=true;
+    const success=!payload.activo?'Alojamiento guardado como inactivo.':editing?'Cambios guardados.':'Alojamiento creado.';
+    showToast(success,'success','Hecho');
+    if(!editing && payload.activo){
+      qs('#ownerFirstRoomTitle').textContent=payload.nombre+' ya está disponible para cargar habitaciones.';
+      const next=qs('#ownerFirstRoomAction');
+      next.href='unidades.html?propiedad='+encodeURIComponent(id)+'&agregar=1';
+      qs('#ownerFirstRoom').hidden=false;next.focus();
     }
-  } catch (error) {
-    setFeedback(feedback, error.message || 'No se pudo guardar la propiedad.', 'error');
-  } finally {
-    setButtonLoading(submit, false);
-    if (!canManageProperties(currentProfile,editingProperty) && submit) submit.disabled = true;
+    try{await loadProperties();}
+    catch{
+      qs('#listWarning').hidden=false;
+      qs('#listWarning').textContent=success+' No se pudo actualizar el listado. Recargá la página para verlo.';
+    }
+  }catch(error){
+    setFeedback(feedback,error.message||'No se pudo guardar el alojamiento.','error');
+    feedback.scrollIntoView?.({block:'center'});
+  }finally{
+    form.inert=false;
+    savingProperty=false;
+    setButtonLoading(submit,false);
   }
 }
-
 async function editProperty(propertyId) {
   const target = await getPropertyById(propertyId);
   if (!target || !canAccessProperty(currentProfile, target)) {
@@ -604,14 +697,16 @@ function bindPropertyOptionsSheet() {
 
 async function loadProperties() {
   properties = await listScopedProperties(currentProfile, { includeInactive: true });
+  qs('#listWarning').hidden=true;
   applyFilters();
   if (isAdmin(currentProfile)) {
     const active = properties.filter(property => property.activo && !propertyRoomCounts.has(property.id));
     await Promise.all(active.map(async property => {
       try { propertyRoomCounts.set(property.id, (await listUnitsByProperty(property.id)).length); } catch { /* unavailable, not zero */ }
     }));
-    for (const cell of qs('#propiedadesBody').querySelectorAll('[data-room-count]')) {
-      cell.textContent = propertyRoomCounts.get(cell.dataset.roomCount) ?? '—';
+    for (const cell of qs('#propertyList').querySelectorAll('[data-room-count]')) {
+      const count=propertyRoomCounts.get(cell.dataset.roomCount)??'—';
+      cell.textContent=cell.tagName==='TD'?count:roomLabel(propertyRoomCounts.get(cell.dataset.roomCount));
     }
   }
 }
@@ -651,6 +746,15 @@ async function init() {
   fillTypeOptions();
   renderAmenities();
   const form = qs('#propiedadForm');
+  media=bindPropertyMedia(form);
+  qs('#propertyBack').onclick=()=>qs('#btnCancelarEdicionPropiedad').click();
+  for(const key of [...requiredNames,'check_in','check_out','horario_recepcion_desde','horario_recepcion_hasta']){
+    const field=form.elements[key];
+    field.required=true;
+    const label=form.querySelector('label[for="'+field.id+'"]');
+    if(label)label.textContent+=' *';
+  }
+  for(const type of ['input','change'])form.addEventListener(type,()=>{clearProblem();progress();});
   propertyLocation = bindPropertyLocation(form, {fetcher:window.fetch?.bind(window) || null});
   resetForm();
   askPropertyDraft = createPropertyDraftDialog(qs('#propertyDraftDialog'));
@@ -662,7 +766,7 @@ async function init() {
     confirmAsync: askPropertyDraft,
     beforeRestore: values => propertyLocation.setValues(values, {readonly:!canManageProperties(currentProfile,editingProperty)}),
     onRestore: () => {
-      toggleReceptionHours();
+      media.reset();progress();toggleReceptionHours();
       showToast('Recuperamos lo que habías cargado. Recordá guardar el alojamiento.', 'success', 'Borrador recuperado');
     }
   });
@@ -705,6 +809,7 @@ async function init() {
 
   qs('#propiedadForm')?.addEventListener('submit', saveProperty);
   qs('#btnCancelarEdicionPropiedad')?.addEventListener('click', async () => {
+    if (savingProperty) return;
     if (draftGuard?.dirty()) {
       const approved = await askPropertyDraft({mode:'leave',discard:true});
       if (!approved) return;
@@ -736,7 +841,7 @@ async function init() {
       window.history.replaceState(null, '', 'propiedades.html');
     }
   } catch (error) {
-    showToast(error.message || 'No se pudieron cargar las propiedades.', 'error', 'Error');
+    showToast(error.message || 'No se pudieron cargar los alojamientos.', 'error', 'Error');
   }
 }
 
