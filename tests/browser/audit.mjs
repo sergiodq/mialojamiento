@@ -5,7 +5,7 @@ import { resolve, sep, extname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { makeFixtureSdk } from './fixtures.mjs';
 
-const root = fileURLToPath(new URL('../../', import.meta.url)).replace(/\/$/,'');
+const root = resolve(fileURLToPath(new URL('../../', import.meta.url)));
 const output = resolve(process.env.QA_OUTPUT || 'qa-output');
 const engines = (process.env.QA_ENGINES || 'chromium').split(',');
 const complete = [
@@ -47,14 +47,14 @@ async function homeCalendarNavigation(page) {
      assert.equal(new URL(page.url()).hash,hash);
      assert.equal(await home.getAttribute('aria-current'),'page');
      assert.equal(await tabs.getByRole('link',{name:label,exact:true}).getAttribute('aria-current'),'page');
-     for(const name of ['Resumen','Calendario','Actividad']) assert.equal(await tabs.getByRole('link',{name,exact:true}).isVisible(),true);
+     for(const name of ['Resumen','Ocupación','Actividad']) assert.equal(await tabs.getByRole('link',{name,exact:true}).isVisible(),true);
      assert.equal(await booking.isVisible(),false);
      if (page.viewportSize().width < 840) {
        const rows=await tabs.locator('a:not([hidden])').evaluateAll(links=>new Set(links.map(a=>Math.round(a.getBoundingClientRect().top))).size);
        assert.equal(rows,1,'Las tres vistas comparten una fila en mobile');
      }
    };
-   await select('Calendario','#calendario','#dashboardCalendarContent');
+   await select('Ocupación','#calendario','#dashboardCalendarContent');
    await select('Actividad','#actividad','#superadminSummarySection');
    await page.goBack();
    await page.locator('#dashboardCalendarContent').waitFor();
@@ -290,6 +290,34 @@ const scenarios=[
    await page.goBack();
    await page.locator('#ownerOperations').waitFor();
    assert.equal(await page.locator('#ownerProperty').inputValue(),'pa');
+ }],
+ ['reservas-volver','/dashboard.html#reservas','#bookingQuery','admin',async page=>{
+   await page.fill('#bookingQuery','Historial');
+   await page.locator('#bookingRows button').first().click();
+   await page.locator('#plannerReservationDetail a').click();
+   await page.locator('#cliente').waitFor();
+   await page.locator('#topbar a[href*="dashboard"]').first().click();
+   await page.locator('#bookingRows button').filter({hasText:'Historial'}).waitFor();
+   assert.equal(await page.inputValue('#bookingQuery'),'Historial');
+ }],
+ ['reservas-salida','/nueva_reserva.html?id=qa-stay','#cliente','superadmin',async page=>{
+   await page.fill('#cliente','Cambios de prueba');
+   const back=page.locator('#topbar a[href*="dashboard"]').first();
+   await back.click();
+   await page.getByRole('button',{name:'Seguir editando'}).click();
+   assert.equal(await page.inputValue('#cliente'),'Cambios de prueba');
+   await back.click();
+   await page.getByRole('button',{name:'Descartar cambios'}).click();
+   await page.waitForURL('**/dashboard.html*');
+   await page.locator('#topbar h2').waitFor();
+ }],
+ ['reservas-atras','/dashboard.html#inicio','#dashboardOverview','superadmin',async page=>{
+   await page.locator('#sidebar a[href$="#reservas"]:visible,.m3-bottom-nav a[href$="#reservas"]:visible').first().click();
+   await page.locator('#bookingRows button').first().click();
+   await page.locator('#plannerReservationDetail').waitFor();
+   await page.goBack();
+   await page.locator('#plannerReservationDetail').waitFor({state:'hidden'});
+   assert.equal(await page.locator('main').evaluate(el=>!!el.closest('[inert]')),false);
  }],
  ['agenda','/dashboard.html#reservas','#bookingList','admin'],
  ['calendario-global','/dashboard.html#calendario','.planning-global-day-link','superadmin'],

@@ -146,6 +146,7 @@ export async function sendReset(email) {
 }
 
 export async function logoutUser() {
+  try { window.sessionStorage.removeItem('bookingReturn'); } catch { /* Storage disabled */ }
   clearCachedChromeProfile();
   const { clearSessionPolicy } = await import('./session-policy.js');
   clearSessionPolicy();

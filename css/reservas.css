@@ -55,3 +55,19 @@ body.dashboard-page #bookingList #bookingRows button:is(:hover,:focus-visible){b
 @media(max-width:359px) {
   .booking-tools button {flex-basis:45%}
 }
+
+#bookingError {color:#991438;font-weight:600}
+body.dashboard-page #bookingAdvanced .field {align-content:stretch;grid-template-rows:auto 1fr}
+body.dashboard-page #bookingAdvanced :is(.m3-select-field,.m3-select-trigger,.m3-datetime-field,.m3-datetime-trigger) {height:100%!important}
+@media (max-height:480px) and (min-width:620px) {
+  body.dashboard-page #bookingList:not([hidden]) {
+    display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:center
+  }
+  #bookingList > :not(.booking-tools,.booking-search) {grid-column:1/-1}
+  #bookingList .booking-tools {margin:0;gap:4px}
+  #bookingList .booking-tools button {padding-inline:7px;min-height:44px}
+  #bookingList .booking-summary {min-height:26px}
+  body.dashboard-page #bookingList #bookingRows button {padding:8px 12px;gap:3px 10px}
+  #bookingRows .booking-room {grid-column:1}
+  #bookingRows .booking-dates {grid-column:2}
+}

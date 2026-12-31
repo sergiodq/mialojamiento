@@ -1140,7 +1140,7 @@ test('Habitación y capacidad se validan antes de guardar y conservan el huéspe
   } finally {dom.window.close();}
 });
 
-test('Reservas busca en el historial autorizado y filtra sin volver a consultar',async()=>{
+test('Reservas respeta fechas y carga el historial autorizado una sola vez',async()=>{
   const actor={...support,rol:'admin',empresa_id:'a'};
   const past={...reservation,id:'past',cliente:'María Núñez',fecha_inicio:'2020-02-28',fecha_fin:'2020-03-01',unidad_nombre:'Suite Azul'};
   const future={...reservation,id:'future',cliente:'Futuro',fecha_inicio:'2099-01-01',fecha_fin:'2099-01-02'};
@@ -1158,6 +1158,10 @@ test('Reservas busca en el historial autorizado y filtra sin volver a consultar'
     q('[data-period=today]').click();
     assert.doesNotMatch(rows(),/Futuro/);
     search('maria');
+    assert.doesNotMatch(rows(),/Núñez/);
+    assert.equal(q('#bookingHistory').hidden,false);
+    q('#bookingHistory').click();
+    await new Promise(resolve=>setTimeout(resolve,30));
     assert.match(rows(),/Núñez.*2 noches/s);
     assert.doesNotMatch(rows(),/ajena/);
     search('suite azul');
@@ -1174,7 +1178,25 @@ test('Reservas busca en el historial autorizado y filtra sin volver a consultar'
     q('#bookingStatus').dispatchEvent(new dom.window.Event('change'));
     assert.match(rows(),/Cancelada anterior/);
     assert.doesNotMatch(rows(),/Futuro/);
-    assert.equal(globalThis.__rolePage.reads.reservas,reads);
+    assert.equal(globalThis.__rolePage.reads.reservas,reads+1);
+    q('#bookingClear').click();
+    const change=(field,date)=>{
+      q(field).value=date;
+      q(field).dispatchEvent(new dom.window.Event('change'));
+    };
+    change('#bookingFrom','2030-01-01');
+    change('#bookingTo','2029-11-01');
+    assert.equal(q('#bookingFrom').value,'2030-01-01');
+    assert.equal(q('#bookingError').hidden,false);
+    assert.equal(rows(),'');
+    change('#bookingTo','2030-01-01');
+    assert.equal(q('#bookingError').hidden,true);
+    search('maria');
+    assert.doesNotMatch(rows(),/Núñez/);
+    q('#bookingClear').click();
+    search('maria');
+    q('[data-period=today]').click();
+    assert.doesNotMatch(rows(),/Núñez/);
   }finally{dom.window.close();}
 });
 

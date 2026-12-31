@@ -175,6 +175,7 @@ function configureDashboardMode() {
   if (create) create.textContent = managing ? '+ Nueva reserva' : 'Nueva reserva';
   for (const link of views.querySelectorAll('[data-dashboard-view]')) {
     link.hidden = link.dataset.dashboardView === 'actividad' && !canSeeActivity;
+    if (!canBook && link.dataset.dashboardView === 'calendario') link.textContent = 'Calendario';
     if (owner && link.dataset.dashboardView === 'inicio') link.textContent = 'Inicio';
     if (owner && link.dataset.dashboardView === 'calendario') {
       link.textContent = 'Reservas';
@@ -1015,7 +1016,47 @@ function isBookingList() {
 
 let bookingLimit = 50;
 let bookingPeriod = '';
-let searchAllDates = false;
+let bookingReturn;
+let bookingHistoryRequest;
+let bookingHasHistory = false;
+const bookingScope = () => JSON.stringify([currentProfile.uid || currentProfile.id, currentProfile.empresa_id, currentProfile.rol]);
+function bindBookingReturn() {
+  try {
+    const stored = JSON.parse(window.sessionStorage.getItem('bookingReturn'));
+    window.sessionStorage.removeItem('bookingReturn');
+    if (isBookingList() && stored?.scope === bookingScope() && stored.expires > Date.now()) bookingReturn = stored;
+  } catch { /* Storage may be disabled */ }
+  qs('#plannerReservationDetail').addEventListener('click', event => {
+    if (!isBookingList() || !event.target.closest('a[href*="nueva_reserva"]')) return;
+    const fields = ['Query','Status','From','To','Property'].map(key => qs('#booking'+key).value);
+    const state = {scope:bookingScope(), expires:Date.now()+1800000, fields, bookingPeriod, bookingLimit,
+      expanded:!qs('#bookingAdvanced').hidden, id:qs('#plannerReservationDetail').dataset.returnTo,
+      scroll:qs('#bookingList').scrollTop, y:window.scrollY};
+    try { window.sessionStorage.setItem('bookingReturn', JSON.stringify(state)); } catch { /* Optional */ }
+  });
+}
+
+async function loadBookingHistory() {
+  const version = plannerLoadVersion;
+  if (!bookingHistoryRequest) {
+    bookingHistoryRequest = withPlannerReadDeadline(() => listScopedReservations(currentProfile));
+  }
+  const request = bookingHistoryRequest;
+  try {
+    const items = await request;
+    if (version !== plannerLoadVersion || !isBookingList() || request !== bookingHistoryRequest) return;
+    const allowed = new Set(properties.map(p => p.id));
+    reservations = items.filter(item => item.empresa_id === currentProfile.empresa_id &&
+      canAccessReservation(currentProfile,item) && allowed.has(item.propiedad_id));
+    bookingHasHistory = true;
+    renderBookingList();
+  } catch {
+    if (request !== bookingHistoryRequest) return;
+    bookingHistoryRequest = null;
+    qs('#bookingCount').textContent = 'No se pudo cargar el historial. Volvé a intentar.';
+    qs('#bookingHistory').hidden = false;
+  }
+}
 
 function renderBookingList() {
   const select = qs('#bookingProperty');
@@ -1027,15 +1068,33 @@ function renderBookingList() {
     select.dataset.options = options;
     select.value = selected || '';
   }
+  if (bookingReturn?.fields) {
+    const state = bookingReturn;
+    bookingPeriod = state.bookingPeriod;
+    bookingLimit = state.bookingLimit;
+    ['Query','Status','From','To','Property'].forEach((key,i) => {
+      const el = qs('#booking'+key);
+      el.value = state.fields[i];
+      if (key !== 'Query') el.dispatchEvent(new window.Event(el.tagName === 'SELECT' ? 'm3:sync' : 'input'));
+    });
+    qs('#bookingAdvanced').hidden = !state.expanded;
+    qs('#bookingFilters').setAttribute('aria-expanded', String(state.expanded));
+    delete state.fields;
+  }
   const status = qs('#bookingStatus').value;
   const words = normalizeText(qs('#bookingQuery').value).split('-').filter(Boolean);
   const from = qs('#bookingFrom').value, to = qs('#bookingTo').value;
   const today = dateToISO(new Date());
-  const allDates = Boolean((words.length && searchAllDates) || (!from && !to && status === 'cancelada'));
+  const allDates = !from && !to && Boolean(words.length || status === 'cancelada');
+  const invalid = Boolean(from && to && from > to);
+  qs('#bookingError').hidden = !invalid;
+  const needsHistory = isAdmin(currentProfile) && !bookingHasHistory && !invalid &&
+    (allDates || (from ? from < today : Boolean(to)));
+  qs('#bookingHistory').hidden = !words.length || !(from || to) || invalid;
   const start = from || (!to ? today : '');
   const propertyNames = new Map(properties.map(p => [p.id,p.nombre]));
   const rows = [];
-  for (const item of reservations) {
+  for (const item of invalid || needsHistory ? [] : reservations) {
     if (select.value && item.propiedad_id !== select.value) continue;
     if (status ? item.estado !== status : item.estado === 'cancelada') continue;
     if (!allDates && ((start && item.fecha_fin <= start) || (to && item.fecha_inicio > to))) continue;
@@ -1054,7 +1113,8 @@ function renderBookingList() {
     bookingPeriod === 'tomorrow' ? 'Mañana' : bookingPeriod === 'week' ? 'Esta semana' :
     from || to ? [from && 'Desde ' + formatDate(from),to && 'Hasta ' + formatDate(to)].filter(Boolean).join(' · ') : 'En curso y próximas';
   const count = rows.length ? rows.length + (rows.length === 1 ? ' reserva' : ' reservas') : 'Sin resultados';
-  qs('#bookingCount').textContent = scope + ' · ' + count;
+  qs('#bookingCount').textContent = invalid ? 'Revisá el período' : needsHistory ? 'Buscando en el historial…' : scope + ' · ' + count;
+  if (needsHistory) void loadBookingHistory();
   qs('#bookingClear').hidden = !(words.length || status || select.value || from || to);
   const filters = [select.value, status, !bookingPeriod && (from || to)].filter(Boolean).length;
   qs('#bookingFilters').textContent = filters ? 'Filtros (' + filters + ')' : 'Filtros';
@@ -1072,6 +1132,16 @@ function renderBookingList() {
       <span class="booking-dates">${formatDate(item.fecha_inicio)} → ${formatDate(item.fecha_fin)}${duration}</span>
     </button>`;
   }).join('');
+  if (bookingReturn && !needsHistory) {
+    const state = bookingReturn;
+    bookingReturn = null;
+    window.requestAnimationFrame?.(() => {
+      qs('#bookingList').scrollTop = state.scroll;
+      if (state.y) window.scrollTo(0,state.y);
+      const target = [...qs('#bookingRows').children].find(el => el.dataset.reservationDetail === state.id);
+      (target || qs('#bookingQuery')).focus();
+    });
+  }
 }
 
 function bindBookingList() {
@@ -1085,17 +1155,16 @@ function bindBookingList() {
     for (const input of [from,to]) input.dispatchEvent(new window.Event('input'));
   };
   query.addEventListener('input', () => {
-    searchAllDates = Boolean(query.value.trim());
+    bookingReturn = null;
     refresh();
   });
   for (const button of document.querySelectorAll('[data-period]')) {
     button.addEventListener('click', () => {
-      bookingPeriod = bookingPeriod === button.dataset.period && !searchAllDates ? '' : button.dataset.period;
+      bookingPeriod = bookingPeriod === button.dataset.period ? '' : button.dataset.period;
       const today = dateToISO(new Date());
       from.value = !bookingPeriod ? '' : bookingPeriod === 'week' ? dateToISO(startOfWeek(new Date())) :
         bookingPeriod === 'tomorrow' ? addDaysISO(today,1) : today;
       to.value = bookingPeriod === 'week' ? addDaysISO(from.value,6) : from.value;
-      searchAllDates = false;
       syncDates();
       refresh();
     });
@@ -1107,14 +1176,18 @@ function bindBookingList() {
   });
   for (const field of [from,to]) field.addEventListener('change', () => {
     bookingPeriod = '';
-    searchAllDates = false;
-    if (from.value && to.value && from.value > to.value) (field === from ? to : from).value = field.value;
+
     syncDates();
     refresh();
   });
   for (const field of [status,qs('#bookingProperty')]) field.addEventListener('change', refresh);
+  qs('#bookingHistory').addEventListener('click', () => {
+    from.value = to.value = bookingPeriod = '';
+    syncDates();
+    refresh();
+    query.focus();
+  });
   qs('#bookingClear').addEventListener('click', () => {
-    searchAllDates = false;
     query.value = from.value = to.value = bookingPeriod = '';
     for (const field of [status,qs('#bookingProperty')]) {
       field.value = '';
@@ -1224,10 +1297,14 @@ async function loadData(version, options) {
     ownerInventoryPromise = pending;
   }
   const [allReservations, { items, entries: unitsEntries }] = await Promise.all([
-    owner && !isBookingList() ? getOwnerReservationWindow(ownerReservationWindow()) : withPlannerReadDeadline(() => listScopedReservations(currentProfile)),
+    owner ? getOwnerReservationWindow(isBookingList()
+      ? {startISO:dateToISO(new Date()), endISO:'9999-12-31'}
+      : ownerReservationWindow()) : withPlannerReadDeadline(() => listScopedReservations(currentProfile)),
     owner ? ownerInventoryPromise : inventory()
   ]);
   if (version !== plannerLoadVersion) return;
+  bookingHasHistory = !owner;
+  bookingHistoryRequest = ownerFallback?.expires > Date.now() ? ownerFallback.promise : null;
   renderDashboardData(allReservations, { items, entries: unitsEntries }, options);
 }
 
@@ -1306,6 +1383,7 @@ function updateCalendarPeriod(options) {
 }
 
 function handleDashboardNavigation() {
+  closePlannerReservationDetail();
   const previous = dashboardView;
   configureDashboardMode();
   if (isAdmin(currentProfile) && (previous !== dashboardView || dashboardView === 'calendario')) void refreshPlanner();
@@ -1744,6 +1822,7 @@ async function init() {
   });
 
   bindBookingList();
+  bindBookingReturn();
   configureDashboardMode();
   window.addEventListener('hashchange', handleDashboardNavigation);
   bindCommonActions();

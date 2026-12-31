@@ -38,7 +38,7 @@
 
         <nav id="dashboardViews" class="dashboard-views" aria-label="Vistas del panel" hidden>
           <a href="#inicio" data-dashboard-view="inicio">Resumen</a>
-          <a href="#calendario" data-dashboard-view="calendario">Calendario</a>
+          <a href="#calendario" data-dashboard-view="calendario">Ocupación</a>
           <a href="#actividad" data-dashboard-view="actividad" hidden>Actividad</a>
         </nav>
         <nav id="bookingViews" hidden aria-label="Vistas de reservas">
@@ -191,6 +191,8 @@
               <div class="field"><label for="bookingFrom">Desde</label><input type="date" id="bookingFrom"></div>
               <div class="field"><label for="bookingTo">Hasta inclusive</label><input type="date" id="bookingTo"></div>
             </div>
+            <p id="bookingError" role="alert" hidden>La fecha Hasta debe ser igual o posterior a Desde.</p>
+            <button id="bookingHistory" class="btn-ghost" type="button" hidden>Buscar en todo el historial</button>
             <div class="booking-summary"><p id="bookingCount" role="status"></p><button type="button" id="bookingClear" hidden>Limpiar</button></div>
             <div id="bookingRows"></div>
             <button type="button" class="btn-ghost" id="bookingMore" hidden>Ver más reservas</button>

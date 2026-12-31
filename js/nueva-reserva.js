@@ -1,5 +1,6 @@
 import {
   APP_NAME,
+  confirmAppAction,
   requireAuth,
   canCreateReservations,
   escapeHtml,
@@ -126,6 +127,34 @@ function setupOwnerBooking() {
   }
   qs('.reservation-intro').textContent = 'Primero comprobá si hay lugar. Los datos del huésped van al final.';
   form.dispatchEvent(new window.Event('owner-booking-ready', {bubbles:true}));
+}
+
+let reservationSaved = false;
+function guardReservation(form) {
+  const snapshot = () => JSON.stringify([...form.elements]
+    .filter(el => el.name && !el.disabled && !['button','submit'].includes(el.type))
+    .map(el => [el.name, el.type === 'checkbox' ? el.checked : el.value]));
+  const initial = snapshot();
+  let touched = false;
+  const dirty = () => touched && !reservationSaved && snapshot() !== initial;
+  for (const type of ['input','change']) form.addEventListener(type, () => { touched = true; }, true);
+  window.addEventListener('beforeunload', event => {
+    if (!dirty()) return;
+    event.preventDefault();
+    event.returnValue = true;
+  });
+  document.addEventListener('click', async event => {
+    const link = event.target.closest('a[href], #btnLogoutSidebar');
+    if (!link || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey ||
+        link.target === '_blank' || link.getAttribute('href')?.startsWith('#') || !dirty()) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (!await confirmAppAction({title:'Cambios sin guardar', message:'Si salís ahora, vas a perder los cambios de esta reserva.',
+      confirmLabel:'Descartar cambios', cancelLabel:'Seguir editando', danger:true})) return;
+    touched = false;
+    if (link.id === 'btnLogoutSidebar') await logoutUser();
+    else window.location.assign(link.href);
+  }, true);
 }
 
 function bindCommonActions() {
@@ -569,6 +598,7 @@ async function saveReservation(event) {
       'success',
       'Hecho'
     );
+    reservationSaved = true;
     window.location.href = `nueva_reserva.html?id=${reservationId}&ok=1`;
   } catch (error) {
     setFeedback(feedback, error.message || 'No se pudo guardar la reserva.', 'error');
@@ -631,6 +661,7 @@ async function init() {
     renderTopbar({ title: 'Consultar reserva', subtitle: 'Soporte solo puede editar las observaciones.', actionsHtml: '<a class="btn-ghost" href="dashboard.html">Volver al dashboard</a>' });
   }
 
+  guardReservation(qs('#reservaForm'));
   qs('#reservaForm')?.addEventListener('submit', saveReservation);
 
   const params = new URLSearchParams(window.location.search);
