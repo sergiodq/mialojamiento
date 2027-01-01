@@ -1894,9 +1894,28 @@ export function validateReservationData(reservation, { existingReservation = nul
   }
 }
 
+// Los mapas del historial pueden llegar con las claves en distinto orden
+// en la lectura inicial y la transacción. El orden de las entradas sí importa.
+function sameBookingValue(a, b) {
+  if (Object.is(a, b)) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  if (typeof a.isEqual === 'function') return typeof b.isEqual === 'function' && a.isEqual(b);
+  if (a instanceof Date || b instanceof Date) {
+    return a instanceof Date && b instanceof Date && a.getTime() === b.getTime();
+  }
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length &&
+      a.every((value, i) => sameBookingValue(value, b[i]));
+  }
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length &&
+    keys.every(key => Object.hasOwn(b, key) && sameBookingValue(a[key], b[key]));
+}
+
 function checkBookingVersion(current, expected) {
-  if (expected && Object.keys(current).some(k=>JSON.stringify(current[k])!==JSON.stringify(expected[k])))
-    throw Error('Otra persona modificó esta reserva. Tus cambios no se guardaron. Copiá lo que necesites y recargá la página.');
+  if (expected && Object.keys(current).some(key => !sameBookingValue(current[key], expected[key]))) {
+    throw Error('La reserva cambió desde que la abriste. Tus cambios no se guardaron. Revisá la versión actual antes de volver a guardar.');
+  }
 }
 function bookingLog(before,after,actor){
   const status=before?.estado===after.estado?'Edición':before?before.estado+' → '+after.estado:'Alta · '+after.estado;
