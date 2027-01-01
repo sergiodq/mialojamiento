@@ -21,6 +21,7 @@ function wizardEnabled() {
 function showStep() {
   const active = wizardEnabled();
   form?.classList.toggle('is-wizard-enabled', active);
+  if(form)form.dataset.activeStep=String(activeStep);
   steps.forEach((step, index) => {
     step.hidden = active && index !== activeStep;
   });
@@ -31,7 +32,10 @@ function showStep() {
     else indicator.removeAttribute('aria-current');
   });
   if (status) status.hidden = !active;
-  if (status && active) status.textContent = indicators[activeStep]?.textContent.trim() || '';
+  if (status && active) {
+    const visible=indicators.filter(indicator=>!indicator.hidden);
+    status.textContent = `Paso ${visible.indexOf(indicators[activeStep])+1} de ${visible.length}: ${indicators[activeStep]?.textContent.trim() || ''}`;
+  }
   if (backButton) backButton.hidden = !active || activeStep === 0;
   if (nextButton) {
     nextButton.hidden = !active || activeStep === steps.length - 1;
@@ -132,7 +136,8 @@ function moveTo(index) {
   showStep();
   const heading = steps[activeStep]?.querySelector('[data-step-heading]');
   heading?.focus({ preventScroll: true });
-  heading?.scrollIntoView?.({ block: 'start' });
+  const scrollTarget = ownerWizard() ? form.closest('.reservation-primary-card') : heading;
+  scrollTarget?.scrollIntoView?.({ block: 'start' });
 }
 nextButton?.addEventListener('click', () => moveTo(activeStep + 1));
 backButton?.addEventListener('click', () => moveTo(activeStep - 1));

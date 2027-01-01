@@ -42,6 +42,14 @@ jobs:
           QA_STRICT: '1'
           QA_WORKERS: '2'
           QA_OUTPUT: qa-output/controles
+      - name: Flujo completo de nueva reserva
+        run: npm run test:browser
+        env:
+          QA_SCENARIOS: reserva-alta,stay-ux-guest,stay-confirm,stay-save,stay-draft,stay-block
+          QA_SIZES: 320x568,390x844,768x1024,1024x1366,1280x720,1366x768,1920x1080
+          QA_STRICT: '1'
+          QA_WORKERS: '2'
+          QA_OUTPUT: qa-output/reservas
       - uses: actions/upload-artifact@v4
         if: always()
         with:

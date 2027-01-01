@@ -40,7 +40,7 @@ test('date picker opens as a dialog and writes an ISO date into the native form 
   }finally{dom.window.close();}
 });
 test('date picker honors min and max while allowing month and year changes',()=>{
-  const dom=setup('<label for="date">Salida</label><input id="date" type="date" min="2026-11-20" max="2026-11-30">');
+  const dom=setup('<label for="date">Salida</label><input id="date" type="date" min="2026-11-20" max="2026-11-30" value="2026-11-21">');
   try{
     const doc=dom.window.document;doc.querySelector('.m3-datetime-trigger').click();
     doc.querySelector('.m3-calendar-heading').click();

@@ -1395,3 +1395,134 @@ body.material-app-shell .m3-picker-apply {
 
 /* El estado vacío de la lista también cumple contraste AA. */
 body.material-app-shell .table-empty { color: var(--dp-mat-variant, #625769); }
+
+/* Alta de reservas: progresión y contexto de la estadía en el mismo formulario. */
+body.material-app-shell.owner-booking .reservation-primary-card {
+  max-width: 1120px !important;
+  scroll-margin-block-start:12px;
+  padding: clamp(14px,2.25vw,28px) !important;
+}
+body.material-app-shell.owner-booking .reservation-form-heading { display:none; }
+body.material-app-shell.owner-booking .reservation-steps-header {
+  counter-reset:booking-step;
+  display:flex;
+  align-items:stretch;
+  gap:8px !important;
+  margin:0 0 18px;
+}
+body.material-app-shell.owner-booking .reservation-step-pill {
+  counter-increment:booking-step;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  gap:8px;
+  min-height:54px;
+  padding:8px 6px !important;
+  border:1px solid var(--dp-mat-edge);
+  border-radius:14px;
+  background:var(--dp-mat-surface);
+  color:var(--dp-mat-variant);
+  font-size:.83rem !important;
+  font-weight:700;
+  white-space:normal;
+}
+body.material-app-shell.owner-booking .reservation-step-pill::before {
+  content:counter(booking-step);
+  display:grid;place-items:center;
+  inline-size:28px;block-size:28px;flex:0 0 28px;
+  border-radius:50%;
+  background:var(--dp-mat-container);
+  color:var(--dp-mat-variant);
+  font-size:.8rem;
+}
+body.material-app-shell.owner-booking .reservation-step-pill.is-active {
+  border-color:#aa1643;
+  background:#fff0f4;
+  color:#86163b;
+}
+body.material-app-shell.owner-booking .reservation-step-pill.is-active::before {background:#aa1643;color:white}
+body.material-app-shell.owner-booking .reservation-step-pill.is-done::before {content:'✓';background:#d5f3e7;color:#075742}
+body.material-app-shell.owner-booking #requiredGuide {
+  font-size:.78rem;color:var(--dp-mat-variant);margin:0 0 4px;
+}
+body.material-app-shell.owner-booking #reservaForm {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:16px;
+  align-items:start;
+  margin-block-start:0 !important;
+}
+body.material-app-shell.owner-booking #reservaForm .reservation-step-title {
+  margin:0 0 18px;
+  padding:0;
+  border:0;
+  color:var(--dp-mat-ink);
+  font-size:1.21rem;
+  font-weight:800;
+  line-height:1.3;
+}
+body.material-app-shell.owner-booking #reservaForm .reservation-step > .form-grid {gap:14px 16px}
+body.material-app-shell.owner-booking #reservaForm .field:has(#guestChildren) {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;
+}
+body.material-app-shell.owner-booking #reservaForm .field:has(#guestChildren)>label {grid-row:1}
+body.material-app-shell.owner-booking #reservaForm .field:has(#guestChildren)>input {grid-row:2}
+body.material-app-shell.owner-booking #reservaForm .field:has(#guestChildren)>small {grid-column:1/-1}
+body.material-app-shell.owner-booking #ownerBookingDates:empty {display:none}
+body.material-app-shell.owner-booking #ownerBookingDates {
+  margin:0!important;color:#075742;font-weight:700;
+}
+body.material-app-shell.owner-booking #formFeedback:empty {display:none}
+body.material-app-shell.owner-booking .reservation-summary {
+  min-width:0;
+  align-self:start;
+  padding:18px;
+  border-radius:18px;
+  border:1px solid var(--dp-mat-edge);
+  background:#f7f5f8;
+  color:var(--dp-mat-ink);
+  overflow-wrap:anywhere;
+}
+.reservation-summary h4 {font-size:1rem;font-weight:800;margin:0 0 14px}
+.reservation-summary dl {margin:0;display:grid;gap:12px}
+.reservation-summary-list > div {min-width:0}
+.reservation-summary dt {font-size:.75rem;font-weight:600;color:var(--dp-mat-variant)}
+.reservation-summary dd {margin:3px 0 0;font-size:.91rem;font-weight:650;line-height:1.35}
+.reservation-summary .review-nights {color:#075742;font-size:.8rem}
+.reservation-summary .review-guest {font-size:.8rem;color:var(--dp-mat-variant)}
+.reservation-summary [hidden] {display:none!important}
+.reservation-summary-payment {border-top:1px solid var(--dp-mat-edge);margin-top:16px;padding-top:15px}
+.reservation-summary-payment dl > div {display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.reservation-summary-payment dd {text-align:right;font-variant-numeric:tabular-nums}
+.reservation-summary-payment .review-balance {border-top:1px solid var(--dp-mat-edge);padding-top:10px}
+.reservation-summary-payment .review-balance dd {font-size:1.12rem;color:#86163b}
+body.owner-booking #reservaForm:not([data-active-step="2"]) #reviewPayment {display:none}
+body.material-app-shell.owner-booking #reservaForm>.reservation-form-actions:not([hidden]) {margin-top:0!important}
+@media(min-width:1040px) {
+  body.material-app-shell.owner-booking #reservaForm {grid-template-columns:minmax(0,1.8fr) minmax(220px,1fr);column-gap:28px}
+  body.material-app-shell.owner-booking #reservaForm>.reservation-step {grid-column:1!important;grid-row:1}
+  body.material-app-shell.owner-booking #reservaForm>.reservation-step[hidden] {display:none!important}
+  body.material-app-shell.owner-booking #reservaForm>.reservation-summary {grid-column:2;grid-row:1}
+}
+@media(max-width:1039px) {
+  body.material-app-shell.owner-booking #reservaForm .reservation-summary {padding:14px}
+  body.material-app-shell.owner-booking #reservaForm .reservation-summary-list {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  body.material-app-shell.owner-booking #reservaForm[data-active-step="0"]>.reservation-summary {display:none}
+  body.material-app-shell.owner-booking #reservaForm[data-active-step="1"]>.reservation-summary {grid-row:1}
+}
+@media(max-width:839px) {
+  body.material-app-shell.owner-booking #reservaForm {padding-bottom:12px}
+  body.material-app-shell.owner-booking .reservation-step-pill {font-size:.73rem!important;flex-direction:column;gap:4px;min-height:64px;padding:6px 3px!important}
+  body.material-app-shell.owner-booking .reservation-step-pill::before {inline-size:24px;block-size:24px;flex-basis:24px}
+  body.material-app-shell.owner-booking .reservation-steps-header {gap:5px!important;margin-bottom:10px}
+  body.material-app-shell.owner-booking #reservaForm .reservation-step-title {font-size:1.1rem;margin-bottom:14px}
+  body.material-app-shell.owner-booking #reservaForm .reservation-step > .form-grid {gap:11px}
+  body.material-app-shell.owner-booking #reservaForm>.reservation-form-actions:not([hidden]) {grid-template-columns:minmax(90px,.7fr) minmax(0,1.3fr)}
+}
+
+body.material-app-shell.owner-booking #reviewStatus {text-transform:capitalize}
+@media(min-width:1040px) {
+  body.material-app-shell.owner-booking #reservaForm [data-reservation-step="0"]>.form-grid>.field:is(:has(#operacion),:has(#propiedad_id)) {
+    grid-column:auto!important;
+  }
+}
