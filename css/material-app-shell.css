@@ -1526,3 +1526,135 @@ body.material-app-shell.owner-booking #reviewStatus {text-transform:capitalize}
     grid-column:auto!important;
   }
 }
+
+/* Reservas: la lista y la edición comparten la jerarquía del alta. */
+body.material-app-shell.dashboard-page #bookingList:not([hidden]) {
+  max-height:none;overflow:visible;display:block!important;padding:18px!important;
+}
+body.material-app-shell #bookingList .booking-search {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
+body.material-app-shell #bookingList #bookingQuery {padding-inline-start:42px!important}
+body.material-app-shell #bookingList #bookingFilters {
+  min-block-size:48px;border:1px solid var(--dp-mat-outline);border-radius:999px;
+  background:var(--dp-mat-surface);color:var(--dp-mat-primary);font:inherit;font-size:.86rem;font-weight:700;padding:8px 16px;cursor:pointer;
+}
+body.material-app-shell #bookingList #bookingFilters[aria-expanded=true] {background:var(--dp-mat-tonal);border-color:transparent}
+body.material-app-shell #bookingList .booking-tools {margin:12px 0;gap:6px}
+body.material-app-shell #bookingList .booking-tools button {min-height:44px;border-color:var(--dp-mat-edge);font-size:.83rem}
+body.material-app-shell #bookingList .booking-tools button[aria-pressed=true] {background:var(--dp-mat-tonal);color:var(--dp-mat-on-tonal);border-color:transparent}
+body.material-app-shell #bookingList #bookingAdvanced {background:#f7f5f8;border:1px solid var(--dp-mat-edge);border-radius:14px;padding:12px;margin-block:12px}
+body.material-app-shell #bookingList .booking-summary {min-height:44px;gap:8px}
+body.material-app-shell #bookingList #bookingClear {color:var(--dp-mat-primary);font-weight:700;min-height:44px}
+body.material-app-shell #bookingList #bookingCount {font-size:.88rem;font-weight:650}
+body.material-app-shell #bookingSortWrap {margin:0 0 12px;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px;min-width:0}
+body.material-app-shell #bookingSortWrap label {font-size:.83rem;white-space:nowrap}
+body.material-app-shell #bookingList #bookingRows {gap:8px}
+body.material-app-shell #bookingList #bookingRows>button {position:relative;min-width:0;background:white;border:1px solid var(--dp-mat-edge);border-radius:16px;gap:6px 12px;padding:14px!important}
+body.material-app-shell #bookingList #bookingRows>button:is(:hover,:focus-visible) {background:#fff4f7;border-color:#bc7790}
+body.material-app-shell #bookingList .booking-person,body.material-app-shell #bookingList .booking-room {min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}
+body.material-app-shell #bookingList .booking-person>strong {font-size:1rem;line-height:1.25}
+body.material-app-shell #bookingList .booking-room>strong {font-size:.87rem;line-height:1.3}
+body.material-app-shell #bookingList .booking-property,body.material-app-shell #bookingList .stayParty {font-size:.78rem;color:var(--dp-mat-variant);display:block!important;font-weight:500}
+body.material-app-shell #bookingList .booking-dates {font-size:.82rem;color:var(--dp-mat-variant);font-variant-numeric:tabular-nums}
+body.material-app-shell #bookingList .stayBalance {font-size:.87rem;font-weight:750;white-space:normal}
+body.material-app-shell #bookingList .stayBalance[data-balance="due"] {color:#86163b}
+body.material-app-shell #bookingList .stayBalance[data-balance="settled"] {color:#075742}
+body.material-app-shell #bookingList .stayBalance[data-balance="unknown"] {color:var(--dp-mat-variant)}
+body.material-app-shell #bookingList .booking-chevron {font-size:1.4rem;line-height:1;color:var(--dp-mat-variant);justify-self:end}
+body.material-app-shell #bookingList .booking-empty {text-align:center;padding:28px 18px;border:1px dashed var(--dp-mat-edge);border-radius:16px;background:var(--dp-mat-surface)}
+body.material-app-shell #bookingList .booking-empty p {margin:6px 0 0;color:var(--dp-mat-variant);font-size:.88rem}
+@media(min-width:1150px) {
+  body.material-app-shell #bookingList #bookingSortWrap {display:none!important}
+  body.material-app-shell #bookingList #bookingHeader,
+  body.material-app-shell #bookingList #bookingRows>button {grid-template-columns:minmax(0,1.45fr) minmax(0,1.45fr) minmax(0,.92fr) minmax(0,.92fr) minmax(0,.45fr) minmax(0,1.05fr) minmax(0,.85fr) 14px!important;gap:8px!important}
+  body.material-app-shell #bookingList #bookingHeader {background:#f7f5f8;border-radius:12px;padding:8px 14px!important;margin-bottom:8px}
+  body.material-app-shell #bookingList #bookingHeader button {font-size:.78rem;min-height:40px;white-space:normal;overflow-wrap:anywhere}
+  body.material-app-shell #bookingList #bookingRows>button {padding:12px 14px!important;align-items:center}
+  body.material-app-shell #bookingList #bookingRows .booking-person>strong {font-size:.89rem}
+  body.material-app-shell #bookingList #bookingRows .stayParty {font-size:.75rem}
+  body.material-app-shell #bookingList #bookingRows .planner-legend-item {white-space:normal;line-height:1.3}
+}
+@media(max-width:1149px) {
+  body.material-app-shell #bookingList #bookingRows>button {grid-template-columns:minmax(0,1fr) auto;align-items:start}
+  body.material-app-shell #bookingList #bookingRows .booking-person {grid-column:1;grid-row:1}
+  body.material-app-shell #bookingList #bookingRows .planner-legend-item {grid-column:2;grid-row:1;justify-self:end;max-width:120px;white-space:normal}
+  body.material-app-shell #bookingList #bookingRows .booking-room {grid-column:1;grid-row:2}
+  body.material-app-shell #bookingList #bookingRows .booking-chevron {grid-column:2;grid-row:2;align-self:center}
+  body.material-app-shell #bookingList #bookingRows .booking-dates {grid-column:1/-1;grid-row:3;border-top:1px solid var(--dp-mat-edge);padding-top:8px}
+  body.material-app-shell #bookingList #bookingRows .stayBalance {grid-column:1/-1;grid-row:4}
+}
+@media(min-width:640px) and (max-width:1149px) {
+  body.material-app-shell #bookingList #bookingRows {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:839px) {
+  body.material-app-shell.dashboard-page #bookingList:not([hidden]) {padding:0!important}
+  body.material-app-shell #bookingList #bookingFilters {padding-inline:12px}
+  body.material-app-shell #bookingList .booking-tools {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+  body.material-app-shell #bookingList .booking-tools button {padding:5px 3px;font-size:.78rem;min-height:44px}
+  body.material-app-shell #bookingList .booking-summary {min-height:42px}
+  body.material-app-shell #bookingList #bookingRows>button {padding:12px!important}
+}
+
+/* Edición: secciones accesibles, resumen en vivo y una única acción de guardado. */
+body.material-app-shell.owner-editing .reservation-primary-card {max-width:1120px!important;padding:clamp(14px,2.25vw,28px)!important}
+body.material-app-shell.owner-editing .reservation-form-heading {display:none}
+body.material-app-shell.owner-editing .reservation-steps-header {display:none!important}
+body.material-app-shell.owner-editing #requiredGuide {font-size:.8rem;color:var(--dp-mat-variant);margin:0 0 12px}
+body.material-app-shell.owner-editing #reservaForm {display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start;margin-top:0!important}
+body.material-app-shell.owner-editing .reservation-editor-fields {min-width:0;display:grid;gap:14px}
+body.material-app-shell.owner-editing .reservation-editor-fields>.reservation-step {min-width:0;border:1px solid var(--dp-mat-edge);border-radius:16px;padding:14px}
+body.material-app-shell.owner-editing .reservation-step-title {margin:0;padding:0;border:0}
+body.material-app-shell.owner-editing .sectionSwitch {font-size:1.05rem;font-weight:800;text-align:left;gap:12px;min-height:44px}
+body.material-app-shell.owner-editing .sectionSwitch::after {content:'⌃';font-size:1.1rem;color:var(--dp-mat-primary)}
+body.material-app-shell.owner-editing .sectionSwitch[aria-expanded=false]::after {content:'⌄'}
+body.material-app-shell.owner-editing .reservation-step>.form-grid:not([hidden]) {padding-top:12px;gap:14px 16px}
+body.material-app-shell.owner-editing #reservaForm .field:has(#guestChildren) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}
+body.material-app-shell.owner-editing #reservaForm .field:has(#guestChildren)>label {grid-row:1}
+body.material-app-shell.owner-editing #reservaForm .field:has(#guestChildren)>input {grid-row:2}
+body.material-app-shell.owner-editing #reservaForm .field:has(#guestChildren)>small {grid-column:1/-1}
+body.material-app-shell.owner-editing #reservaForm #ownerBookingDates {margin:0;color:#075742;font-weight:700}
+body.material-app-shell.owner-editing #formFeedback:empty {display:none}
+body.material-app-shell.owner-editing .reservation-summary {min-width:0;align-self:start;padding:18px;border-radius:18px;border:1px solid var(--dp-mat-edge);background:#f7f5f8;color:var(--dp-mat-ink);overflow-wrap:anywhere}
+body.material-app-shell.owner-editing #reviewStatus {text-transform:capitalize}
+body.material-app-shell.owner-editing #reservaForm .bookingLog {border:1px solid var(--dp-mat-edge);border-radius:14px;padding:12px 16px}
+body.material-app-shell.owner-editing #reservaForm .bookingLog summary {font-weight:700;min-height:44px}
+@media(min-width:1040px) {
+  body.material-app-shell.owner-editing #reservaForm {grid-template-columns:minmax(0,1.8fr) minmax(220px,1fr);column-gap:24px}
+  body.material-app-shell.owner-editing .reservation-editor-fields {grid-column:1;grid-row:1}
+  body.material-app-shell.owner-editing .reservation-summary {grid-column:2;grid-row:1;position:sticky;top:12px}
+  body.material-app-shell.owner-editing #reservaForm .bookingLog {grid-column:1/-1}
+  body.material-app-shell.owner-editing #reservaForm [data-reservation-step="0"]>.form-grid>.field:is(:has(#operacion),:has(#propiedad_id)) {grid-column:auto!important}
+}
+@media(max-width:1039px) {
+  body.material-app-shell.owner-editing .reservation-summary {grid-row:1;padding:14px}
+  body.material-app-shell.owner-editing .reservation-summary-list {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+}
+@media(max-width:839px) {
+  body.material-app-shell.owner-editing #reservaForm {padding-bottom:12px}
+  body.material-app-shell.owner-editing .reservation-editor-fields>.reservation-step {padding:10px}
+  body.material-app-shell.owner-editing #reservaForm>.reservation-form-actions:not([hidden]) {grid-template-columns:minmax(90px,.7fr) minmax(0,1.3fr)}
+}
+/* Detalle compartido de reserva: cifras y acciones identificables sin perder el modal. */
+body.material-app-shell #plannerReservationDetail .planner-reservation-detail-card {width:min(100%,560px)}
+body.material-app-shell #plannerReservationDetail .planner-reservation-detail-grid {background:var(--dp-mat-surface);border-color:var(--dp-mat-edge);gap:14px 16px}
+body.material-app-shell #plannerReservationDetail .planner-reservation-detail-grid dt {font-size:.76rem}
+body.material-app-shell #plannerReservationDetail .planner-reservation-detail-grid dd {font-size:.9rem;color:var(--dp-mat-ink)}
+body.material-app-shell #plannerReservationDetail .detail-payment {background:#f7f5f8;border-radius:10px;padding:10px}
+body.material-app-shell #plannerReservationDetail .detail-balance {grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;background:#ffedf2}
+body.material-app-shell #plannerReservationDetail .detail-balance dd {font-size:1.08rem;color:#86163b}
+body.material-app-shell #plannerReservationDetail .planner-reservation-detail-actions {padding-top:12px;border-top:1px solid var(--dp-mat-edge)}
+body.material-app-shell #plannerReservationDetail .cancelNote summary {min-height:44px}
+@media(max-width:839px) {
+  body.material-app-shell #plannerReservationDetail .planner-reservation-detail-card {width:100%}
+  body.material-app-shell #plannerReservationDetail .planner-reservation-detail-actions {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr))}
+}
+body.material-app-shell.owner-editing #editReviewToggle,
+body.material-app-shell.owner-editing #editReviewCompact {display:none}
+@media(max-width:1039px) {
+  body.material-app-shell.owner-editing #bookingSummaryTitle {position:absolute;inline-size:1px;block-size:1px;clip-path:inset(50%);overflow:hidden}
+  body.material-app-shell.owner-editing #editReviewToggle {display:flex;justify-content:space-between;align-items:center;width:100%;min-height:44px;padding:0;gap:12px;border:0;background:transparent;color:var(--dp-mat-ink);font:inherit;font-weight:800;text-align:left;cursor:pointer}
+  body.material-app-shell.owner-editing #editReviewToggle::after {content:'⌄';color:var(--dp-mat-primary)}
+  body.material-app-shell.owner-editing #editReviewToggle[aria-expanded=true]::after {content:'⌃'}
+  body.material-app-shell.owner-editing #editReviewCompact {display:block;margin:3px 0 0;font-size:.85rem;line-height:1.4;color:var(--dp-mat-variant)}
+  body.material-app-shell.owner-editing #editReviewToggle[aria-expanded=false]~#editReviewContent {display:none}
+  body.material-app-shell.owner-editing #editReviewToggle[aria-expanded=true]~#editReviewContent {margin-top:12px}
+}
