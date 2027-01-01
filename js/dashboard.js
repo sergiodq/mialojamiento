@@ -1145,7 +1145,12 @@ function renderBookingList() {
   rows.sort((a,b)=>direction*(typeof a.keys[order]==='number'?a.keys[order]-b.keys[order]:String(a.keys[order]).localeCompare(String(b.keys[order]),'es',{numeric:true})));
   for(const b of document.querySelectorAll('[data-order]')){
     b.dataset.dir=Number(b.dataset.order)===order?(direction===1?' ↑':' ↓'):'';
-    b.setAttribute('aria-label',b.textContent+b.dataset.dir);
+    b.setAttribute('aria-label',b.textContent+(Number(b.dataset.order)===order?(direction===1?', orden ascendente':', orden descendente'):''));
+  }
+  const sortSelect = qs('#bookingSort');
+  if(sortSelect && sortSelect.value !== order+':'+direction){
+    sortSelect.value=order+':'+direction;
+    sortSelect.dispatchEvent(new window.Event('m3:sync'));
   }
   const scope = ({arrival:'Ingresos de hoy',departure:'Salidas de hoy',current:'En curso hoy',future:'Próximas',pending:'Pendientes'})[bookingPeriod] || (allDates ? 'Todas las fechas' : bookingPeriod === 'today' ? 'Hoy' :
     bookingPeriod === 'tomorrow' ? 'Mañana' : bookingPeriod === 'week' ? 'Esta semana' :
@@ -1156,6 +1161,8 @@ function renderBookingList() {
   qs('#bookingClear').hidden = !(bookingPeriod || words.length || status || select.value || from || to);
   const filters = [select.value, status, !bookingPeriod && (from || to)].filter(Boolean).length;
   qs('#bookingFilters').textContent = filters ? 'Filtros (' + filters + ')' : 'Filtros';
+  qs('#bookingEmpty').hidden = Boolean(rows.length || invalid || needsHistory);
+  qs('#bookingEmptyHint').textContent = qs('#bookingClear').hidden ? 'No hay estadías en curso o próximas.' : 'Probá otro período o limpiá los filtros.';
   for (const button of document.querySelectorAll('[data-period]')) {
     button.setAttribute('aria-pressed', String(!allDates && bookingPeriod === button.dataset.period));
   }
@@ -1164,13 +1171,13 @@ function renderBookingList() {
     const nights = (Date.parse(item.fecha_fin) - Date.parse(item.fecha_inicio)) / 86400000;
     const duration = nights > 0 ? ' · ' + nights + (nights === 1 ? ' noche' : ' noches') : '';
     return `<button type="button" data-reservation-detail="${escapeHtml(item.id)}">
-      <strong>${escapeHtml(guest)}</strong>
-      <span class="booking-room">${escapeHtml([property,room].filter(Boolean).join(' · '))}</span>
+      <span class="booking-person"><strong>${escapeHtml(guest)}</strong><span class="stayParty">${escapeHtml(party(item))}</span></span>
+      <span class="booking-room"><strong>${escapeHtml(room || 'Sin habitación')}</strong><span class="booking-property">${escapeHtml(property)}</span></span>
       <span class="stayStart">${formatDate(item.fecha_inicio)}</span><span class="stayEnd">${formatDate(item.fecha_fin)}</span><span class="stayLength">${nights}</span>
       ${reservationStatusBadge(item.estado)}
       <span class="booking-dates">${formatDate(item.fecha_inicio)} → ${formatDate(item.fecha_fin)}${duration}</span>
-      <span class="stayParty">${escapeHtml(party(item))}</span>
-      <span class="stayBalance">${blockedStay(item)?'—':'<span>Saldo </span>'+balanceLabel(item)}</span>
+      <span class="stayBalance" data-balance="${blockedStay(item)||item.pagado==null?'unknown':balance(item)>0?'due':'settled'}">${blockedStay(item)?'—':'<span>Saldo </span>'+escapeHtml(balanceLabel(item))}</span>
+      <span class="booking-chevron" aria-hidden="true">›</span>
     </button>`;
   }).join('');
   if (bookingReturn && !needsHistory) {
@@ -1211,6 +1218,10 @@ function bindBookingList() {
   qs('#bookingHeader').addEventListener('click',e=>{
     const btn=e.target.closest('[data-order]');if(!btn)return;
     const next=Number(btn.dataset.order);direction=order===next?-direction:1;order=next;refresh();
+  });
+  qs('#bookingSort').addEventListener('change',event=>{
+    const parts=event.target.value.split(':').map(Number);
+    if(Number.isInteger(parts[0])&&parts[0]>=0&&parts[0]<=6&&[1,-1].includes(parts[1])){[order,direction]=parts;refresh()}
   });
   query.addEventListener('input', () => {
     bookingReturn = null;
@@ -1550,8 +1561,8 @@ function openPlannerReservationDetail(reservationId) {
         <div><dt>Código</dt><dd>${escapeHtml(item.id)}</dd></div>
         ${blockedStay(item)?'':`<div><dt>Huéspedes</dt><dd>${escapeHtml(party(item))}</dd></div>
         <div><dt>Contacto</dt><dd>${escapeHtml([item.telefono,item.correo].filter(Boolean).join(' · ')||'—')}</dd></div>
-        <div><dt>Total</dt><dd>${cash(item.total)}</dd></div><div><dt>Recibido</dt><dd>${item.pagado==null?'Sin registrar':cash(item.pagado)} ${escapeHtml(item.medio||'')}</dd></div>
-        <div><dt>Saldo</dt><dd>${balanceLabel(item)}</dd></div>`}
+        <div class="detail-payment"><dt>Total</dt><dd>${cash(item.total)}</dd></div><div class="detail-payment"><dt>Recibido</dt><dd>${item.pagado==null?'Sin registrar':cash(item.pagado)} ${escapeHtml(item.medio||'')}</dd></div>
+        <div class="detail-payment detail-balance"><dt>Saldo</dt><dd>${balanceLabel(item)}</dd></div>`}
         ${[["Procedencia",item.origen],["Valor por noche",item.tarifa?cash(item.tarifa):""],["Notas",item.observaciones],["Motivo",item.motivo]].filter(([,v])=>v).map(([label,value])=>`<div class="full"><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>`).join('')}
       </dl>
        ${canCancel?'<details class="cancelNote"><summary>Motivo de cancelación (opcional)</summary><input id="cancelNote" aria-label="Motivo de cancelación" maxlength="240"></details>':''}
