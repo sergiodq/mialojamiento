@@ -81,7 +81,7 @@ function setupOwnerReservationFields(){
   const names=['Disponibilidad','Huésped','Confirmación'];
   steps.forEach((step,i)=>{
     const title=step.querySelector('h4');
-    title.textContent=i===2?'Confirmación y pago':names[i];
+    title.textContent=['Fechas y habitación','Datos del huésped','Confirmación y pago'][i];
     qs(`[data-step-indicator="${i}"]`).textContent=names[i];
     if(edit){
       const toggle=document.createElement('button');
@@ -102,12 +102,28 @@ function setupOwnerReservationFields(){
   field('unidad_id').insertAdjacentHTML('beforebegin','<p id="ownerBookingDates" class="full owner-booking-dates"></p>');
   field('unidad_id').insertAdjacentHTML('beforeend','<div id="roomChoice"></div><button type="button" class="btn-ghost" id="ownerReviseDates" hidden>Cambiar fechas</button>');
   qs('#ownerReviseDates').onclick=()=>{const el=qs('#fecha_inicio');(el.nextElementSibling?.querySelector('button')||el).focus()};
-  guest.insertAdjacentHTML('beforeend',input('telefono','Teléfono / WhatsApp','tel','autocomplete="tel" placeholder="+54 …"')+input('correo','Correo electrónico','email','autocomplete="email"')+input('documento','Documento')+input('origen','Procedencia'));
+  guest.insertAdjacentHTML('beforeend',input('telefono','Teléfono / WhatsApp','tel','autocomplete="tel" placeholder="+54 …"')+input('correo','Correo electrónico','email','autocomplete="email" placeholder="nombre@correo.com"')+input('documento','Documento','text','placeholder="DNI o pasaporte"')+input('origen','Procedencia','text','placeholder="Ciudad o provincia"'));
   const money='step="0.01" min="0" inputmode="decimal"';
   const notes=field('observaciones');
   field('total').insertAdjacentHTML('beforebegin',input('tarifa','Valor por noche ($)','number',money));
   notes.insertAdjacentHTML('beforebegin',input('pagado','Importe recibido ($)','number',money)+`<div class="field"><label for="medio">Medio de pago</label><select id="medio" name="medio"><option value="">Sin indicar</option>${['Transferencia','Efectivo','Tarjeta','Otro'].map(v=>`<option>${v}</option>`).join('')}</select></div><div class="field full"><label for="motivo">Motivo de cancelación</label><input id="motivo" name="motivo" maxlength="240"></div>`);
-  last.insertAdjacentHTML('beforeend','<div class="full staySummary" id="ownerBookingReview" aria-live="polite"></div>');
+  if(edit){
+    last.insertAdjacentHTML('beforeend','<div class="full staySummary" id="ownerBookingReview" aria-live="polite"></div>');
+  }else{
+    qs('#formFeedback').insertAdjacentHTML('beforebegin',`<aside id="ownerBookingReview" class="reservation-summary" aria-labelledby="bookingSummaryTitle">
+      <h4 id="bookingSummaryTitle">Resumen de la estadía</h4>
+      <dl class="reservation-summary-list">
+        <div><dt>Alojamiento</dt><dd id="reviewProperty">Sin seleccionar</dd></div>
+        <div><dt>Habitación</dt><dd id="reviewRoom">Sin seleccionar</dd></div>
+        <div><dt>Fechas</dt><dd id="reviewDates">Sin seleccionar</dd><dd id="reviewNights" class="review-nights" hidden></dd></div>
+        <div id="reviewGuestGroup"><dt>Huéspedes</dt><dd id="reviewParty"></dd><dd id="reviewGuest" class="review-guest" hidden></dd></div>
+        <div id="reviewOperationGroup" hidden><dt>Operación</dt><dd id="reviewOperation"></dd></div>
+      </dl>
+      <div id="reviewPayment" class="reservation-summary-payment" hidden>
+        <dl><div><dt>Estado</dt><dd id="reviewStatus"></dd></div><div><dt>Total</dt><dd id="reviewTotal"></dd></div><div><dt>Recibido</dt><dd id="reviewPaid"></dd></div><div class="review-balance"><dt>Saldo</dt><dd id="reviewBalance"></dd></div></dl>
+      </div>
+    </aside>`);
+  }
   f.dispatchEvent(new window.Event('owner-booking-ready',{bubbles:true}));
 }
 
@@ -176,8 +192,22 @@ function bookingEnhancements(record){
    const room=qs('[name=usar_unidad_manual]').checked?v('unidad_manual'):label('unidad_id');
    const line=[label('propiedad_id'),room].filter(Boolean).join(' · ');
    const dates=nights?formatDate(v('fecha_inicio'))+' → '+formatDate(v('fecha_fin'))+' · '+nights:'';
+   const adults=Number(v('huespedes'))-Number(v('guestChildren'));
+   const party=[adults+(adults===1?' adulto':' adultos'),Number(v('guestChildren'))?v('guestChildren')+(v('guestChildren')==='1'?' niño':' niños'):''].filter(Boolean).join(' · ');
+   if(get('reviewProperty')){
+     const set=(id,value)=>{get(id).textContent=value};
+     set('reviewProperty',v('propiedad_id')?label('propiedad_id'):'Sin seleccionar');
+     set('reviewRoom',(qs('[name=usar_unidad_manual]').checked?v('unidad_manual'):v('unidad_id')?room:'')||'Sin seleccionar');
+     set('reviewDates',nights?formatDate(v('fecha_inicio'))+' – '+formatDate(v('fecha_fin')):'Sin seleccionar');
+     set('reviewNights',nights);get('reviewNights').hidden=!nights;
+     set('reviewParty',party);set('reviewGuest',v('cliente').trim());get('reviewGuest').hidden=!v('cliente').trim();
+     get('reviewGuestGroup').hidden=!!type.value;get('reviewOperationGroup').hidden=!type.value;
+     set('reviewOperation',label('operacion'));get('reviewPayment').hidden=!!type.value;
+     set('reviewStatus',label('estado'));set('reviewTotal',cash(total));set('reviewPaid',cash(paid));set('reviewBalance',cash(total-paid));
+   }else{
    get('ownerBookingReview').textContent=[line,dates,type.value?label('operacion'):[v('cliente'),Number(v('huespedes'))-Number(v('guestChildren'))+(Number(v('huespedes'))-Number(v('guestChildren'))===1?' adulto':' adultos'), Number(v('guestChildren'))?v('guestChildren')+(v('guestChildren')==='1'?' niño':' niños'):'',label('estado')].filter(Boolean).join(' · '),
     type.value?'':record && record.pagado==null && !v('pagado')?'Total '+cash(total)+' · Pago sin registrar':`Total ${cash(total)} · Recibido ${cash(paid)}\nSaldo ${cash(total-paid)}`].filter(Boolean).join('\n');
+   }
    get('motivo').closest('.field').hidden=status.value!=='cancelada';
  }
  for(const event of ['input','change'])f.addEventListener(event,summary);
