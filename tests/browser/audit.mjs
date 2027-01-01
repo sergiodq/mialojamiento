@@ -888,11 +888,38 @@ scenarios.push(
    assert.equal(await p.evaluate(id=>qaRead()['reservas/'+id].motivo,id),'Cambio de viaje');
    assert.equal(await p.evaluate(()=>Object.keys(qaRead()).filter(k=>k.startsWith('reserva_ocupacion/')).length),0);
  }],
+ ['stay-payment-order','/nueva_reserva.html?propiedad=pa&habitacion=disponible&fecha_inicio=2030-04-12&fecha_fin=2030-04-13',stayReady,'admin',async p=>{
+   await p.click('#reservationWizardNext');
+   await p.fill('#cliente','Prueba de pago');
+   await p.click('#reservationWizardNext');
+   await p.selectOption('#estado','pendiente de pago',{force:true});
+   await p.fill('#tarifa','150');
+   await submitStay(p);
+   const id=new URL(p.url()).searchParams.get('id');
+   // Dos lecturas de los mismos mapas pueden tener las claves en distinto orden.
+   await p.evaluate(id=>{
+     const db=qaRead(),record=db['reservas/'+id];
+     record.historial=record.historial.map(entry=>Object.fromEntries(Object.entries(entry).reverse()));
+     localStorage.setItem('qa-db',JSON.stringify(db));
+   },id);
+   await p.fill('#pagado','20');
+   await p.selectOption('#medio','Efectivo',{force:true});
+   assert.match(await p.textContent('#reviewBalance'),/130,00/);
+   await Promise.all([p.waitForEvent('load'),p.click('#reservaForm button[type=submit]')]);
+   await p.waitForSelector('.bookingLog',{state:'attached'});
+   const saved=await p.evaluate(id=>qaRead()['reservas/'+id],id);
+   assert.equal(saved.pagado,20,await p.locator('#formFeedback').textContent());
+   assert.equal(saved.total,150);
+   assert.equal(saved.medio,'Efectivo');
+   assert.equal(saved.historial.length,2);
+   await p.waitForFunction(()=>document.querySelector('#pagado')?.value==='20');
+   assert.match(await p.textContent('#reviewBalance'),/130,00/);
+ }],
  ['stay-race',stayPath,stayReady,'admin',async p=>{
    await completeContact(p);await submitStay(p);
    await p.evaluate(()=>{const db=qaRead(),key='reservas/'+new URLSearchParams(location.search).get('id');db[key].total=900;localStorage.setItem('qa-db',JSON.stringify(db))});
    await p.fill('#cliente','Cambio vencido');await p.click('#reservaForm button[type=submit]');
-   await p.locator('#formFeedback').filter({hasText:'Otra persona'}).waitFor();
+   await p.locator('#formFeedback').filter({hasText:'La reserva cambió'}).waitFor();
  }],
  ['stay-draft',stayPath,stayReady,'admin',async p=>{
    await completeContact(p);await p.reload();await p.click('#dpAppDialogConfirm');await p.waitForSelector(stayReady);
