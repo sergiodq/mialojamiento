@@ -796,7 +796,32 @@ scenarios.push(
   await p.click('#reservationWizardNext');await p.fill('#cliente','Ana');
   await p.click('.guestMatches button');assert.match(await p.inputValue('#cliente'),/López/);
  }],
- ['stay-confirm',stayPath,stayReady,'admin',completeContact],
+ ['stay-ux-guest',stayPath,stayReady,'admin',async p=>{
+   const before=await p.evaluate(()=>JSON.stringify(qaRead()));
+   await p.click('#reservationWizardNext');
+   assert.equal(await p.locator('[data-step-indicator="1"]').getAttribute('aria-current'),'step');
+   assert.match(await p.innerText('#ownerBookingReview'),/Posada de prueba/);
+   assert.match(await p.innerText('#reviewNights'),/3 noches/);
+   assert.equal(await p.locator('#reviewPayment').isVisible(),false);
+   await p.fill('#cliente','Cliente Prueba');
+   await p.fill('#telefono','+54 911 5555 5555');
+   await p.fill('#correo','test@example.invalid');
+   await p.fill('#documento','12345678');
+   await p.fill('#origen','Buenos Aires');
+   await p.click('#reservationWizardBack');
+   assert.equal(await p.locator('[data-step-indicator="0"]').getAttribute('aria-current'),'step');
+   await p.click('#reservationWizardNext');
+   assert.equal(await p.inputValue('#cliente'),'Cliente Prueba');
+   assert.equal(await p.inputValue('#origen'),'Buenos Aires');
+   assert.equal(await p.evaluate(()=>JSON.stringify(qaRead())),before);
+ }],
+ ['stay-confirm',stayPath,stayReady,'admin',async p=>{
+   await completeContact(p);
+   assert.equal(await p.locator('[data-step-indicator="2"]').getAttribute('aria-current'),'step');
+   assert.equal(await p.locator('#reviewPayment').isVisible(),true);
+   assert.match(await p.innerText('#reviewBalance'),/306,50/);
+   assert.match(await p.innerText('#reviewGuest'),/Cliente Prueba/);
+ }],
  ['stay-save',stayPath,stayReady,'admin',async p=>{
    await completeContact(p);await submitStay(p);
    const id=new URL(p.url()).searchParams.get('id');
@@ -830,6 +855,8 @@ scenarios.push(
    await p.waitForSelector(stayReady);
    await p.click('#reservationWizardNext');
    assert.equal(await p.isVisible('#cliente'),false);
+   assert.equal(await p.locator('#reviewPayment').isVisible(),false);
+   assert.equal(await p.locator('#reviewOperationGroup').isVisible(),true);
    await submitStay(p);assert.equal(await p.inputValue('#operacion'),'mantenimiento');
  }],
  ['stay-day','/dashboard.html#reservas-calendario','#viewDayBtn:visible,.freeStay:visible','admin',async p=>{
