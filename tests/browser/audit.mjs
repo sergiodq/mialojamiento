@@ -776,6 +776,54 @@ async function completeContact(p){
  assert.match(await p.innerText('#ownerBookingReview'),/306,50/);
 }
 scenarios.push(
+ ['reservas-ux-listado','/dashboard.html#reservas','#bookingRows button','admin',async p=>{
+   const first=p.locator('#bookingRows button').first();
+   const ids=()=>p.locator('#bookingRows button').evaluateAll(els=>els.map(el=>el.dataset.reservationDetail));
+   assert.ok(await first.locator('.booking-person .stayParty').isVisible());
+   assert.ok(await first.locator('.booking-room .booking-property').isVisible());
+   if(p.viewportSize().width<1150){
+     assert.ok(await p.locator('#bookingSortWrap').isVisible());
+     await p.selectOption('#bookingSort','0:1',{force:true});
+   }else{
+     await p.click('#bookingHeader [data-order="0"]');
+   }
+   const asc=await ids();assert.ok(asc.length>1);
+   if(p.viewportSize().width<1150) await p.selectOption('#bookingSort','0:-1',{force:true});
+   else await p.click('#bookingHeader [data-order="0"]');
+   assert.deepEqual(await ids(),[...asc].reverse());
+   assert.equal(await p.inputValue('#bookingSort'),'0:-1');
+   await p.fill('#bookingQuery','zz-no-existe-qa-xyz');
+   await p.locator('#bookingEmpty').waitFor();
+   assert.equal(await p.locator('#bookingRows button').count(),0);
+   await p.click('#bookingClear');
+   await p.locator('#bookingRows button').first().waitFor();
+   await p.click('#bookingRows [data-reservation-detail="qa-stay"]');
+   await p.locator('#plannerReservationDetail [role=dialog]').waitFor();
+   assert.ok(await p.locator('#plannerReservationDetail .detail-balance').isVisible());
+   await p.keyboard.press('Escape');
+   await p.locator('#plannerReservationDetail').waitFor({state:'hidden'});
+ }],
+ ['reservas-ux-edicion','/nueva_reserva.html?id=qa-stay','#ownerBookingReview','admin',async p=>{
+   await p.waitForFunction(()=>document.querySelector('#cliente')?.value.includes('Ana'));
+   const summary=p.locator('#editReviewContent');
+   assert.match(await p.locator('#reviewGuest').textContent(),/Ana/);
+   if(p.viewportSize().width<1040){
+     assert.equal(await summary.isVisible(),false);
+     assert.match(await p.innerText('#editReviewCompact'),/2 noches/);
+     await p.click('#editReviewToggle');
+     assert.ok(await summary.isVisible());
+     await p.click('#editReviewToggle');
+     assert.equal(await summary.isVisible(),false);
+   }else assert.ok(await summary.isVisible());
+   const toggle=p.locator('[aria-controls="bookingEditSection1"]');
+   await toggle.click();assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+   assert.equal(await p.locator('#cliente').isVisible(),false);
+   await toggle.click();assert.ok(await p.locator('#cliente').isVisible());
+   const before=await p.evaluate(()=>JSON.stringify(qaRead()));
+   await p.fill('#cliente','Huésped actualizado QA');
+   assert.match(await p.locator('#reviewGuest').textContent(),/Huésped actualizado QA/);
+   assert.equal(await p.evaluate(()=>JSON.stringify(qaRead())),before);
+ }],
  ['stay-periods','/dashboard.html#reservas','#bookingRows button','admin',async p=>{
    await p.evaluate(()=>{
      const db=qaRead(),sample=db['reservas/qa-stay'];
