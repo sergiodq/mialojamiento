@@ -78,6 +78,7 @@ function setupOwnerReservationFields(){
   const [first,guest,last]=steps.map(s=>s.querySelector('.form-grid'));
   document.body.classList.add('owner-reservation');
   if(!edit){document.body.classList.add('owner-booking');f.dataset.ownerWizard='true'}
+  else document.body.classList.add('owner-editing');
   const names=['Disponibilidad','Huésped','Confirmación'];
   steps.forEach((step,i)=>{
     const title=step.querySelector('h4');
@@ -88,6 +89,7 @@ function setupOwnerReservationFields(){
       toggle.type='button';toggle.className='sectionSwitch';toggle.textContent=title.textContent;
       title.replaceChildren(toggle);
       const grid=step.querySelector('.form-grid');
+      grid.id='bookingEditSection'+i;toggle.setAttribute('aria-controls',grid.id);
       const expand=open=>{grid.hidden=!open;toggle.setAttribute('aria-expanded',String(open))};
       toggle.onclick=()=>expand(grid.hidden);expand(true);
       grid.addEventListener('invalid',()=>expand(true),true);
@@ -108,8 +110,12 @@ function setupOwnerReservationFields(){
   field('total').insertAdjacentHTML('beforebegin',input('tarifa','Valor por noche ($)','number',money));
   notes.insertAdjacentHTML('beforebegin',input('pagado','Importe recibido ($)','number',money)+`<div class="field"><label for="medio">Medio de pago</label><select id="medio" name="medio"><option value="">Sin indicar</option>${['Transferencia','Efectivo','Tarjeta','Otro'].map(v=>`<option>${v}</option>`).join('')}</select></div><div class="field full"><label for="motivo">Motivo de cancelación</label><input id="motivo" name="motivo" maxlength="240"></div>`);
   if(edit){
-    last.insertAdjacentHTML('beforeend','<div class="full staySummary" id="ownerBookingReview" aria-live="polite"></div>');
-  }else{
+    const editor=document.createElement('div');
+    editor.className='reservation-editor-fields';
+    f.insertBefore(editor,steps[0]);
+    editor.append(...steps);
+  }
+  {
     qs('#formFeedback').insertAdjacentHTML('beforebegin',`<aside id="ownerBookingReview" class="reservation-summary" aria-labelledby="bookingSummaryTitle">
       <h4 id="bookingSummaryTitle">Resumen de la estadía</h4>
       <dl class="reservation-summary-list">
@@ -123,6 +129,14 @@ function setupOwnerReservationFields(){
         <dl><div><dt>Estado</dt><dd id="reviewStatus"></dd></div><div><dt>Total</dt><dd id="reviewTotal"></dd></div><div><dt>Recibido</dt><dd id="reviewPaid"></dd></div><div class="review-balance"><dt>Saldo</dt><dd id="reviewBalance"></dd></div></dl>
       </div>
     </aside>`);
+  }
+  if(edit){
+    const summary=qs('#ownerBookingReview');
+    summary.insertAdjacentHTML('afterbegin','<button type="button" id="editReviewToggle" aria-expanded="false" aria-controls="editReviewContent">Resumen de la estadía</button><p id="editReviewCompact"></p>');
+    const content=document.createElement('div');content.id='editReviewContent';
+    summary.append(content);content.append(summary.querySelector('.reservation-summary-list'),summary.querySelector('.reservation-summary-payment'));
+    const toggle=qs('#editReviewToggle');
+    toggle.onclick=()=>toggle.setAttribute('aria-expanded',String(toggle.getAttribute('aria-expanded')!=='true'));
   }
   f.dispatchEvent(new window.Event('owner-booking-ready',{bubbles:true}));
 }
@@ -203,7 +217,10 @@ function bookingEnhancements(record){
      set('reviewParty',party);set('reviewGuest',v('cliente').trim());get('reviewGuest').hidden=!v('cliente').trim();
      get('reviewGuestGroup').hidden=!!type.value;get('reviewOperationGroup').hidden=!type.value;
      set('reviewOperation',label('operacion'));get('reviewPayment').hidden=!!type.value;
-     set('reviewStatus',label('estado'));set('reviewTotal',cash(total));set('reviewPaid',cash(paid));set('reviewBalance',cash(total-paid));
+     set('reviewStatus',label('estado'));set('reviewTotal',cash(total));
+     const paymentUnknown=record && record.pagado==null && !v('pagado');
+     set('reviewPaid',paymentUnknown?'Sin registrar':cash(paid));set('reviewBalance',paymentUnknown?'Sin registrar':cash(total-paid));
+     if(get('editReviewCompact'))set('editReviewCompact',[type.value?label('operacion'):v('cliente').trim(),nights,room].filter(Boolean).join(' · '));
    }else{
    get('ownerBookingReview').textContent=[line,dates,type.value?label('operacion'):[v('cliente'),Number(v('huespedes'))-Number(v('guestChildren'))+(Number(v('huespedes'))-Number(v('guestChildren'))===1?' adulto':' adultos'), Number(v('guestChildren'))?v('guestChildren')+(v('guestChildren')==='1'?' niño':' niños'):'',label('estado')].filter(Boolean).join(' · '),
     type.value?'':record && record.pagado==null && !v('pagado')?'Total '+cash(total)+' · Pago sin registrar':`Total ${cash(total)} · Recibido ${cash(paid)}\nSaldo ${cash(total-paid)}`].filter(Boolean).join('\n');
