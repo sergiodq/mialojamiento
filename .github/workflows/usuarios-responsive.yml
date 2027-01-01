@@ -50,9 +50,18 @@ jobs:
           QA_STRICT: '1'
           QA_WORKERS: '2'
           QA_OUTPUT: qa-output/reservas
+      - name: Listado, detalle y edición de reservas
+        run: npm run test:browser
+        env:
+          QA_SCENARIOS: reservas-ux-listado,reservas-ux-edicion,reservas-volver,stay-periods,reservas-salida
+          QA_SIZES: 320x568,390x844,768x1024,1024x1366,1280x720,1366x768,1920x1080
+          QA_STRICT: '1'
+          QA_WORKERS: '2'
+          QA_OUTPUT: qa-output/reservas-edicion
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: componentes-responsive
           path: qa-output/
           retention-days: 7
+
