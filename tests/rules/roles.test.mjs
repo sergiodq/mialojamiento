@@ -189,8 +189,8 @@ test('real reservation helpers create, reschedule and cancel atomically without 
     throw new Error('Debe indicar ocupación, excepto al editar la misma reserva.');
   const opened=await helpers.getReservationById(id);
   await helpers.saveReservationWithLocks({...reservation(),fecha_inicio:middle,fecha_fin:end,total:143.50,pagado:40},id,opened);
-  await assert.rejects(helpers.saveReservationWithLocks({...reservation(),fecha_inicio:start,fecha_fin:end},id,opened),/Otra persona/);
-  await assert.rejects(helpers.deleteReservationWithLocks(id,opened),/Otra persona/);
+  await assert.rejects(helpers.saveReservationWithLocks({...reservation(),fecha_inicio:start,fecha_fin:end},id,opened),/La reserva cambió/);
+  await assert.rejects(helpers.deleteReservationWithLocks(id,opened),/La reserva cambió/);
   const edited=await helpers.getReservationById(id);
   assert.equal(edited.total,143.5);
   assert.equal(edited.historial.length,2);
@@ -202,6 +202,38 @@ test('real reservation helpers create, reschedule and cancel atomically without 
   if(await conflicts(middle,end)) throw new Error('La cancelación debe liberar las noches.');
   const saved=await getDoc(doc(db,'reservas',id));
   if(!saved.exists() || saved.data().estado !== 'cancelada') throw new Error('La cancelación debe conservar el documento.');
+});
+test('pago parcial: acepta mapas reordenados, detecta datos distintos y conserva el bloqueo',async()=>{
+  const db=dbFor('admin');
+  const helpers=await realHelpers(db,'admin-payment');
+  const start=helpers.addDaysISO(helpers.todayISO(), 3);
+  const payload={...reservation(),fecha_inicio:start,fecha_fin:helpers.addDaysISO(start,1),
+    estado:'pendiente de pago',tarifa:150,total:150,pagado:0};
+  const id=await helpers.saveReservationWithLocks(payload);
+  const original=await helpers.getReservationById(id);
+  const reordered={...original,historial:original.historial.map(entry=>Object.fromEntries(Object.entries(entry).reverse()))};
+  await helpers.saveReservationWithLocks({...payload,pagado:20,medio:'Efectivo'},id,reordered);
+  const paid=await helpers.getReservationById(id);
+  assert.equal(paid.total-paid.pagado,130);
+  assert.equal(paid.medio,'Efectivo');
+  assert.equal(paid.historial.length,2);
+  const rejectSave=expected=>assert.rejects(helpers.saveReservationWithLocks(payload,id,expected),/La reserva cambió/);
+  await rejectSave(original);
+  await rejectSave({...paid,historial:paid.historial.map(entry=>({...entry,actor:'Cambio real'}))});
+  await rejectSave({...paid,historial:[...paid.historial].reverse()});
+  const changedTime=new firestore.Timestamp(paid.updated_at.seconds, (paid.updated_at.nanoseconds+1000)%1000000000);
+  await rejectSave({...paid,updated_at:changedTime});
+  await updateDoc(doc(db,'reservas',id),{pagado:50});
+  await rejectSave(paid);
+  await assert.rejects(helpers.deleteReservationWithLocks(id,paid),/La reserva cambió/);
+  assert.equal((await helpers.getReservationById(id)).pagado,50);
+  const lock=doc(db,'reserva_ocupacion','pa__u1__'+start);
+  assert.equal((await getDoc(lock)).data().reserva_id,id);
+  const latest=await helpers.getReservationById(id);
+  latest.historial=latest.historial.map(entry=>Object.fromEntries(Object.entries(entry).reverse()));
+  await helpers.deleteReservationWithLocks(id,latest);
+  assert.equal((await helpers.getReservationById(id)).estado,'cancelada');
+  assert.equal((await getDoc(lock)).exists(),false);
 });
 test('real discovery and repair preserve legacy property assignment without requiring an index',async()=>{
   const pending=profile('legacy','recepcion');
