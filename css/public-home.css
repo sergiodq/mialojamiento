@@ -157,6 +157,7 @@ body { margin: 0; }
 .lodging-results { list-style: none; padding: 0; }
 .lodging-results p { margin-block: 6px; }
 .map-panel a { color: #971239; }
+.map-panel > a[href^="https"] {display:inline-flex;align-items:center;min-height:44px;max-width:100%;overflow-wrap:anywhere}
 
 .results-panel { grid-area: results; min-width: 0; }
 #search-results-title { margin: 0 0 10px; font-size: 1.35rem; scroll-margin-top: 12px; }

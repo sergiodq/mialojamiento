@@ -176,13 +176,18 @@
           <section id="bookingList" class="card pad" hidden aria-label="Listado de reservas">
             <div class="booking-search">
               <div class="field">
-                <input id="bookingQuery" type="search" autocomplete="off" aria-label="Buscar por huésped, alojamiento o habitación" placeholder="Huésped, alojamiento o habitación">
+                <input id="bookingQuery" type="search" autocomplete="off" aria-label="Buscar por huésped, alojamiento, habitación, contacto o código" placeholder="Nombre, teléfono, habitación o código">
               </div>
             </div>
             <div class="booking-tools" role="group" aria-label="Filtrar reservas">
               <button type="button" data-period="today" aria-pressed="false">Hoy</button>
               <button type="button" data-period="tomorrow" aria-pressed="false">Mañana</button>
               <button type="button" data-period="week" aria-pressed="false">Esta semana</button>
+              <button type="button" data-period="arrival" aria-pressed="false">Ingresos</button>
+              <button type="button" data-period="departure" aria-pressed="false">Salidas</button>
+              <button type="button" data-period="current" aria-pressed="false">En curso</button>
+              <button type="button" data-period="future" aria-pressed="false">Próximas</button>
+              <button type="button" data-period="pending" aria-pressed="false">Pendientes</button>
               <button type="button" id="bookingFilters" aria-expanded="false" aria-controls="bookingAdvanced">Filtros</button>
             </div>
             <div class="booking-fields" id="bookingAdvanced" hidden>
@@ -194,6 +199,7 @@
             <p id="bookingError" role="alert" hidden>La fecha Hasta debe ser igual o posterior a Desde.</p>
             <button id="bookingHistory" class="btn-ghost" type="button" hidden>Buscar en todo el historial</button>
             <div class="booking-summary"><p id="bookingCount" role="status"></p><button type="button" id="bookingClear" hidden>Limpiar</button></div>
+            <div id="bookingHeader"><button type="button" data-order="0">Huésped</button><button type="button" data-order="1">Habitación</button><button type="button" data-order="2">Entrada</button><button type="button" data-order="3">Salida</button><button type="button" data-order="4">Noches</button><button type="button" data-order="5">Estado</button><button type="button" data-order="6">Saldo</button></div>
             <div id="bookingRows"></div>
             <button type="button" class="btn-ghost" id="bookingMore" hidden>Ver más reservas</button>
           </section>

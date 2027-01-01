@@ -42,7 +42,7 @@
             </div>
             <p id="reservationWizardStatus" class="reservation-wizard-status sr-only" aria-live="polite" hidden></p>
 
-            <p id="requiredGuide"><strong>* Campos obligatorios</strong> · Alojamiento, entrada y salida, habitación, nombre del huésped, total de huéspedes, niños y estado.</p>
+            <p id="requiredGuide">* Campos obligatorios</p>
             <form id="reservaForm" class="section form-grid">
               <div class="reservation-step" data-reservation-step="0">
                 <h4 class="reservation-step-title" data-step-heading tabindex="-1">¿Dónde y cuándo?</h4>
@@ -67,7 +67,7 @@
                 <div class="form-grid">
                   <div class="field full">
                     <label for="cliente">Nombre del huésped</label>
-                    <input id="cliente" pattern=".*\S.*" title="Ingresá el nombre del huésped" name="cliente" type="text" autocomplete="name" placeholder="Nombre y apellido" required>
+                    <input id="cliente" maxlength="150" pattern=".*\S.*" title="Ingresá el nombre del huésped" name="cliente" type="text" autocomplete="name" placeholder="Nombre y apellido" required>
                   </div>
                   <div class="field full">
                     <label for="unidad_id">Habitación / unidad</label>
@@ -115,11 +115,11 @@
                   </div>
                   <div class="field">
                     <label for="total">Importe total</label>
-                    <input id="total" name="total" type="number" min="0" step="1" inputmode="decimal" placeholder="Ej.: 120000">
+                    <input id="total" name="total" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Ej.: 120000">
                   </div>
                   <div class="field full">
                     <label for="observaciones">Observaciones</label>
-                    <textarea id="observaciones" name="observaciones" placeholder="Agregá una nota si es necesario"></textarea>
+                    <textarea id="observaciones" maxlength="10000" name="observaciones" placeholder="Agregá una nota si es necesario"></textarea>
                   </div>
                 </div>
               </div>

@@ -62,8 +62,7 @@ test('asistente de propietario en PC muestra disponibilidad antes de cargar al h
     change(window,get('fecha_inicio'),'2030-01-02');
     change(window,get('fecha_fin'),'2030-01-03');
     await flush();
-    get('reservationWizardNext').click();
-    assert.equal(document.querySelector('[data-reservation-step="1"]').hidden,false);
+    assert.equal(get('roomChoice').querySelectorAll('button').length,2);
     const occupied = get('unidad_id').querySelector('option[value="12"]');
     assert.equal(occupied.disabled,true);
     assert.match(occupied.textContent,/ocupada/);
@@ -105,7 +104,7 @@ test('asistente de propietario en PC muestra disponibilidad antes de cargar al h
     assert.match(get('reservationAvailability').textContent,/Sin cruces/);
     get('reservationWizardNext').click();
     assert.match(get('ownerBookingReview').textContent,/Cabaña nueva/);
-    assert.equal(get('observaciones').closest('details').open,false);
+    assert.equal(get('observaciones').closest('[data-reservation-step]').dataset.reservationStep,'2');
   } finally {
     delete globalThis.window;
     delete globalThis.document;

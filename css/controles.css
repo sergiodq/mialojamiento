@@ -889,3 +889,73 @@ body.units-page #unidadesBody .unit-row-actions .management-deactivate {font-wei
  body.material-app-shell.units-page #unidadesBody td .table-actions.unit-row-actions {display:grid!important;grid-template-columns:1fr 1fr!important;gap:5px!important}
  body.material-app-shell.units-page #unidadesBody td .table-actions.unit-row-actions>* {width:100%!important;min-width:0!important;max-width:none!important}
 }
+
+/* Reservas */
+#reservaForm :is(.field,.form-grid,.reservation-step,.reservation-form-actions>*,#roomChoice)[hidden],#reservaForm .skipGuest{display:none!important}
+#reservaForm .reservation-step{grid-column:1/-1;min-width:0}
+#reservaForm .sectionSwitch{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:44px;background:none;color:inherit;font:inherit;border:0;cursor:pointer}
+.sectionSwitch::after{content:'−'}
+.sectionSwitch[aria-expanded=false]::after{content:'+'}
+#roomChoice{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:8px;margin-top:8px}
+#roomChoice button,.staySummary{border:1px solid #dfd8e2;border-radius:14px;padding:14px;text-align:left;background:#f8f9fd;color:#252b43;overflow-wrap:anywhere;font:inherit}
+#roomChoice button{background:#f1faf5;cursor:pointer}
+#roomChoice button[aria-pressed=true]{background:#ffedf1;border:2px solid #ac1642;padding:13px}
+#roomChoice button:disabled{background:#f4f3f5;color:#625d69;cursor:default}
+#roomChoice span{display:block;font-size:.86rem;margin-top:5px}
+.staySummary{white-space:pre-line;line-height:1.7;font-weight:600}
+.bookingLog,.cancelNote{padding:12px 0;overflow-wrap:anywhere}
+.bookingLog summary,.cancelNote summary{cursor:pointer;color:#841137;padding:8px 0}
+#bookingHeader,.stayStart,.stayEnd,.stayLength{display:none}
+#bookingRows .stayParty,#bookingRows .stayBalance{font-size:.88rem;grid-column:1/-1}
+#bookingRows .stayBalance{font-weight:700}
+#bookingList .booking-tools{display:flex;flex-wrap:wrap;gap:6px}
+#bookingList .booking-tools button{flex:0 1 auto;padding:6px 12px}
+#plannerReservationDetail dd{overflow-wrap:anywhere;white-space:pre-line}
+#plannerReservationDetail .planner-reservation-detail-card{max-height:88dvh;overflow:auto}
+.freeStay{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:44px;min-width:26px;color:#07573f;font-weight:700;text-decoration:none}
+.freeStay:hover{background:#d7f4e9}
+.planning-day-cell .freeStay{width:100%;height:100%}
+.planning-day-cell .freeStay span{display:none}
+body .planner-reservation-preview{pointer-events:none!important;max-width:260px;padding:10px}
+body .planner-reservation-preview :is(.planner-reservation-preview-hint,.planner-reservation-preview-grid>div:first-child){display:none}
+@media(min-width:1150px){
+ #bookingHeader,body.dashboard-page #bookingList #bookingRows button{display:grid!important;grid-template-columns:1.4fr 1.55fr 1fr 1fr .64fr 1.2fr 1fr!important;gap:8px!important;align-items:center;padding:13px!important}
+ #bookingHeader button{background:none;border:none;text-align:left;font:inherit;font-size:.86rem;font-weight:700;color:#5e5161;cursor:pointer;min-height:38px;padding:0}
+ #bookingHeader button::after{content:attr(data-dir)}
+ #bookingList #bookingRows button>*{grid-column:auto!important;grid-row:auto!important;font-size:.87rem;overflow-wrap:anywhere;justify-self:start}
+ #bookingRows :is(.stayStart,.stayEnd,.stayLength){display:block}
+ #bookingRows :is(.booking-dates,.stayParty,.stayBalance span){display:none}
+ #bookingRows{gap:5px}
+}
+@media(max-width:839px){
+ body.reservation-page #reservaForm{padding-bottom:calc(94px + env(safe-area-inset-bottom))}
+ body.reservation-page #reservaForm .reservation-form-actions{position:static!important;margin-bottom:8px!important}
+ body.reservation-page #reservaForm :is(input,button,textarea){scroll-margin-bottom:108px}
+ body.owner-booking .reservation-step-pill{padding-inline:2px;font-size:clamp(10px,3vw,14px)}
+ #bookingList .booking-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ #bookingList .booking-tools button{padding:5px 2px;font-size:clamp(11px,3.2vw,14px);min-height:44px}
+ #plannerReservationDetail{align-items:end!important;padding:0!important}
+ #plannerReservationDetail .planner-reservation-detail-card{width:100%;border-radius:20px 20px 0 0;padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+}
+
+@media(min-width:840px){
+ html:has(body.properties-page){scrollbar-gutter:stable}
+ body.properties-page #propiedadesBody td[data-label="Acciones"]{min-width:230px!important}
+ body.properties-page #propiedadesBody .table-actions{display:flex!important;flex-wrap:nowrap!important;justify-content:flex-start!important}
+ body.properties-page #propiedadesBody .table-actions>*{flex:none!important;white-space:nowrap!important;min-height:38px!important}
+}
+@media(min-width:840px) and (max-width:1150px){
+ body.properties-page #propiedadesBody td[data-label="Acciones"]{align-self:end}
+}
+.guestMatches{display:grid;gap:6px}
+.guestMatches button{white-space:normal;overflow-wrap:anywhere}
+.dayTransfers{display:flex;flex-wrap:wrap;gap:6px;padding:8px 0;align-items:center}
+.dayTransfers button{font:inherit;color:#68213a;background:#fff1f5;border:1px solid #ead2db;border-radius:12px;padding:8px 12px;min-height:44px;cursor:pointer;overflow-wrap:anywhere}
+.dayTransfers button.arrival{color:#115a48;background:#e7f7ef;border-color:#c6e4d6}
+#reservaForm [data-step-indicator][hidden],body.owner-booking .reservation-step-pill[hidden]{display:none!important}
+
+body.properties-page #propiedadesBody .table-actions .propertyMore{width:38px!important;min-width:38px!important;min-height:38px!important;padding:0!important;flex:0 0 38px!important;font-size:22px!important;font-weight:700;color:#771439;border:1px solid #e3d6dc;background:white;border-radius:12px!important}
+body.properties-page #propiedadesBody .table-actions .propertyMore:hover{background:#ffedf2}
+body.properties-page #propiedadesBody .table-actions{align-items:center;gap:5px}
+
+#userActivation #userActivationLink{display:inline-flex;align-items:center;min-height:44px;color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px}

@@ -32,7 +32,7 @@ import {
   setButtonLoading
 } from './app-helpers.js';
 import { logoutUser } from './auth.js';
-import { db, doc, updateDoc } from './firebase-config.js';
+import { db, doc, runTransaction } from './firebase-config.js';
 
 let currentProfile = null;
 let properties = [];
@@ -72,61 +72,179 @@ function updateReservationPageChrome() {
   if (submit) submit.textContent = isEditing ? 'Guardar cambios' : 'Guardar reserva';
 }
 
-function setupOwnerReservationFields() {
-  const form = qs('#reservaForm');
+function setupOwnerReservationFields(){
+  const f=qs('#reservaForm'), edit=!!getUrlParams().reservationId;
+  const steps=[...f.querySelectorAll('[data-reservation-step]')];
+  const [first,guest,last]=steps.map(s=>s.querySelector('.form-grid'));
   document.body.classList.add('owner-reservation');
-  qs('label[for="fecha_inicio"]').textContent = 'Entrada';
-  qs('label[for="fecha_fin"]').textContent = 'Salida';
-  qs('label[for="unidad_id"]').textContent = 'Habitación';
-  qs('label[for="total"]').textContent = 'Importe total';
-  qs('label[for="observaciones"]').textContent = 'Nota';
-  const amount = qs('#total').closest('.field');
-  const notes = qs('#observaciones').closest('.field');
-  const extra = document.createElement('details');
-  extra.className = 'full owner-optional-fields';
-  const heading = document.createElement('summary');
-  heading.textContent = 'Datos opcionales';
-  const fields = document.createElement('div');
-  fields.className = 'form-grid';
-  amount.before(extra);
-  extra.append(heading, fields);
-  fields.append(amount, notes);
-  form.addEventListener('invalid', event => {
-    const section = event.target.closest('details');
-    if (section) section.open = true;
-  }, true);
+  if(!edit){document.body.classList.add('owner-booking');f.dataset.ownerWizard='true'}
+  const names=['Disponibilidad','Huésped','Confirmación'];
+  steps.forEach((step,i)=>{
+    const title=step.querySelector('h4');
+    title.textContent=i===2?'Confirmación y pago':names[i];
+    qs(`[data-step-indicator="${i}"]`).textContent=names[i];
+    if(edit){
+      const toggle=document.createElement('button');
+      toggle.type='button';toggle.className='sectionSwitch';toggle.textContent=title.textContent;
+      title.replaceChildren(toggle);
+      const grid=step.querySelector('.form-grid');
+      const expand=open=>{grid.hidden=!open;toggle.setAttribute('aria-expanded',String(open))};
+      toggle.onclick=()=>expand(grid.hidden);expand(true);
+      grid.addEventListener('invalid',()=>expand(true),true);
+    }
+  });
+  qs('.reservation-intro').textContent=edit?'Revisá los datos antes de guardar los cambios.':'Elegí fechas y habitación para continuar.';
+  for(const [id,label] of Object.entries({fecha_inicio:'Entrada',fecha_fin:'Salida',unidad_id:'Habitación',total:'Importe total ($)',observaciones:'Notas internas'}))qs(`label[for="${id}"]`).textContent=label;
+  const field=id=>qs('#'+id).closest('.field');
+  const input=(name,title,type='text',attrs='')=>`<div class="field"><label for="${name}">${title}</label><input id="${name}" name="${name}" type="${type}" ${attrs} maxlength="180"></div>`;
+  first.insertAdjacentHTML('afterbegin','<div class="field full"><label for="operacion">Tipo de operación</label><select id="operacion" name="operacion"><option value="">Reserva</option><option value="bloqueada">Bloqueo</option><option value="mantenimiento">Mantenimiento</option></select></div>');
+  first.append(field('huespedes'),field('unidad_id'),qs('[name=usar_unidad_manual]').closest('.field'),qs('#unidadManualWrap'));
+  field('unidad_id').insertAdjacentHTML('beforebegin','<p id="ownerBookingDates" class="full owner-booking-dates"></p>');
+  field('unidad_id').insertAdjacentHTML('beforeend','<div id="roomChoice"></div><button type="button" class="btn-ghost" id="ownerReviseDates" hidden>Cambiar fechas</button>');
+  qs('#ownerReviseDates').onclick=()=>{const el=qs('#fecha_inicio');(el.nextElementSibling?.querySelector('button')||el).focus()};
+  guest.insertAdjacentHTML('beforeend',input('telefono','Teléfono / WhatsApp','tel','autocomplete="tel" placeholder="+54 …"')+input('correo','Correo electrónico','email','autocomplete="email"')+input('documento','Documento')+input('origen','Procedencia'));
+  const money='step="0.01" min="0" inputmode="decimal"';
+  const notes=field('observaciones');
+  field('total').insertAdjacentHTML('beforebegin',input('tarifa','Valor por noche ($)','number',money));
+  notes.insertAdjacentHTML('beforebegin',input('pagado','Importe recibido ($)','number',money)+`<div class="field"><label for="medio">Medio de pago</label><select id="medio" name="medio"><option value="">Sin indicar</option>${['Transferencia','Efectivo','Tarjeta','Otro'].map(v=>`<option>${v}</option>`).join('')}</select></div><div class="field full"><label for="motivo">Motivo de cancelación</label><input id="motivo" name="motivo" maxlength="240"></div>`);
+  last.insertAdjacentHTML('beforeend','<div class="full staySummary" id="ownerBookingReview" aria-live="polite"></div>');
+  f.dispatchEvent(new window.Event('owner-booking-ready',{bubbles:true}));
 }
 
-function setupOwnerBooking() {
-  const form = qs('#reservaForm');
-  const steps = [...form.querySelectorAll('[data-reservation-step]')];
-  document.body.classList.add('owner-booking');
-  form.dataset.ownerWizard = 'true';
-  const names = ['Fechas', 'Habitación', 'Huésped'];
-  for (const [index, heading] of ['¿Dónde y cuándo se aloja?', 'Elegí una habitación libre', '¿A nombre de quién?'].entries()) {
-    steps[index].querySelector('[data-step-heading]').textContent = heading;
-    qs(`[data-step-indicator="${index}"]`).textContent = `${index + 1} · ${names[index]}`;
-  }
-  const reviseDates = document.createElement('button');
-  reviseDates.type = 'button';
-  reviseDates.id = 'ownerReviseDates';
-  reviseDates.className = 'btn-ghost owner-inline-action';
-  reviseDates.hidden = true;
-  reviseDates.textContent = 'Cambiar fechas';
-  qs('#reservationAvailability').after(reviseDates);
-  reviseDates.addEventListener('click', () => qs('#reservationWizardBack').click());
-  const guest = qs('#cliente').closest('.field');
-  const count = qs('#huespedes').closest('.field');
-  steps[0].querySelector('.form-grid').append(count);
-  steps[2].querySelector('.form-grid').prepend(guest);
-  for (const [step, id] of [[1, 'ownerBookingDates'], [2, 'ownerBookingReview']]) {
-    const summary = document.createElement('p');
-    summary.id = id;
-    summary.className = 'owner-booking-dates';
-    steps[step].querySelector('h4').after(summary);
-  }
-  qs('.reservation-intro').textContent = 'Primero comprobá si hay lugar. Los datos del huésped van al final.';
-  form.dispatchEvent(new window.Event('owner-booking-ready', {bubbles:true}));
+function bookingEnhancements(record){
+ const f=qs('#reservaForm'),get=id=>qs('#'+id),v=id=>get(id).value, type=get('operacion');
+ const blocked=['bloqueada','mantenimiento'];
+ const extra=['tarifa','pagado','medio','telefono','correo','documento','origen','motivo'];
+ const sync=el=>el.dispatchEvent(new window.Event('m3:sync'));
+ for(const k of extra)if(record?.[k]!=null)get(k).value=record[k]|| (k==='pagado'?'0':'');
+ if(blocked.includes(record?.estado))type.value=record.estado;
+ sync(type);sync(get('medio'));
+ const status=get('estado');
+ for(const option of status.options)option.hidden=blocked.includes(option.value);
+ function mode(){
+   const b=!!type.value;
+   f.dataset.block=String(b);
+   if(b)status.value=type.value;
+   else if(blocked.includes(status.value))status.value='pendiente';
+   sync(status);
+   for(const id of ['total','tarifa','pagado','medio','cliente','telefono','correo','documento','origen','huespedes','guestChildren','estado']){
+     const el=get(id);el.closest('.field').hidden=b;el.disabled=b;
+   }
+   if(b){get('huespedes').value=1;get('guestChildren').value=0}
+   updateCapacityHint();
+   get('cliente').required=!b;
+   qs('[data-reservation-step="1"]').classList.toggle('skipGuest',b);
+   qs('[data-step-indicator="1"]').hidden=b;
+   f.dispatchEvent(new window.Event('owner-booking-ready'));
+   void refreshAvailability();
+ }
+ type.addEventListener('change',mode);
+ if(!record){
+   const suggestions=document.createElement('div');
+   suggestions.className='guestMatches';get('cliente').after(suggestions);
+   get('cliente').addEventListener('input',()=>{
+     suggestions.replaceChildren();
+     const q=normalizeText(v('cliente'));
+     if(q.length<3||availability.state!=='ready')return;
+     const seen=new Set();
+     for(const item of availability.reservations){
+       if(item.propiedad_id!==v('propiedad_id') || ['bloqueada','mantenimiento'].includes(item.estado) || !normalizeText(item.cliente).includes(q))continue;
+       const key=[item.cliente,item.telefono,item.correo].join('|');
+       if(seen.has(key))continue;
+       seen.add(key);
+       const btn=document.createElement('button');btn.type='button';btn.className='btn-ghost';
+       btn.textContent='Reutilizar datos de '+item.cliente+(item.telefono?' · …'+String(item.telefono).slice(-4):'');
+       btn.onclick=()=>{
+         for(const k of ['cliente','telefono','correo','documento','origen'])if(k==='cliente'||!v(k))get(k).value=item[k]||'';
+         suggestions.replaceChildren();get('telefono').dispatchEvent(new window.Event('input',{bubbles:true}));get('telefono').focus();
+       };
+       suggestions.append(btn);
+       if(seen.size===3)break;
+     }
+   });
+   get('propiedad_id').addEventListener('change',()=>suggestions.replaceChildren());
+ }
+ function summary(e){
+   const n=(Date.parse(v('fecha_fin'))-Date.parse(v('fecha_inicio')))/86400000;
+   const nights=n>0?n+(n===1?' noche':' noches'):'';
+   get('ownerBookingDates').textContent=nights;
+   if(n>0 && v('tarifa') && ['tarifa','fecha_inicio','fecha_fin'].includes(e?.target?.id))get('total').value=(n*Number(v('tarifa'))).toFixed(2);
+   const total=Number(v('total')),paid=Number(v('pagado'));
+   get('pagado').setCustomValidity(!type.value && paid>total?'El pago supera el importe total.':'');
+   const cash=x=>x.toLocaleString('es-AR',{style:'currency',currency:'ARS'});
+   const label=id=>get(id).selectedOptions[0]?.textContent;
+   const room=qs('[name=usar_unidad_manual]').checked?v('unidad_manual'):label('unidad_id');
+   const line=[label('propiedad_id'),room].filter(Boolean).join(' · ');
+   const dates=nights?formatDate(v('fecha_inicio'))+' → '+formatDate(v('fecha_fin'))+' · '+nights:'';
+   get('ownerBookingReview').textContent=[line,dates,type.value?label('operacion'):[v('cliente'),Number(v('huespedes'))-Number(v('guestChildren'))+(Number(v('huespedes'))-Number(v('guestChildren'))===1?' adulto':' adultos'), Number(v('guestChildren'))?v('guestChildren')+(v('guestChildren')==='1'?' niño':' niños'):'',label('estado')].filter(Boolean).join(' · '),
+    type.value?'':record && record.pagado==null && !v('pagado')?'Total '+cash(total)+' · Pago sin registrar':`Total ${cash(total)} · Recibido ${cash(paid)}\nSaldo ${cash(total-paid)}`].filter(Boolean).join('\n');
+   get('motivo').closest('.field').hidden=status.value!=='cancelada';
+ }
+ for(const event of ['input','change'])f.addEventListener(event,summary);
+ f.addEventListener('room-refresh',summary);
+ mode();summary();
+ if(record){
+   const log=document.createElement('details');
+   log.className='full bookingLog';
+   log.innerHTML='<summary>Historial de la reserva</summary>';
+   const entry=(date,actor,text)=>{
+     const p=document.createElement('p'),time=date?.toDate?.()||new Date(date?.seconds?date.seconds*1000:date);
+     p.textContent=[date && !isNaN(time)?time.toLocaleString('es-AR'):'',actor,text].filter(Boolean).join(' · ');log.append(p);
+   };
+   entry(record.created_at,record.creado_por_nombre,'Creación');
+   entry(record.updated_at,record.actualizado_por_nombre,'Última actualización');
+   for(const item of [...(record.historial||[])].reverse())entry(item.fecha,item.actor,[item.accion,item.motivo].filter(Boolean).join(' · '));
+   qs('.reservation-form-actions').before(log);
+ }
+}
+function showRooms(select,visible){
+ const host=qs('#roomChoice');if(!host)return;
+ host.hidden=!visible;
+ host.replaceChildren();
+ if(visible)for(const option of select.options){
+   const u=units.find(x=>x.id===option.value);if(!u)continue;
+   const btn=document.createElement('button');
+   btn.type='button';btn.disabled=option.dataset.occupied==='true';
+   btn.setAttribute('aria-pressed',String(option.selected));
+   const title=document.createElement('strong');title.textContent=roomLabel(u);
+   const desc=document.createElement('span');
+   desc.textContent=`${u.capacidad_max} plazas${u.limites?' · Hasta '+u.capacidad_adultos+' adultos y '+u.capacidad_ninos+' niños':''} · ${!groupFits(u)?'Capacidad insuficiente':btn.disabled?'Ocupada':'Disponible'}`;
+   btn.append(title,desc);
+   btn.onclick=()=>{select.value=u.id;select.dispatchEvent(new window.Event('change',{bubbles:true}));select.dispatchEvent(new window.Event('m3:sync'));host.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})};
+   host.append(btn);
+ }
+ qs('#reservaForm').dispatchEvent(new window.Event('room-refresh'));
+}
+
+let clearDraft=()=>{};
+
+async function restoreBooking(f){
+ const key='dp-stay:'+(currentProfile.uid||currentProfile.id)+':'+currentProfile.empresa_id+':'+(editingReservation?.id||window.location.search);
+ let saved;
+ try{saved=JSON.parse(window.sessionStorage.getItem(key))}catch{return}
+ const clear=()=>{try{window.sessionStorage.removeItem(key)}catch{}};
+ clearDraft=clear;
+ if(saved && Date.now()-saved.at<86400000 && saved.version===JSON.stringify(editingReservation?.updated_at??null) && properties.some(p=>p.id===saved.data.propiedad_id) && await confirmAppAction({title:'Reserva sin terminar',message:'¿Querés recuperar el borrador de esta sesión?',confirmLabel:'Recuperar',cancelLabel:'Descartar'})){
+   const data=saved.data;
+   qs('#propiedad_id').value=data.propiedad_id;
+   await loadUnits(data.propiedad_id,data.unidad_id);
+   for(const [name,value] of Object.entries(data)){
+     const el=f.elements.namedItem(name);if(!el||!el.name)continue;
+     if(el.type==='checkbox')el.checked=value;else el.value=value;
+     el.dispatchEvent(new window.Event(el.tagName==='SELECT'?'m3:sync':'input'));
+   }
+   manualUnitPreferred=qs('[name=usar_unidad_manual]').checked;
+   updateManualMode();updateDateLimits();updateCapacityHint();
+   qs('#operacion').dispatchEvent(new window.Event('change',{bubbles:true}));
+   qs('#total').value=data.total||'';
+   await refreshAvailability();
+ }else clear();
+ const save=()=>{
+  if(reservationSaved)return;
+  const data=Object.fromEntries([...f.elements].filter(el=>el.name).map(el=>[el.name,el.type==='checkbox'?el.checked:el.value]));
+  try{window.sessionStorage.setItem(key,JSON.stringify({at:Date.now(),version:JSON.stringify(editingReservation?.updated_at??null),data}))}catch{}
+ };
+ for(const event of ['input','change'])f.addEventListener(event,save);
 }
 
 let reservationSaved = false;
@@ -137,7 +255,7 @@ function guardReservation(form) {
   const initial = snapshot();
   let touched = false;
   const dirty = () => touched && !reservationSaved && snapshot() !== initial;
-  for (const type of ['input','change']) form.addEventListener(type, () => { touched = true; }, true);
+  for (const type of ['input','change']) form.addEventListener(type, () => { touched = true; if(isSoporte(currentProfile))reservationSaved=false; }, true);
   window.addEventListener('beforeunload', event => {
     if (!dirty()) return;
     event.preventDefault();
@@ -151,7 +269,7 @@ function guardReservation(form) {
     event.stopImmediatePropagation();
     if (!await confirmAppAction({title:'Cambios sin guardar', message:'Si salís ahora, vas a perder los cambios de esta reserva.',
       confirmLabel:'Descartar cambios', cancelLabel:'Seguir editando', danger:true})) return;
-    touched = false;
+    clearDraft(); touched = false;
     if (link.id === 'btnLogoutSidebar') await logoutUser();
     else window.location.assign(link.href);
   }, true);
@@ -403,6 +521,7 @@ function roomLabel(unit){
   return id && !normalizeText(unit.nombre).split('-').includes(normalizeText(id))?id+' · '+unit.nombre:unit.nombre;
 }
 function groupFits(unit){
+  if(qs('#reservaForm')?.dataset.block==='true')return true;
   const total=Number(qs('#huespedes').value||1), children=Number(qs('#guestChildren').value);
   if(children<0 || children>total || !Number.isInteger(children))return false;
   if(!unit)return true;
@@ -417,15 +536,7 @@ function renderAvailability() {
   const input = availabilityInput();
   const manualInput = qs('[name="unidad_manual"]');
   const manualLabel = manualInput.value.trim();
-  const summary = qs('#ownerBookingDates');
-  if (summary) {
-    summary.textContent = input.arrival && input.departure && input.arrival < input.departure
-      ? `Entrada: ${formatDate(input.arrival)} · Salida: ${formatDate(input.departure)}` : '';
-    const room=units.find(unit=>unit.id===select.value);
-    const roomName=manual?manualLabel:room?roomLabel(room):'';
-    qs('#ownerBookingReview').textContent = [roomName, summary.textContent].filter(Boolean).join(' · ');
-    hint.dataset.state = availability.state;
-  }
+  hint.dataset.state=availability.state;
   const ready = availability.state === 'ready' && active;
   const manualOccupied = ready && manual && manualLabel &&
     conflictsForManual(availability.reservations, input, manualLabel, catalogUnits);
@@ -487,6 +598,7 @@ function renderAvailability() {
   } else {
     hint.textContent = '';
   }
+  showRooms(select,ready && !manual && !unitsUnavailable);
 }
 
 async function refreshAvailability() {
@@ -553,7 +665,15 @@ async function saveReservation(event) {
       const patch = buildSupportPatch(currentProfile, 'reservas', {
         observaciones: qs('[name="observaciones"]', form)?.value.trim() || ''
       });
-      await updateDoc(doc(db, 'reservas', editingReservation.id), patch);
+      savingReservation=true;
+      const ref=doc(db,'reservas',editingReservation.id);
+      await runTransaction(db,async tx=>{
+        const snap=await tx.get(ref);
+        if(!snap.exists() || (snap.data().observaciones||'')!==(editingReservation.observaciones||''))throw Error('Las notas cambiaron. Recargá antes de editar.');
+        tx.update(ref,patch);
+      });
+      editingReservation.observaciones=patch.observaciones;
+      reservationSaved=true;
       showToast('Observaciones actualizadas.', 'success', 'Hecho');
       return;
     }
@@ -615,13 +735,26 @@ async function saveReservation(event) {
         throw new Error('Esa habitación está ocupada en las fechas elegidas.');
       }
     }
-    const reservationId = await saveReservationWithLocks(payload, editingReservation?.id || '');
+    for(const id of ['telefono','correo','origen','documento','medio','motivo','tarifa','pagado']){
+      const el=qs('#'+id);
+      payload[id]=el.type==='number'?Number(el.disabled?0:el.value):el.disabled?'':el.value.trim();
+    }
+    if(editingReservation && editingReservation.pagado==null && !qs('#pagado').value)payload.pagado=null;
+    if(payload.estado!=='cancelada')payload.motivo='';
+    if(form.dataset.block==='true'){
+      if(editingReservation && !['bloqueada','mantenimiento'].includes(editingReservation.estado) &&
+          !await confirmAppAction({title:'Convertir la reserva',message:'Esta acción reemplaza el huésped y borra los datos de contacto y pago. ¿Continuar?',confirmLabel:'Convertir',cancelLabel:'Volver',danger:true}))return;
+      payload.cliente=payload.estado==='bloqueada'?'Bloqueo':'Mantenimiento';
+      payload.total=0;payload.pagado=0;payload.huespedes=1;payload.ninos=0;
+    }
+    if(payload.estado==='cancelada' && editingReservation?.estado!=='cancelada' && !await confirmAppAction({title:'Cancelar reserva',message:'Se liberarán las noches reservadas.',confirmLabel:'Cancelar reserva',cancelLabel:'Volver',danger:true}))return;
+    const reservationId = await saveReservationWithLocks(payload, editingReservation?.id || '',editingReservation);
     showToast(
       editingReservation ? 'Reserva actualizada correctamente.' : 'Reserva creada correctamente.',
       'success',
       'Hecho'
     );
-    reservationSaved = true;
+    reservationSaved = true;clearDraft();
     window.location.href = `nueva_reserva.html?id=${reservationId}&ok=1`;
   } catch (error) {
     setFeedback(feedback, error.message || 'No se pudo guardar la reserva.', 'error');
@@ -650,7 +783,7 @@ async function init() {
 
   if (canCreateReservations(currentProfile)) {
     setupOwnerReservationFields();
-    if (!reservationId) setupOwnerBooking();
+
   }
   updateReservationPageChrome();
 
@@ -671,13 +804,12 @@ async function init() {
       return;
     }
     await fillEditData();
-    const extra = qs('.owner-optional-fields');
-    if (extra && (editingReservation.total || editingReservation.observaciones)) extra.open = true;
+
   } else {
     const link=new URLSearchParams(window.location.search);
     const property=qs('#propiedad_id').value;
     const preset=property===presetPropertyId && link.get('habitacion');
-    if(preset){
+    if(preset || link.has('fecha_inicio')){
       for(const id of ['fecha_inicio','fecha_fin','huespedes']){
         const value=link.get(id);
         if(value && (id==='huespedes'?/^[1-9]\d{0,2}$/:/^\d{4}-\d{2}-\d{2}$/).test(value)){
@@ -697,6 +829,10 @@ async function init() {
     renderTopbar({ title: 'Consultar reserva', subtitle: 'Soporte solo puede editar las observaciones.', actionsHtml: '<a class="btn-ghost" href="dashboard.html">Volver al dashboard</a>' });
   }
 
+  if(!isSoporte(currentProfile)){
+    bookingEnhancements(editingReservation);
+    await restoreBooking(qs('#reservaForm'));
+  }
   guardReservation(qs('#reservaForm'));
   qs('#reservaForm')?.addEventListener('submit', saveReservation);
 

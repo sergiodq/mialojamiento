@@ -22,7 +22,7 @@ function optionData(select) {
     index, value: option.value, label: formatSelectDisplayLabel(option.textContent),
     disabled: option.disabled || option.closest('optgroup')?.disabled,
     selected: option.selected
-  }));
+  })).filter(option=>!select.options[option.index].hidden);
 }
 function build(select) {
   if (!canEnhance(select) || INSTANCES.has(select)) return;

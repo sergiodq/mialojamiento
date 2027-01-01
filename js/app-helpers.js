@@ -497,6 +497,10 @@ export function normalizeReservationDoc(raw = {}, id = '') {
 
   return {
     id,
+    telefono: raw.telefono || '', correo:raw.correo || '', documento:raw.documento || '', origen:raw.origen || '',
+    tarifa:toNumber(raw.tarifa,0), pagado:raw.pagado==null?null:toNumber(raw.pagado,0), medio:raw.medio || '',
+    historial:Array.isArray(raw.historial)?raw.historial:[],
+    motivo:raw.motivo || '',
     cliente: raw.cliente || '',
     propiedad_id: raw.propiedad_id || '',
     propiedad_nombre: raw.propiedad_nombre || '',
@@ -1863,7 +1867,9 @@ export function validateReservationData(reservation, { existingReservation = nul
   const sameHistoricalPeriod = existingReservation &&
     reservation.fecha_inicio === existingReservation.fecha_inicio &&
     reservation.fecha_fin === existingReservation.fecha_fin;
-  if (reservation.fecha_inicio < dateToday && !sameHistoricalPeriod) {
+  const ongoing = existingReservation && ACTIVE_RESERVATION_STATUSES.has(existingReservation.estado) &&
+    existingReservation.fecha_inicio === reservation.fecha_inicio && existingReservation.fecha_fin >= dateToday && reservation.fecha_fin >= dateToday;
+  if (reservation.fecha_inicio < dateToday && !sameHistoricalPeriod && !ongoing) {
     throw new Error('No se pueden crear reservas con fecha de ingreso anterior a hoy.');
   }
   if (!RESERVATION_STATUSES.includes(reservation.estado)) {
@@ -1878,6 +1884,8 @@ export function validateReservationData(reservation, { existingReservation = nul
   if (reservation.ninos!=null && (!Number.isInteger(reservation.ninos) || reservation.ninos<0 || reservation.ninos>reservation.huespedes)) {
     throw Error('Revisá la cantidad de niños en relación con el total de huéspedes.');
   }
+  if (reservation.pagado != null && (!Number.isFinite(reservation.pagado) || reservation.pagado<0 || reservation.pagado>reservation.total))
+    throw Error('El pago debe estar entre cero y el importe total.');
   if (!Number.isFinite(reservation.total) || reservation.total < 0) {
     throw new Error('El importe total no puede ser negativo.');
   }
@@ -1886,7 +1894,15 @@ export function validateReservationData(reservation, { existingReservation = nul
   }
 }
 
-export async function saveReservationWithLocks(reservationPayload, reservationId = '') {
+function checkBookingVersion(current, expected) {
+  if (expected && Object.keys(current).some(k=>JSON.stringify(current[k])!==JSON.stringify(expected[k])))
+    throw Error('Otra persona modificó esta reserva. Tus cambios no se guardaron. Copiá lo que necesites y recargá la página.');
+}
+function bookingLog(before,after,actor){
+  const status=before?.estado===after.estado?'Edición':before?before.estado+' → '+after.estado:'Alta · '+after.estado;
+  return [...(before?.historial||[]).slice(-99),{fecha:new Date().toISOString(),actor:actor||'Equipo',accion:status,motivo:after.motivo||''}];
+}
+export async function saveReservationWithLocks(reservationPayload, reservationId = '', expected=null) {
   // Revalidar al guardar; no alcanza con ocultar fechas en el calendario.
   if (!reservationId) validateReservationData(reservationPayload);
 
@@ -1903,6 +1919,7 @@ export async function saveReservationWithLocks(reservationPayload, reservationId
       }
       previous = normalizeReservationDoc(currentSnap.data(), currentSnap.id);
     }
+    checkBookingVersion(previous,expected);
     validateReservationData(reservationPayload, { existingReservation: previous });
 
     // The unit may have been deactivated since opening the booking form.
@@ -1933,7 +1950,7 @@ export async function saveReservationWithLocks(reservationPayload, reservationId
           (!preservesRoomAndNights || reservationPayload.huespedes > previous.huespedes)) {
         throw new Error('La cantidad de huéspedes supera la capacidad actual de la habitación.');
       }
-      if (currentUnit.limites && reservationPayload.ninos != null &&
+      if (!['bloqueada','mantenimiento'].includes(reservationPayload.estado) && currentUnit.limites && reservationPayload.ninos != null &&
           (!preservesRoomAndNights || previous.huespedes!==reservationPayload.huespedes || previous.ninos!==reservationPayload.ninos) &&
           (reservationPayload.ninos<0 || !Number.isInteger(reservationPayload.ninos) ||
            reservationPayload.ninos>reservationPayload.huespedes || reservationPayload.ninos>currentUnit.capacidad_ninos ||
@@ -1958,6 +1975,7 @@ export async function saveReservationWithLocks(reservationPayload, reservationId
 
     transaction.set(reservationRef, {
       ...reservationPayload,
+      historial:bookingLog(previous,reservationPayload,reservationPayload.actualizado_por_nombre),
       updated_at: serverTimestamp(),
       ...(reservationId ? {} : { created_at: serverTimestamp() })
     }, { merge: true });
@@ -1985,7 +2003,7 @@ export async function saveReservationWithLocks(reservationPayload, reservationId
   return reservationRef.id;
 }
 
-export async function deleteReservationWithLocks(reservationId) {
+export async function deleteReservationWithLocks(reservationId,expected=null,motivo='',actor='') {
   if (!reservationId) {
     throw new Error('Falta el identificador de la reserva.');
   }
@@ -1999,11 +2017,13 @@ export async function deleteReservationWithLocks(reservationId) {
     }
 
     const currentReservation = normalizeReservationDoc(currentSnap.data(), currentSnap.id);
+    checkBookingVersion(currentReservation,expected);
     const currentLocks = new Set(reservationLockIdsFromData(currentReservation));
 
     // Preserve the booking history; only technical occupancy locks are removed.
     transaction.update(reservationRef, {
-      estado: 'cancelada',
+      estado: 'cancelada', motivo, actualizado_por_nombre:actor,
+      historial:bookingLog(currentReservation,{estado:'cancelada',motivo},actor),
       updated_at: serverTimestamp(),
       actualizado_por: auth.currentUser?.uid || ''
     });
@@ -2061,14 +2081,14 @@ export async function deletePropertyUnit(profile, propertyId, unit) {
 export function reservationMatchesFilters(reserva, text = '', status = '') {
   const term = normalizeText(text);
   const haystack = normalizeText([
-    reserva.cliente,
+    reserva.cliente, reserva.id, reserva.telefono, String(reserva.telefono||"").replace(/\D/g,""),reserva.correo,reserva.documento,
     reserva.propiedad_nombre,
     reserva.unidad,
     reserva.unidad_nombre,
     reserva.observaciones
   ].join(' '));
 
-  const byText = !term || haystack.includes(term);
+  const byText = !term || term.split('-').every(word=>haystack.includes(word));
   const byStatus = !status || reserva.estado === status;
   return byText && byStatus;
 }

@@ -122,7 +122,7 @@ function renderTable(filtered = properties) {
             ${owner ? `<a class="btn-secondary" href="unidades.html?propiedad=${encodeURIComponent(property.id)}">Ver habitaciones</a>` : ''}
             <button type="button" class="btn-secondary btnEditProperty" data-id="${escapeHtml(property.id)}">${canManageProperties(currentProfile,property) ? 'Editar' : 'Ver datos'}</button>
             ${owner ? '' : `<a class="btn-ghost" href="unidades.html?propiedad=${encodeURIComponent(property.id)}">Habitaciones</a>`}
-            ${(canManageProperties(currentProfile,property) || propertyAdministrativeActions(currentProfile,property).length) ? `<details class="owner-row-more inventory-row-more"><summary>Más opciones</summary>
+            ${(canManageProperties(currentProfile,property) || propertyAdministrativeActions(currentProfile,property).length) ? typeof qs('#propertyOptionsSheet')?.showModal==='function' ? `<button class="btn-ghost propertyMore" type="button" aria-label="Más opciones de ${escapeHtml(property.nombre)}" aria-controls="propertyOptionsSheet" aria-haspopup="dialog" data-property-options="${escapeHtml(property.id)}">⋮</button>` : `<details class="owner-row-more inventory-row-more"><summary>Más opciones</summary>
               ${canManageProperties(currentProfile,property) ? `<button type="button" class="btnPropertyState ${property.activo ? 'management-deactivate' : 'management-reactivate'}" data-id="${escapeHtml(property.id)}">${property.activo ? 'Desactivar' : 'Reactivar'}</button>` : ''}${administrativeButtons(property)}</details>` : ''}
           </div>
         </td>
@@ -640,7 +640,7 @@ function bindPropertyOptionsSheet() {
   const mobile = window.matchMedia('(max-width: 839px)');
 
   function restoreFocus(origin) {
-    const target = origin?.isConnected && (superadmin || mobile.matches) ? origin : qs('#filtroPropiedad');
+    const target = origin?.isConnected && (superadmin || mobile.matches===!!origin.closest("#mobilePropertyList")) ? origin : qs('#filtroPropiedad');
     target?.focus({preventScroll: true});
   }
 
@@ -652,7 +652,7 @@ function bindPropertyOptionsSheet() {
     return origin;
   }
 
-  list.addEventListener('click', event => {
+  document.addEventListener('click', event => {
     const opener = event.target.closest('[data-property-options]');
     const property = properties.find(item => item.id === opener?.dataset.propertyOptions);
     if (!property || dialog.open) return;
@@ -673,7 +673,7 @@ function bindPropertyOptionsSheet() {
 
   qs('#propertyOptionsClose').addEventListener('click', closeSheet);
   dialog.addEventListener('close', () => { if (trigger && !dialog.open) closeSheet(); });
-  mobile.addEventListener?.('change', event => { if (!superadmin && !event.matches && dialog.open) closeSheet(); });
+  mobile.addEventListener?.('change', event => { if (!superadmin && dialog.open) closeSheet(); });
   dialog.addEventListener('click', async event => {
     if (event.target === dialog) { closeSheet(); return; }
     const edit = event.target.closest('.btnEditProperty');
@@ -688,7 +688,7 @@ function bindPropertyOptionsSheet() {
       const id = state.dataset.id;
       await setPropertyActiveState(id);
       if (!list.contains(document.activeElement)) {
-        const updated = [...list.querySelectorAll('[data-property-options]')].find(item => item.dataset.propertyOptions === id);
+        const updated = [...document.querySelectorAll('[data-property-options]')].find(item => item.dataset.propertyOptions === id && item.getClientRects().length);
         restoreFocus(updated);
       }
     }

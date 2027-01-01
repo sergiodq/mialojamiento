@@ -190,7 +190,8 @@ test('property management starts with list and opens creation or selected editin
 test('deactivating a property without a current or future stay only changes active state',async()=>{
   const dom=await openPage('propiedades.html','propiedades.js','',{...support,rol:'admin',empresa_id:'a'},{emptyReservations:true});
   try{
-    document.querySelector('#propiedadesBody .btnPropertyState').click();
+    document.querySelector('#propiedadesBody .propertyMore').click();
+    document.querySelector('#propertyOptionsSheet .btnPropertyState').click();
     answerAppDialog(document,true);
     await new Promise(resolve=>setTimeout(resolve,25));
     assert.equal(globalThis.__rolePage.writes.length,1);
@@ -813,7 +814,7 @@ test('day cards omit duplicate DEMO accommodation names without altering full re
     const picker=doc.querySelector('#plannerPropertySelect');
     picker.value='demo'; picker.dispatchEvent(new dom.window.Event('change',{bubbles:true}));
     doc.querySelector('#viewDayBtn').click();
-    const active=doc.querySelector('[data-reservation-detail="demo-active"]');
+    const active=doc.querySelector('.owner-day-booking[data-reservation-detail="demo-active"]');
     assert.match(active.textContent,/DEMO · Ana/);
     assert.doesNotMatch(active.textContent,/Cabañas del Bosque/);
     assert.doesNotMatch(active.closest('.owner-day-room').textContent,/No disponible|Libre/);
@@ -1031,7 +1032,8 @@ test('active lodging with a current stay cannot be deactivated from the list or 
   const dom = await openPage('propiedades.html','propiedades.js','',actor);
   try {
     const doc = dom.window.document;
-    doc.querySelector('#propiedadesBody .btnPropertyState').click();
+    doc.querySelector('#propiedadesBody .propertyMore').click();
+    doc.querySelector('#propertyOptionsSheet .btnPropertyState').click();
     answerAppDialog(doc,true);
     await new Promise(resolve=>setTimeout(resolve,20));
     assert.equal(globalThis.__rolePage.writes.length,0);
@@ -1072,7 +1074,8 @@ test('lodging with no scheduled stays can be deactivated, but not on cached avai
   for(const cachedPaths of [[],['reservas']]){
     const dom=await openPage('propiedades.html','propiedades.js','',actor,{emptyReservations:true,cachedPaths});
     try {
-      dom.window.document.querySelector('#propiedadesBody .btnPropertyState').click();
+      dom.window.document.querySelector('#propiedadesBody .propertyMore').click();
+    dom.window.document.querySelector('#propertyOptionsSheet .btnPropertyState').click();
       answerAppDialog(dom.window.document,true);
       await new Promise(resolve=>setTimeout(resolve,20));
       if(cachedPaths.length){

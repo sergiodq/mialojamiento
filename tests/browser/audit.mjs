@@ -10,7 +10,7 @@ const output = resolve(process.env.QA_OUTPUT || 'qa-output');
 const engines = (process.env.QA_ENGINES || 'chromium').split(',');
 const complete = [
   [320,568],[360,640],[360,800],[375,667],[375,812],[390,844],[393,852],[412,915],[430,932],
-  [600,960],[768,1024],[820,1180],[1024,1366],
+  [600,960],[768,1024],[820,1180],[1024,1366],[840,900],[1024,768],[1152,800],
   [1280,720],[1366,768],[1440,900],[1536,864],[1920,1080],[2560,1440],
   [812,375],[390,480],[1024,576],[853,480],[640,360]
 ];
@@ -280,7 +280,7 @@ const roomTests=[
    await p.locator('#dateResult').filter({hasText:'disponibles'}).waitFor();
    await p.click('a[href*="habitacion=disponible"]');await p.locator('#reservationWizardNext').waitFor();
    await p.waitForFunction(()=>document.querySelector('#unidad_id').value==='disponible');
-   assert.equal(await p.inputValue('#fecha_inicio'),'2030-04-12');await p.click('#reservationWizardNext');await p.locator('#unidad_id + .m3-select-field button').first().waitFor()
+   assert.equal(await p.inputValue('#fecha_inicio'),'2030-04-12');await p.locator('#roomChoice [aria-pressed=true]').waitFor();await p.click('#reservationWizardNext');await p.locator('#cliente').waitFor()
  }],
  ['room-readonly',roomPath,roomTable,'soporte']
 ];
@@ -564,14 +564,8 @@ const scenarios=[
    }
  }],
  ['alojamiento-confirmacion','/propiedades.html','#propertyListCount','admin',async page=>{
-   if(await page.locator('#mobilePropertyList').isVisible()){
-     await page.locator('[data-property-options="pa"]').click();
-     await page.locator('#propertyOptionsSheet .btnPropertyState').click();
-   } else {
-     const state=page.locator('#propiedadesBody .btnPropertyState[data-id="pa"]');
-     await state.locator('..').locator('summary').click();
-     await state.click();
-   }
+   await page.locator('[data-property-options="pa"]:visible').click();
+   await page.locator('#propertyOptionsSheet .btnPropertyState').click();
    await checkSharedDialog(page,'Desactivar alojamiento');
  }],
  ['habitacion-confirmacion','/unidades.html?propiedad=pa','#unidadesBody tr','admin',async page=>{
@@ -709,9 +703,23 @@ const scenarios=[
  }],
  ['alojamientos','/propiedades.html','#propertyListCount','admin'],
  ['opciones-alojamiento','/propiedades.html','#propertyListCount','admin',async page=>{
-   if(await page.locator('#mobilePropertyList').isVisible()){
-    await page.locator('[data-property-options="pa"]').click();
-    await page.locator('#propertyOptionsSheet[open]').waitFor();
+   await page.evaluate(()=>document.fonts.ready);
+   const buttons=page.locator('[data-property-options]:visible');
+   const layout=()=>page.locator('#propiedadesBody tr:visible,#propiedadesBody .table-actions>*:visible,#mobilePropertyList li:visible,#mobilePropertyList button:visible').evaluateAll(nodes=>nodes.map(el=>[el.offsetLeft,el.offsetTop,el.offsetHeight,el.offsetWidth]));
+   for(const i of [0,await buttons.count()-1,1]){
+    const btn=buttons.nth(i);await btn.scrollIntoViewIfNeeded();
+    const before=await layout();
+    if(await btn.evaluate(e=>e.closest('tr')!=null)){
+     assert.ok(await btn.evaluate(e=>[...e.parentElement.children].every(child=>Math.abs(child.offsetTop-e.offsetTop)<4)),'Acciones desalineadas');
+    }
+    await btn.click();
+    await page.locator('#propertyOptionsSheet[open] .btnPropertyState').waitFor();
+    assert.deepEqual(await layout(),before,'El menú cambió la posición de una fila o acción');
+    if(i===1)break;
+    await page.keyboard.press('Escape');
+    await page.locator('#propertyOptionsSheet[open]').waitFor({state:'detached'});
+    assert.deepEqual(await layout(),before);
+    assert.ok(await btn.evaluate(e=>document.activeElement===e));
    }
  }],
  ['alojamiento-editar','/propiedades.html?editar=pa','#propertyEditor:not([hidden]) #prop_nombre','admin'],
@@ -749,6 +757,116 @@ const scenarios=[
  ['recepcion','/dashboard.html#calendario','#planningBoard','recepcion'],
  ['soporte','/dashboard.html#inicio','#dashboardOverviewDetails','soporte']
 ];
+const stayPath='/nueva_reserva.html?propiedad=pa&habitacion=disponible&fecha_inicio=2030-04-12&fecha_fin=2030-04-15';
+const stayReady='#roomChoice [aria-pressed=true]';
+const submitStay=async p=>{
+ await p.click('#reservaForm button[type=submit]');
+ await p.waitForURL(/ok=1/);
+ await p.waitForSelector('.bookingLog',{state:'attached'});
+};
+async function completeContact(p){
+ await p.click('#reservationWizardNext');
+ await p.fill('#cliente','Cliente Prueba');
+ await p.fill('#telefono','+54 911 5555 5555');
+ await p.fill('#correo','test@example.invalid');
+ await p.click('#reservationWizardNext');
+ await p.fill('#tarifa','135.50');
+ assert.equal(await p.inputValue('#total'),'406.50');
+ await p.fill('#pagado','100');
+ assert.match(await p.innerText('#ownerBookingReview'),/306,50/);
+}
+scenarios.push(
+ ['stay-periods','/dashboard.html#reservas','#bookingRows button','admin',async p=>{
+   await p.evaluate(()=>{
+     const db=qaRead(),sample=db['reservas/qa-stay'];
+     db['reservas/qa-out']={...sample,cliente:'Salida QA',fecha_inicio:'2001-01-01',fecha_fin:sample.fecha_inicio};
+     localStorage.setItem('qa-db',JSON.stringify(db));
+   });
+   await p.reload();await p.click('[data-period=departure]');
+   await p.waitForSelector('[data-reservation-detail=qa-out]');
+   await p.click('[data-period=arrival]');
+   assert.equal(await p.locator('#bookingRows [data-reservation-detail=qa-out]').count(),0);
+   await p.click('[data-period=pending]');assert.match(await p.innerText('#bookingRows'),/Martín/);
+   await p.click('#bookingClear');await p.fill('#bookingQuery','qa-stay');
+   await p.waitForSelector('#bookingRows [data-reservation-detail=qa-stay]');
+   assert.equal(await p.locator('#bookingRows button').count(),1);
+   await p.fill('#bookingQuery','lopez');assert.match(await p.innerText('#bookingRows'),/López/);
+ }],
+ ['stay-contact',stayPath,stayReady,'admin',async p=>{
+  await p.click('#reservationWizardNext');await p.fill('#cliente','Ana');
+  await p.click('.guestMatches button');assert.match(await p.inputValue('#cliente'),/López/);
+ }],
+ ['stay-confirm',stayPath,stayReady,'admin',completeContact],
+ ['stay-save',stayPath,stayReady,'admin',async p=>{
+   await completeContact(p);await submitStay(p);
+   const id=new URL(p.url()).searchParams.get('id');
+   assert.equal(await p.inputValue('#pagado'),'100');
+   await p.fill('#cliente','Nuevo nombre');
+   await Promise.all([p.waitForEvent('load'),p.click('#reservaForm button[type=submit]')]);
+   await p.waitForSelector('.bookingLog',{state:'attached'});
+   assert.equal(await p.inputValue('#cliente'),'Nuevo nombre');
+   await p.goto(base+'/dashboard.html#reservas');
+   await p.fill('#bookingQuery','91155555555');
+   await p.click('[data-reservation-detail="'+id+'"]');
+   assert.match(await p.innerText('#plannerReservationDetail'),/306,5/);
+   await p.click('.cancelNote summary');await p.fill('#cancelNote','Cambio de viaje');
+   await p.click('[data-cancel-detail-reservation]');await p.click('#dpAppDialogConfirm');
+   await p.waitForFunction(id=>qaRead()['reservas/'+id].estado==='cancelada',id);
+   assert.equal(await p.evaluate(id=>qaRead()['reservas/'+id].motivo,id),'Cambio de viaje');
+   assert.equal(await p.evaluate(()=>Object.keys(qaRead()).filter(k=>k.startsWith('reserva_ocupacion/')).length),0);
+ }],
+ ['stay-race',stayPath,stayReady,'admin',async p=>{
+   await completeContact(p);await submitStay(p);
+   await p.evaluate(()=>{const db=qaRead(),key='reservas/'+new URLSearchParams(location.search).get('id');db[key].total=900;localStorage.setItem('qa-db',JSON.stringify(db))});
+   await p.fill('#cliente','Cambio vencido');await p.click('#reservaForm button[type=submit]');
+   await p.locator('#formFeedback').filter({hasText:'Otra persona'}).waitFor();
+ }],
+ ['stay-draft',stayPath,stayReady,'admin',async p=>{
+   await completeContact(p);await p.reload();await p.click('#dpAppDialogConfirm');await p.waitForSelector(stayReady);
+   assert.equal(await p.inputValue('#cliente'),'Cliente Prueba');assert.equal(await p.inputValue('#pagado'),'100');
+ }],
+ ['stay-block',stayPath,stayReady,'admin',async p=>{
+   await p.selectOption('#operacion','mantenimiento',{force:true});
+   await p.waitForSelector(stayReady);
+   await p.click('#reservationWizardNext');
+   assert.equal(await p.isVisible('#cliente'),false);
+   await submitStay(p);assert.equal(await p.inputValue('#operacion'),'mantenimiento');
+ }],
+ ['stay-day','/dashboard.html#reservas-calendario','#viewDayBtn:visible,.freeStay:visible','admin',async p=>{
+  if(await p.isVisible('#viewDayBtn'))await p.click('#viewDayBtn');
+  const a=p.locator('.freeStay[href*="disponible"]').first();
+  const day=new URL(await a.getAttribute('href'),base).searchParams.get('fecha_inicio');await a.click();
+  await p.waitForSelector(stayReady);assert.equal(await p.inputValue('#fecha_inicio'),day);assert.equal(await p.inputValue('#unidad_id'),'disponible');
+ }]
+);
+async function checkReachability(page){
+ await page.evaluate(()=>document.fonts.ready);
+ return page.evaluate(()=>{
+  const hidden=[];
+  const modal=document.querySelector('dialog[open],[role=dialog][aria-modal=true]:not([hidden])');
+  const root=modal?.getClientRects().length?modal:document;
+  const controls=[...root.querySelectorAll('button:not(:disabled),a[href],summary,input:not([type=hidden]):not(:disabled),textarea:not(:disabled),select:not(:disabled)')];
+  for(const el of controls){
+    if(el.closest('[inert],[aria-hidden=true]')||el.matches('.m3-native-select,.m3-native-datetime')||!el.checkVisibility({visibilityProperty:true})||el.offsetWidth<12||el.offsetHeight<12)continue;
+    el.scrollIntoView({behavior:'instant',block:'center',inline:'nearest'});
+    const r=el.getBoundingClientRect();
+    const x=r.left+r.width/2,y=r.top+r.height/2;
+    const hit=document.elementFromPoint(x,y);
+    if(el.contains(hit)||hit?.closest('label')?.control===el||el.closest('label')?.contains(hit))continue;
+    hidden.push([el.id||el.className||el.tagName,hit?.id||String(hit?.className||hit?.tagName).slice(0,50)]);
+  }
+  return hidden;
+ });
+}
+const checkViews=['directorio','ingreso','activacion','inicio','usuarios','usuario-alta','usuario-editar','alojamientos','alojamiento-editar','habitaciones','habitacion-editar','agenda','reserva-alta','reserva-editar','fotos-editor','stay-confirm','detalle-reserva','opciones-alojamiento','filtros-calendario'];
+for(const name of checkViews){
+ const [,path,ready,role,prepare]=scenarios.find(row=>row[0]===name);
+ scenarios.push(['reach-'+name,path,ready,role,async page=>{
+   if(prepare)await prepare(page);
+   const blocked=await checkReachability(page);
+   assert.deepEqual(blocked,[],'Control tapado '+JSON.stringify(blocked.slice(0,3)));
+ }]);
+}
 const chosen=scenarios.filter(row=>!process.env.QA_SCENARIOS||process.env.QA_SCENARIOS.split(',').includes(row[0]));
 const results=[];
 const checkedLinks=[];
@@ -808,6 +926,7 @@ try {
       page.on('pageerror',error=>errors.push(error.message));
       try{
        await page.addInitScript(role=>sessionStorage.setItem('actor',JSON.stringify({rol:role,propiedad_id:'pa',propiedad_ids:['pa']})),role);
+       if(name.startsWith('stay-')||name.startsWith('reach-'))await page.addInitScript(()=>{if(!sessionStorage.getItem('stayTest')){localStorage.removeItem('qa-db');sessionStorage.setItem('stayTest','1')}});
        await page.goto(base+path,{waitUntil:'domcontentloaded'});
        await page.locator(ready).first().waitFor();
        if(interact)await interact(page);

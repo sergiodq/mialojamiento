@@ -187,7 +187,15 @@ test('real reservation helpers create, reschedule and cancel atomically without 
   });
   if(!await conflicts(start,middle) || await conflicts(start,middle,id))
     throw new Error('Debe indicar ocupación, excepto al editar la misma reserva.');
-  await helpers.saveReservationWithLocks({...reservation(),fecha_inicio:middle,fecha_fin:end},id);
+  const opened=await helpers.getReservationById(id);
+  await helpers.saveReservationWithLocks({...reservation(),fecha_inicio:middle,fecha_fin:end,total:143.50,pagado:40},id,opened);
+  await assert.rejects(helpers.saveReservationWithLocks({...reservation(),fecha_inicio:start,fecha_fin:end},id,opened),/Otra persona/);
+  await assert.rejects(helpers.deleteReservationWithLocks(id,opened),/Otra persona/);
+  const edited=await helpers.getReservationById(id);
+  assert.equal(edited.total,143.5);
+  assert.equal(edited.historial.length,2);
+  const yesterday=helpers.addDaysISO(helpers.todayISO(),-1);
+  helpers.validateReservationData({...edited,fecha_inicio:yesterday,fecha_fin:middle},{existingReservation:{...edited,fecha_inicio:yesterday}});
   if(await conflicts(start,middle) || !await conflicts(middle,end))
     throw new Error('La edición debe liberar las noches anteriores y ocupar las nuevas.');
   await helpers.deleteReservationWithLocks(id);

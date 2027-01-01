@@ -172,6 +172,7 @@ function configureDashboardMode() {
     else tab.removeAttribute('aria-current');
   }
   const create = qs('#quickNuevaReserva');
+  if(isBookingList())for(const link of document.querySelectorAll('#quickNuevaReserva,#quickNuevaReservaFab'))link.href='nueva_reserva.html';
   if (create) create.textContent = managing ? '+ Nueva reserva' : 'Nueva reserva';
   for (const link of views.querySelectorAll('[data-dashboard-view]')) {
     link.hidden = link.dataset.dashboardView === 'actividad' && !canSeeActivity;
@@ -539,7 +540,21 @@ function renderPlannerResume() {
   `;
 }
 
-function buildEmptyCells(dates = [], inactive = false) {
+function newStayLink(property,date,unit){
+ const params=new URLSearchParams();
+ if(property)params.set('propiedad',property);
+ if(unit)params.set('habitacion',unit);
+ if(date && date>=dateToISO(new Date())){
+   params.set('fecha_inicio',date);params.set('fecha_fin',addDaysISO(date,1));
+ }
+ return 'nueva_reserva.html'+(params.toString()?'?'+params:'');
+}
+function roomAction(row,date){
+ if(!row?.unitId||row.isInactive||activeFiltersExist()||date<dateToISO(new Date())||!canCreateReservations(currentProfile)||
+ !properties.find(p=>p.id===row.propertyId)?.activo||row.reservations.some(r=>isActiveReservation(r)&&reservationTouchesDay(r,date)))return '';
+ return `<a class="freeStay" href="${escapeHtml(newStayLink(row.propertyId,date,row.unitId))}" aria-label="Reservar ${escapeHtml(row.label)} el ${formatDate(date)}"><span>Libre · </span>+ <span>Reservar</span></a>`;
+}
+function buildEmptyCells(dates = [], inactive = false,row) {
   const state = inactive ? 'Habitación inactiva' : 'Disponible';
   return dates
     .map((date) => {
@@ -550,7 +565,7 @@ function buildEmptyCells(dates = [], inactive = false) {
         day === 0 || day === 6 ? 'is-weekend' : '',
         dayISO === dateToISO(new Date()) ? 'is-today' : ''
       ].filter(Boolean);
-      return `<td class="${classes.join(' ')}" data-date="${dayISO}" title="${escapeHtml(new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }).format(date))} · ${state}"><span class="planning-cell-free" aria-label="${state}">${inactive ? 'No disponible' : 'Libre'}</span></td>`;
+      return `<td class="${classes.join(' ')}" data-date="${dayISO}" title="${escapeHtml(new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }).format(date))} · ${state}">${roomAction(row,dayISO)||`<span class="planning-cell-free" aria-label="${state}">${inactive ? 'No disponible' : 'Libre'}</span>`}</td>`;
     })
     .join('');
 }
@@ -601,10 +616,10 @@ function renderUnitScheduleRow(row, visibleDates, range) {
   return lanes.map((lane, laneIndex) => {
     let cursor = 0;
     const cells = lane.bookings.map(({item,start,end}) => {
-      const leading = buildEmptyCells(visibleDates.slice(cursor, start), row.isInactive);
+      const leading = buildEmptyCells(visibleDates.slice(cursor, start), row.isInactive,laneIndex?null:row);
       cursor = end;
       return leading + renderReservationCell(item, end - start);
-    }).join('') + buildEmptyCells(visibleDates.slice(cursor), row.isInactive);
+    }).join('') + buildEmptyCells(visibleDates.slice(cursor), row.isInactive,laneIndex?null:row);
     return `
       <tr class="planning-unit-row ${row.isManual ? 'is-manual-row' : ''}${laneIndex ? ' is-continuation-lane' : ''}">
         ${laneIndex === 0 ? `<th scope="row${lanes.length > 1 ? 'group' : ''}" rowspan="${lanes.length}" class="planning-sticky planning-room-cell">
@@ -668,7 +683,7 @@ function renderPropertyMobileDay(group, date) {
     return `<li class="owner-day-room">
       <div class="owner-day-room-title">
         <strong>${escapeHtml(row.displayName)}</strong>
-        ${availability ? `<span class="owner-day-availability">${availability}</span>` : ''}
+        ${availability ? roomAction(row,iso)||`<span class="owner-day-availability">${availability}</span>` : ''}
       </div>
       ${stays.map(item => `<button type="button" class="owner-day-booking" data-reservation-detail="${escapeHtml(item.id)}"
         aria-label="${escapeHtml(`Ver reserva de ${guestLabelInList(item, group.property.nombre)}, ${item.estado || 'pendiente'}`)}">
@@ -781,6 +796,9 @@ function renderPlanningBoard({ revealToday = false } = {}) {
   const group = selectedPlannerGroup();
   renderPlannerPropertyNavigation(group);
   const global = showsGlobalPlanner();
+  for(const a of document.querySelectorAll('#quickNuevaReserva,#quickNuevaReservaFab,#quickNuevaReservaPlanning')){
+    a.href=isBookingList()?'nueva_reserva.html':newStayLink(global?'':group?.property.id,calendarView==='day'?dateToISO(currentMonth):'');
+  }
   const scope = qs('#plannerScope');
   const overview = qs('#viewAllProperties');
   if (scope) scope.hidden = !canUsePlannerOverview();
@@ -841,9 +859,12 @@ function renderPlanningBoard({ revealToday = false } = {}) {
     return;
   }
 
+  const iso=dateToISO(visibleDates[0]);
+  const changes=calendarView==='day'?filteredReservations.filter(r=>r.propiedad_id===group.property.id && !blockedStay(r) && isActiveReservation(r) && (r.fecha_inicio===iso || r.fecha_fin===iso)):[];
+  const transfers=changes.length?`<div class="dayTransfers" aria-label="Ingresos y salidas">${changes.map(r=>`<button type="button" class="${r.fecha_inicio===iso?'arrival':'departure'}" data-reservation-detail="${escapeHtml(r.id)}">${r.fecha_inicio===iso?'Ingreso':'Salida'} · ${escapeHtml(guestLabelInList(r,group.property.nombre))}</button>`).join('')}</div>`:'';
   const propertyLabel = escapeHtml(group.property.nombre || 'Alojamiento');
   if (isSmallMobile() && calendarView === 'day') {
-    container.innerHTML = renderPropertyMobileDay(group, visibleDates[0]);
+    container.innerHTML = transfers + renderPropertyMobileDay(group, visibleDates[0]);
     return;
   }
   if (calendarView === 'month' && (isSmallMobile() || compactPropertyMonthMedia.matches) && group.rows.length) {
@@ -871,7 +892,7 @@ function renderPlanningBoard({ revealToday = false } = {}) {
 
   const tableHeader = `<tr><th scope="col" class="planning-sticky planning-corner-header">Habitación</th>${dayHeaders}</tr>`;
 
-  container.innerHTML = `
+  container.innerHTML = transfers + `
     <section class="planning-property-section" aria-label="Disponibilidad de ${propertyLabel}">
       ${group.rows.length ? `
         <div class="planning-property-grid-scroll" tabindex="0" aria-label="Desplazar calendario de ${propertyLabel}">
@@ -1014,6 +1035,13 @@ function isBookingList() {
   return window.location.hash === '#reservas' && canCreateReservations(currentProfile);
 }
 
+const cash=value=>Number(value||0).toLocaleString('es-AR',{style:'currency',currency:'ARS',minimumFractionDigits:Number.isInteger(Number(value||0))?0:2});
+const blockedStay=item=>['bloqueada','mantenimiento'].includes(item.estado);
+const quantity=(n,one,many)=>n+' '+(n===1?one:many);
+const party=item=>blockedStay(item)?(item.estado==='mantenimiento'?'Mantenimiento':'Bloqueo'):item.ninos==null?quantity(item.huespedes,'huésped','huéspedes'):[quantity(item.huespedes-item.ninos,'adulto','adultos'),item.ninos?quantity(item.ninos,'niño','niños'):''].filter(Boolean).join(' · ');
+const balanceLabel=item=>item.pagado==null?'Sin registrar':cash(balance(item));
+const balance=item=>Math.round(((item.total||0)-(item.pagado||0))*100)/100;
+let order=2,direction=1;
 let bookingLimit = 50;
 let bookingPeriod = '';
 let bookingReturn;
@@ -1029,7 +1057,7 @@ function bindBookingReturn() {
   qs('#plannerReservationDetail').addEventListener('click', event => {
     if (!isBookingList() || !event.target.closest('a[href*="nueva_reserva"]')) return;
     const fields = ['Query','Status','From','To','Property'].map(key => qs('#booking'+key).value);
-    const state = {scope:bookingScope(), expires:Date.now()+1800000, fields, bookingPeriod, bookingLimit,
+    const state = {scope:bookingScope(), expires:Date.now()+1800000, fields, bookingPeriod, bookingLimit,order,direction,
       expanded:!qs('#bookingAdvanced').hidden, id:qs('#plannerReservationDetail').dataset.returnTo,
       scroll:qs('#bookingList').scrollTop, y:window.scrollY};
     try { window.sessionStorage.setItem('bookingReturn', JSON.stringify(state)); } catch { /* Optional */ }
@@ -1070,7 +1098,7 @@ function renderBookingList() {
   }
   if (bookingReturn?.fields) {
     const state = bookingReturn;
-    bookingPeriod = state.bookingPeriod;
+    bookingPeriod = state.bookingPeriod;order=state.order??2;direction=state.direction??1;
     bookingLimit = state.bookingLimit;
     ['Query','Status','From','To','Property'].forEach((key,i) => {
       const el = qs('#booking'+key);
@@ -1085,11 +1113,11 @@ function renderBookingList() {
   const words = normalizeText(qs('#bookingQuery').value).split('-').filter(Boolean);
   const from = qs('#bookingFrom').value, to = qs('#bookingTo').value;
   const today = dateToISO(new Date());
-  const allDates = !from && !to && Boolean(words.length || status === 'cancelada');
+  const allDates = !bookingPeriod && !from && !to && Boolean(words.length || status === 'cancelada');
   const invalid = Boolean(from && to && from > to);
   qs('#bookingError').hidden = !invalid;
   const needsHistory = isAdmin(currentProfile) && !bookingHasHistory && !invalid &&
-    (allDates || (from ? from < today : Boolean(to)));
+    (bookingPeriod==='departure' || allDates || (from ? from < today : Boolean(to)));
   qs('#bookingHistory').hidden = !words.length || !(from || to) || invalid;
   const start = from || (!to ? today : '');
   const propertyNames = new Map(properties.map(p => [p.id,p.nombre]));
@@ -1097,25 +1125,35 @@ function renderBookingList() {
   for (const item of invalid || needsHistory ? [] : reservations) {
     if (select.value && item.propiedad_id !== select.value) continue;
     if (status ? item.estado !== status : item.estado === 'cancelada') continue;
-    if (!allDates && ((start && item.fecha_fin <= start) || (to && item.fecha_inicio > to))) continue;
+    if(['current','departure','arrival'].includes(bookingPeriod) && (blockedStay(item)||item.estado==='cancelada'))continue;
+    if(bookingPeriod==='departure' || bookingPeriod==='arrival'){
+      if(blockedStay(item) || item[bookingPeriod==='departure'?'fecha_fin':'fecha_inicio']!==today)continue;
+    }else if(bookingPeriod==='future'){if(item.fecha_inicio<=today)continue}
+    else if(bookingPeriod==='pending'){if(!item.estado.startsWith('pendiente')||item.fecha_fin<=today)continue}
+    else if (!allDates && ((start && item.fecha_fin <= start) || (to && item.fecha_inicio > to))) continue;
     const property = item.propiedad_nombre || propertyNames.get(item.propiedad_id) || 'Sin alojamiento';
     const unit = unitsCache.get(item.propiedad_id)?.find(u => u.id === item.unidad_id);
     const room = item.unidad_nombre || item.unidad || unit?.nombre || unit?.codigo || '';
     const guest = guestLabelInList(item, property);
     if (words.length) {
-      const text = normalizeText([guest, property, propertyNames.get(item.propiedad_id),room,item.unidad,unit?.nombre,unit?.codigo].join(' '));
+      const text = normalizeText([guest,item.id,item.telefono,String(item.telefono||"").replace(/\D/g,""),item.correo,item.documento, property, propertyNames.get(item.propiedad_id),room,item.unidad,unit?.nombre,unit?.codigo].join(' '));
       if (!words.every(word => text.includes(word))) continue;
     }
-    rows.push({item,property,room,guest});
+    const nights=(Date.parse(item.fecha_fin)-Date.parse(item.fecha_inicio))/86400000;
+    rows.push({item,property,room,guest,nights,keys:[guest,room,item.fecha_inicio,item.fecha_fin,nights,item.estado,balance(item)]});
   }
-  rows.sort((a,b) => (a.item.fecha_inicio || '').localeCompare(b.item.fecha_inicio || ''));
-  const scope = allDates ? 'Todas las fechas' : bookingPeriod === 'today' ? 'Hoy' :
+  rows.sort((a,b)=>direction*(typeof a.keys[order]==='number'?a.keys[order]-b.keys[order]:String(a.keys[order]).localeCompare(String(b.keys[order]),'es',{numeric:true})));
+  for(const b of document.querySelectorAll('[data-order]')){
+    b.dataset.dir=Number(b.dataset.order)===order?(direction===1?' ↑':' ↓'):'';
+    b.setAttribute('aria-label',b.textContent+b.dataset.dir);
+  }
+  const scope = ({arrival:'Ingresos de hoy',departure:'Salidas de hoy',current:'En curso hoy',future:'Próximas',pending:'Pendientes'})[bookingPeriod] || (allDates ? 'Todas las fechas' : bookingPeriod === 'today' ? 'Hoy' :
     bookingPeriod === 'tomorrow' ? 'Mañana' : bookingPeriod === 'week' ? 'Esta semana' :
-    from || to ? [from && 'Desde ' + formatDate(from),to && 'Hasta ' + formatDate(to)].filter(Boolean).join(' · ') : 'En curso y próximas';
+    from || to ? [from && 'Desde ' + formatDate(from),to && 'Hasta ' + formatDate(to)].filter(Boolean).join(' · ') : 'En curso y próximas');
   const count = rows.length ? rows.length + (rows.length === 1 ? ' reserva' : ' reservas') : 'Sin resultados';
   qs('#bookingCount').textContent = invalid ? 'Revisá el período' : needsHistory ? 'Buscando en el historial…' : scope + ' · ' + count;
   if (needsHistory) void loadBookingHistory();
-  qs('#bookingClear').hidden = !(words.length || status || select.value || from || to);
+  qs('#bookingClear').hidden = !(bookingPeriod || words.length || status || select.value || from || to);
   const filters = [select.value, status, !bookingPeriod && (from || to)].filter(Boolean).length;
   qs('#bookingFilters').textContent = filters ? 'Filtros (' + filters + ')' : 'Filtros';
   for (const button of document.querySelectorAll('[data-period]')) {
@@ -1127,9 +1165,12 @@ function renderBookingList() {
     const duration = nights > 0 ? ' · ' + nights + (nights === 1 ? ' noche' : ' noches') : '';
     return `<button type="button" data-reservation-detail="${escapeHtml(item.id)}">
       <strong>${escapeHtml(guest)}</strong>
-      ${reservationStatusBadge(item.estado)}
       <span class="booking-room">${escapeHtml([property,room].filter(Boolean).join(' · '))}</span>
+      <span class="stayStart">${formatDate(item.fecha_inicio)}</span><span class="stayEnd">${formatDate(item.fecha_fin)}</span><span class="stayLength">${nights}</span>
+      ${reservationStatusBadge(item.estado)}
       <span class="booking-dates">${formatDate(item.fecha_inicio)} → ${formatDate(item.fecha_fin)}${duration}</span>
+      <span class="stayParty">${escapeHtml(party(item))}</span>
+      <span class="stayBalance">${blockedStay(item)?'—':'<span>Saldo </span>'+balanceLabel(item)}</span>
     </button>`;
   }).join('');
   if (bookingReturn && !needsHistory) {
@@ -1145,6 +1186,19 @@ function renderBookingList() {
 }
 
 function bindBookingList() {
+  for(const link of document.querySelectorAll('#bookingViews a'))link.addEventListener('click',()=>{
+    const toCalendar=link.hash==='#reservas-calendario';
+    for(const [a,b] of [['bookingQuery','filtroTexto'],['bookingStatus','filtroEstado']]){
+      const target=qs('#'+(toCalendar?b:a));target.value=qs('#'+(toCalendar?a:b)).value;
+      target.dispatchEvent(new window.Event('m3:sync'));
+    }
+    if(toCalendar){
+      if(qs('#bookingProperty').value){activePlannerPropertyId=qs('#bookingProperty').value;plannerScope='property'}
+      if(qs('#bookingFrom').value){currentMonth=new Date(qs('#bookingFrom').value+'T12:00:00');calendarView='day';plannerViewTouchedByUser=true}
+    }else if(plannerScope==='property' && activePlannerPropertyId){
+      qs('#bookingProperty').value=activePlannerPropertyId;qs('#bookingProperty').dispatchEvent(new window.Event('m3:sync'));
+    }
+  });
   const from = qs('#bookingFrom'), to = qs('#bookingTo');
   const query = qs('#bookingQuery');
   const status = qs('#bookingStatus');
@@ -1154,6 +1208,10 @@ function bindBookingList() {
   const syncDates = () => {
     for (const input of [from,to]) input.dispatchEvent(new window.Event('input'));
   };
+  qs('#bookingHeader').addEventListener('click',e=>{
+    const btn=e.target.closest('[data-order]');if(!btn)return;
+    const next=Number(btn.dataset.order);direction=order===next?-direction:1;order=next;refresh();
+  });
   query.addEventListener('input', () => {
     bookingReturn = null;
     refresh();
@@ -1165,6 +1223,8 @@ function bindBookingList() {
       from.value = !bookingPeriod ? '' : bookingPeriod === 'week' ? dateToISO(startOfWeek(new Date())) :
         bookingPeriod === 'tomorrow' ? addDaysISO(today,1) : today;
       to.value = bookingPeriod === 'week' ? addDaysISO(from.value,6) : from.value;
+      if(['future','pending'].includes(bookingPeriod))from.value=to.value='';
+      if(['departure','arrival','pending','current'].includes(bookingPeriod)){status.value='';status.dispatchEvent(new window.Event('m3:sync'))}
       syncDates();
       refresh();
     });
@@ -1180,7 +1240,7 @@ function bindBookingList() {
     syncDates();
     refresh();
   });
-  for (const field of [status,qs('#bookingProperty')]) field.addEventListener('change', refresh);
+  for (const field of [status,qs('#bookingProperty')]) field.addEventListener('change', ()=>{if(field===status && bookingPeriod==='pending')bookingPeriod='';refresh()});
   qs('#bookingHistory').addEventListener('click', () => {
     from.value = to.value = bookingPeriod = '';
     syncDates();
@@ -1188,6 +1248,7 @@ function bindBookingList() {
     query.focus();
   });
   qs('#bookingClear').addEventListener('click', () => {
+    order=2;direction=1;
     query.value = from.value = to.value = bookingPeriod = '';
     for (const field of [status,qs('#bookingProperty')]) {
       field.value = '';
@@ -1212,7 +1273,7 @@ function bindBookingList() {
 function ownerReservationWindow() {
   if (dashboardView === 'calendario') {
     const { startISO, endISO } = getVisibleRange();
-    return { startISO, endISO, includeDeparturesOnStart: false };
+    return { startISO, endISO, includeDeparturesOnStart: calendarView==='day' };
   }
   const now = new Date();
   const end = new Date(now.getFullYear(), now.getMonth(), now.getDate()+7);
@@ -1397,7 +1458,7 @@ async function handleDeleteReservation(reservationId, clientName = '', onCancell
   }
 
   try {
-    await deleteReservationWithLocks(reservationId);
+    await deleteReservationWithLocks(reservationId,reservations.find(r=>r.id===reservationId),qs('#cancelNote')?.value.trim()||'',currentProfile.nombre||currentProfile.email);
   } catch (error) {
     showToast(error.message || 'No se pudo cancelar la reserva.', 'error', 'Error');
     return;
@@ -1485,9 +1546,17 @@ function openPlannerReservationDetail(reservationId) {
         <div><dt>Habitación</dt><dd>${escapeHtml(item.unidad_nombre || item.unidad || room?.nombre || room?.codigo || '—')}</dd></div>
         <div><dt>${isAdmin(currentProfile) ? 'Entrada' : 'Check-in'}</dt><dd>${escapeHtml(formatDate(item.fecha_inicio))}</dd></div>
         <div><dt>${isAdmin(currentProfile) ? 'Salida' : 'Check-out'}</dt><dd>${escapeHtml(formatDate(item.fecha_fin))}</dd></div>
-        <div><dt>Huéspedes</dt><dd>${Number(item.huespedes || 0)}</dd></div>
+        <div><dt>Noches</dt><dd>${(Date.parse(item.fecha_fin)-Date.parse(item.fecha_inicio))/86400000}</dd></div>
+        <div><dt>Código</dt><dd>${escapeHtml(item.id)}</dd></div>
+        ${blockedStay(item)?'':`<div><dt>Huéspedes</dt><dd>${escapeHtml(party(item))}</dd></div>
+        <div><dt>Contacto</dt><dd>${escapeHtml([item.telefono,item.correo].filter(Boolean).join(' · ')||'—')}</dd></div>
+        <div><dt>Total</dt><dd>${cash(item.total)}</dd></div><div><dt>Recibido</dt><dd>${item.pagado==null?'Sin registrar':cash(item.pagado)} ${escapeHtml(item.medio||'')}</dd></div>
+        <div><dt>Saldo</dt><dd>${balanceLabel(item)}</dd></div>`}
+        ${[["Procedencia",item.origen],["Valor por noche",item.tarifa?cash(item.tarifa):""],["Notas",item.observaciones],["Motivo",item.motivo]].filter(([,v])=>v).map(([label,value])=>`<div class="full"><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>`).join('')}
       </dl>
+       ${canCancel?'<details class="cancelNote"><summary>Motivo de cancelación (opcional)</summary><input id="cancelNote" aria-label="Motivo de cancelación" maxlength="240"></details>':''}
       <div class="planner-reservation-detail-actions">
+        ${/^\+?[\d ()-]{7,24}$/.test(item.telefono||'')?`<a class="btn-ghost" target="_blank" rel="noopener noreferrer" href="https://wa.me/${item.telefono.replace(/\D/g,'')}">WhatsApp</a>`:''}
         <a class="btn" href="nueva_reserva.html?id=${encodeURIComponent(item.id)}">${owner ? 'Editar reserva' : isSoporte(currentProfile) ? 'Ver / notas' : 'Ver / editar'}</a>
         ${canCancel ? `<button type="button" class="btn-ghost planning-detail-cancel" data-cancel-detail-reservation="${escapeHtml(item.id)}" data-cliente="${client}">Cancelar reserva</button>` : ''}
       </div>

@@ -35,7 +35,7 @@ function showStep() {
   if (backButton) backButton.hidden = !active || activeStep === 0;
   if (nextButton) {
     nextButton.hidden = !active || activeStep === steps.length - 1;
-    if (ownerWizard()) nextButton.textContent = activeStep === 0 ? 'Ver habitaciones' : 'Cargar huésped';
+    if (ownerWizard()) nextButton.textContent = activeStep === 0 && form.dataset.block!=='true' ? 'Cargar huésped' : 'Revisar reserva';
   }
   if (submitButton) submitButton.hidden = active && activeStep !== steps.length - 1;
   if (cancelLink) cancelLink.hidden = active && activeStep !== 0;
@@ -80,7 +80,7 @@ function validateCurrentStep() {
       return false;
     }
   }
-  if (activeStep === 1) {
+  if (activeStep === (ownerWizard()?0:1)) {
     const manual = form.elements.usar_unidad_manual.checked;
     if (ownerWizard()) {
       const availability = document.querySelector('#reservationAvailability');
@@ -127,6 +127,7 @@ function validateCurrentStep() {
 }
 function moveTo(index) {
   if (index > activeStep && !validateCurrentStep()) return;
+  if(ownerWizard() && index===1 && form.dataset.block==='true') index=activeStep===0?2:0;
   activeStep = Math.max(0, Math.min(index, steps.length - 1));
   showStep();
   const heading = steps[activeStep]?.querySelector('[data-step-heading]');
@@ -137,4 +138,7 @@ nextButton?.addEventListener('click', () => moveTo(activeStep + 1));
 backButton?.addEventListener('click', () => moveTo(activeStep - 1));
 window.addEventListener('resize', showStep);
 form?.addEventListener('owner-booking-ready', showStep);
+form?.addEventListener('submit',e=>{
+  if(wizardEnabled() && activeStep<2){e.preventDefault();e.stopImmediatePropagation();moveTo(activeStep+1)}
+},true);
 showStep();
